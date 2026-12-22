@@ -76,7 +76,6 @@ export default function App() {
   );
 
   const {
-    getDisciplineProgress,
     questionStatuses,
     masteredFlashcardIds,
     masteredFlashcardSet,
@@ -213,6 +212,7 @@ export default function App() {
       );
 
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        if (activeTab === 'home') return;
         event.preventDefault();
         setQuizOpen(false);
         setSyncOpen(false);
@@ -220,7 +220,7 @@ export default function App() {
         return;
       }
 
-      if (event.key === '/' && !isEditable && !anyModalOpen) {
+      if (event.key === '/' && !isEditable && !anyModalOpen && activeTab !== 'home') {
         event.preventDefault();
         setSearchOpen(true);
         return;
@@ -369,11 +369,6 @@ export default function App() {
         learningCount={counts.learning}
         totalQuestions={counts.total}
         totalTopics={activeData?.topics.length ?? activeDiscipline.stats.topics}
-        fontSize={fontSize}
-        onDecreaseFont={decreaseFontSize}
-        onIncreaseFont={increaseFontSize}
-        focusMode={focusMode}
-        onToggleFocusMode={toggleFocusMode}
         syncId={syncId}
         syncState={syncState}
         hasPendingUpdate={Boolean(pendingRemoteUpdate)}
@@ -395,11 +390,9 @@ export default function App() {
         {activeTab === 'home' && (
           <HomeView
             disciplines={DISCIPLINES}
-            getProgress={getDisciplineProgress}
             lastStudyRoute={lastStudyRoute}
             onNavigatePath={navigateByPath}
             onOpenDiscipline={handleOpenDiscipline}
-            onOpenRandomQuiz={openRandomQuiz}
             onOpenSync={() => {
               setSearchOpen(false);
               setQuizOpen(false);
@@ -462,6 +455,8 @@ export default function App() {
               onSetFlashcardMastered={setFlashcardMastered}
               onOpenTopic={(topicId) => handleOpenTopic(topicId)}
               fontSize={fontSize}
+              onDecreaseFont={decreaseFontSize}
+              onIncreaseFont={increaseFontSize}
             />
           ) : (
             loadingFallback
@@ -489,7 +484,7 @@ export default function App() {
         onDismissNotice={dismissImportedNotice}
       />
 
-      {activeData && (
+      {activeTab !== 'home' && activeData && (
         <SearchOverlay
           isOpen={searchOpen}
           data={activeData}

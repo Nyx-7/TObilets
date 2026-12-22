@@ -20,6 +20,7 @@ import {
   groupTopicsByCategory,
 } from '../utils/examHelpers';
 import { ContentRenderer, HighlightedText } from './ContentRenderer';
+import { FontSizeControl } from './FontSizeControl';
 
 interface TopicsViewProps {
   data: ExamData;
@@ -250,7 +251,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                 </button>
                 <span className="hidden items-center gap-1.5 sm:inline-flex">
                   <button type="button" onClick={onGoHome} className="hover:text-[#FAFAFA]">
-                    Главная
+                    База
                   </button>
                   <span className="text-white/20">/</span>
                   <span>{disciplineCode}</span>
@@ -261,26 +262,11 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                 </span>
               </div>
 
-              <div className="flex items-center gap-1 sm:hidden">
-                <button
-                  type="button"
-                  onClick={onDecreaseFont}
-                  disabled={fontSize === 'sm'}
-                  aria-label="Уменьшить шрифт"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-white/[0.11] text-xs text-[#D4D4D8] disabled:opacity-35"
-                >
-                  A-
-                </button>
-                <button
-                  type="button"
-                  onClick={onIncreaseFont}
-                  disabled={fontSize === 'lg'}
-                  aria-label="Увеличить шрифт"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-white/[0.11] text-xs font-semibold text-[#D4D4D8] disabled:opacity-35"
-                >
-                  A+
-                </button>
-              </div>
+              <FontSizeControl
+                fontSize={fontSize}
+                onDecrease={onDecreaseFont}
+                onIncrease={onIncreaseFont}
+              />
             </div>
 
             {highlightQuery && (
@@ -483,7 +469,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
         <div>
           <div className="mb-1 flex items-center gap-1.5 text-xs text-[#A1A1AA]">
             <button type="button" onClick={onGoHome} className="hover:text-[#FAFAFA]">
-              Главная
+              База
             </button>
             <span className="text-white/20">/</span>
             <span>{disciplineCode}</span>

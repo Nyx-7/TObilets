@@ -28,6 +28,7 @@ import {
   getTagBadgeClass,
 } from '../utils/examHelpers';
 import { ContentRenderer, HighlightedText } from './ContentRenderer';
+import { FontSizeControl } from './FontSizeControl';
 import { StatusToggle } from './StatusToggle';
 
 interface QuestionsViewProps {
@@ -482,24 +483,12 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 })}
               </div>
             )}
-            <button
-              type="button"
-              onClick={onDecreaseFont}
-              disabled={fontSize === 'sm'}
-              aria-label="Уменьшить шрифт"
-              className="hidden h-9 w-9 items-center justify-center rounded-md text-xs text-[#D4D4D8] disabled:opacity-35 sm:inline-flex"
-            >
-              A-
-            </button>
-            <button
-              type="button"
-              onClick={onIncreaseFont}
-              disabled={fontSize === 'lg'}
-              aria-label="Увеличить шрифт"
-              className="hidden h-9 w-9 items-center justify-center rounded-md text-xs font-semibold text-[#D4D4D8] disabled:opacity-35 sm:inline-flex"
-            >
-              A+
-            </button>
+            <FontSizeControl
+              fontSize={fontSize}
+              onDecrease={onDecreaseFont}
+              onIncrease={onIncreaseFont}
+              compact
+            />
           </div>
         </div>
 
@@ -515,7 +504,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               {/* Desktop Breadcrumbs */}
               <div className="mb-4 hidden items-center gap-1.5 text-xs text-[#A1A1AA] lg:flex">
                 <button type="button" onClick={onGoHome} className="hover:text-[#FAFAFA]">
-                  Главная
+                  База
                 </button>
                 <span className="text-white/20">/</span>
                 <span>{disciplineCode}</span>
@@ -560,29 +549,36 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                     )}
                   </div>
 
-                  {/* Desktop Focus Mode button */}
-                  <button
-                    type="button"
-                    onClick={onToggleFocusMode}
-                    aria-pressed={focusMode}
-                    aria-label={focusMode ? 'Выйти из режима фокуса' : 'Включить режим фокуса'}
-                    title="Режим фокуса (клавиша F)"
-                    className={`hidden h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 lg:inline-flex ${
-                      focusMode
-                        ? 'border-white/[0.20] bg-white/[0.10] text-[#FAFAFA]'
-                        : 'border-white/[0.11] bg-white/[0.03] text-[#A1A1AA] hover:border-white/[0.20] hover:text-[#FAFAFA]'
-                    }`}
-                  >
-                    {focusMode ? (
-                      <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    ) : (
-                      <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
-                    <span>{focusMode ? 'Показать панели' : 'Фокус'}</span>
-                    <kbd className="rounded bg-white/[0.06] px-1 font-mono text-[10px] text-[#71717A]">
-                      F
-                    </kbd>
-                  </button>
+                  {/* Desktop reading controls: FontSize + Focus Mode */}
+                  <div className="hidden items-center gap-2 lg:flex">
+                    <FontSizeControl
+                      fontSize={fontSize}
+                      onDecrease={onDecreaseFont}
+                      onIncrease={onIncreaseFont}
+                    />
+                    <button
+                      type="button"
+                      onClick={onToggleFocusMode}
+                      aria-pressed={focusMode}
+                      aria-label={focusMode ? 'Выйти из режима фокуса' : 'Включить режим фокуса'}
+                      title="Режим фокуса (клавиша F)"
+                      className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
+                        focusMode
+                          ? 'border-white/[0.20] bg-white/[0.10] text-[#FAFAFA]'
+                          : 'border-white/[0.11] bg-white/[0.03] text-[#A1A1AA] hover:border-white/[0.20] hover:text-[#FAFAFA]'
+                      }`}
+                    >
+                      {focusMode ? (
+                        <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : (
+                        <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      <span>{focusMode ? 'Показать панели' : 'Фокус'}</span>
+                      <kbd className="rounded bg-white/[0.06] px-1 font-mono text-[10px] text-[#71717A]">
+                        F
+                      </kbd>
+                    </button>
+                  </div>
                 </div>
 
                 <h1 className="font-display mt-3.5 text-xl leading-[1.25] font-semibold tracking-[-0.02em] text-[#FAFAFA] sm:text-[28px] text-balance">

@@ -11,12 +11,16 @@ interface NavigationProps {
  * Mobile-only fixed bottom monochrome glass dock (4 clear destinations).
  */
 export const Navigation: React.FC<NavigationProps> = ({ activeTab, onSelectTab }) => {
+  if (activeTab === 'home') {
+    return null;
+  }
+
   const tabs: Array<{
     id: ActiveTab;
     label: string;
     icon: React.FC<{ className?: string; 'aria-hidden'?: boolean }>;
   }> = [
-    { id: 'home', label: 'Главная', icon: Home },
+    { id: 'home', label: 'База', icon: Home },
     { id: 'topics', label: 'Теория', icon: BookOpen },
     { id: 'questions', label: 'Билеты', icon: FileText },
     { id: 'priority', label: 'Доп.', icon: Star },

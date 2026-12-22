@@ -70,7 +70,7 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({
             <Database className="h-4 w-4" aria-hidden="true" />
           </div>
           <p className="text-xs leading-relaxed text-[#D4D4D8]">
-            Сохранять ваш прогресс по билетам в браузере (cookie / localStorage)? Это также позволит создать облачный ID для переноса прогресса между телефоном и ПК.
+            Сохранять ваш прогресс и настройки чтения в браузере (cookie / localStorage)? Это также позволит создать облачный ID для переноса данных между телефоном и ПК.
           </p>
         </div>
 

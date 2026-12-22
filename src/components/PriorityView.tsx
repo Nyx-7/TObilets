@@ -15,6 +15,7 @@ import type { ExamData, Flashcard, FlashcardCategory, FontSizeOption } from '../
 import { FLASHCARD_CATEGORIES, FLASHCARDS } from '../data/flashcards';
 import { getCheatSheetTopic } from '../utils/examHelpers';
 import { ContentRenderer } from './ContentRenderer';
+import { FontSizeControl } from './FontSizeControl';
 
 interface PriorityViewProps {
   data: ExamData;
@@ -22,6 +23,8 @@ interface PriorityViewProps {
   onSetFlashcardMastered: (id: string, mastered: boolean) => void;
   onOpenTopic: (topicId: string) => void;
   fontSize: FontSizeOption;
+  onDecreaseFont: () => void;
+  onIncreaseFont: () => void;
 }
 
 interface OverviewBlockConfig {
@@ -75,6 +78,8 @@ export const PriorityView: React.FC<PriorityViewProps> = ({
   onSetFlashcardMastered,
   onOpenTopic,
   fontSize,
+  onDecreaseFont,
+  onIncreaseFont,
 }) => {
   const [cardFilter, setCardFilter] = useState<'all' | FlashcardCategory>('all');
   const [shuffleOrder, setShuffleOrder] = useState<string[] | null>(null);
@@ -354,14 +359,21 @@ export const PriorityView: React.FC<PriorityViewProps> = ({
       {/* Cheat sheet t33 */}
       {cheatSheetTopic && (
         <article className="mt-10 border-t border-white/[0.08] pt-8">
-          <header className="mb-6">
-            <span className="font-mono text-xs font-medium text-[#EAB308] uppercase">
-              Сводная шпаргалка
-            </span>
-            <h2 className="font-display mt-1.5 text-xl font-semibold tracking-[-0.015em] text-[#FAFAFA] sm:text-2xl text-balance">
-              {cheatSheetTopic.title}
-            </h2>
-            <p className="mt-1.5 text-sm text-[#A1A1AA]">{cheatSheetTopic.subtitle}</p>
+          <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <span className="font-mono text-xs font-medium text-[#EAB308] uppercase">
+                Сводная шпаргалка
+              </span>
+              <h2 className="font-display mt-1.5 text-xl font-semibold tracking-[-0.015em] text-[#FAFAFA] sm:text-2xl text-balance">
+                {cheatSheetTopic.title}
+              </h2>
+              <p className="mt-1.5 text-sm text-[#A1A1AA]">{cheatSheetTopic.subtitle}</p>
+            </div>
+            <FontSizeControl
+              fontSize={fontSize}
+              onDecrease={onDecreaseFont}
+              onIncrease={onIncreaseFont}
+            />
           </header>
 
           <ContentRenderer
