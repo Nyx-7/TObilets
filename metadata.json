@@ -1,0 +1,6 @@
+{
+  "name": "МДК 01.01 — Подготовка к экзамену",
+  "description": "Адаптивное веб-приложение для подготовки к экзамену по МДК 01.01 «Техническое обслуживание электрооборудования на электростанциях».",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
