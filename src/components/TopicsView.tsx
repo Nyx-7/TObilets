@@ -51,6 +51,7 @@ interface TopicsViewProps {
   onToggleFocusMode: () => void;
   highlightQuery?: string;
   onClearHighlight: () => void;
+  onReadProgressChange?: (progress: number | null) => void;
 }
 
 const TYPE_FILTERS: Array<{ id: TopicTypeFilter; label: string }> = [
@@ -77,6 +78,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
   onToggleFocusMode,
   highlightQuery,
   onClearHighlight,
+  onReadProgressChange,
 }) => {
   const [typeFilter, setTypeFilter] = useState<TopicTypeFilter>('all');
   const [localQuery, setLocalQuery] = useState<string>('');
@@ -208,11 +210,20 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
   useEffect(() => {
     if (!activeTopic) {
       setReadProgress(0);
+      onReadProgressChange?.(null);
       return;
     }
-    const onScroll = () => {
+    const updateProgress = () => {
+      const isMobileList = window.innerWidth < 1024 && !mobileDetailOpen;
+      if (isMobileList) {
+        setReadProgress(0);
+        onReadProgressChange?.(null);
+        return;
+      }
       const max = document.documentElement.scrollHeight - window.innerHeight;
-      setReadProgress(max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0);
+      const value = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+      setReadProgress(value);
+      onReadProgressChange?.(value);
 
       if (tocItems.length > 0) {
         let current = tocItems[0].id;
@@ -228,10 +239,20 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
         setActiveHeadingId(current);
       }
     };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, [activeTopic, tocItems]);
+    updateProgress();
+    window.addEventListener('scroll', updateProgress, { passive: true });
+    window.addEventListener('resize', updateProgress, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', updateProgress);
+      window.removeEventListener('resize', updateProgress);
+    };
+  }, [activeTopic, tocItems, mobileDetailOpen, onReadProgressChange]);
+
+  useEffect(() => {
+    return () => {
+      onReadProgressChange?.(null);
+    };
+  }, [onReadProgressChange]);
 
   const scrollToHeading = (id: string) => {
     const el = document.getElementById(id);
@@ -270,17 +291,6 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
       aria-label="Теория: темы, лекции, практики и лабораторные работы"
       className="animate-page-in mx-auto flex w-full max-w-[1920px] flex-1 flex-col lg:flex-row"
     >
-      {/* Reading progress hairline below 56px header */}
-      <div
-        aria-hidden="true"
-        className={`${mobileDetailOpen ? 'block' : 'hidden lg:block'} fixed top-[56px] right-0 left-0 z-30 h-[2px] bg-white/[0.04]`}
-      >
-        <div
-          className="h-full bg-[#FAFAFA] transition-[width] duration-100"
-          style={{ width: `${(readProgress * 100).toFixed(1)}%` }}
-        />
-      </div>
-
       {/* Left Glass Navigation Panel (360px on lg/xl, 400px on 2K) */}
       <aside
         aria-label="Навигация по темам"

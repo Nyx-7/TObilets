@@ -125,6 +125,7 @@ export default function App() {
   const [appUpdatedToast, setAppUpdatedToast] = useState<string | null>(() =>
     consumeJustUpdatedFlag() ? 'Приложение обновлено' : null,
   );
+  const [readingProgress, setReadingProgress] = useState<number | null>(null);
   const [bgAnimationEnabled, setBgAnimationEnabled] = useState<boolean>(() => {
     try {
       const saved = window.localStorage.getItem('app_bg_animation');
@@ -418,6 +419,7 @@ export default function App() {
         onIncreaseFont={increaseFontSize}
         bgAnimationEnabled={bgAnimationEnabled}
         onToggleBgAnimation={handleToggleBgAnimation}
+        readingProgress={activeTab === 'topics' || activeTab === 'questions' ? readingProgress : null}
         onOpenSearch={(el) => {
           searchTriggerRef.current = el;
           setQuizOpen(false);
@@ -473,6 +475,7 @@ export default function App() {
               onClearHighlight={clearHighlight}
               isModalOpen={anyModalOpen}
               onRegisterScrollRef={handleRegisterScrollRef}
+              onReadProgressChange={setReadingProgress}
             />
           ) : (
             loadingFallback
@@ -496,6 +499,7 @@ export default function App() {
               onToggleFocusMode={toggleFocusMode}
               highlightQuery={highlightQuery}
               onClearHighlight={clearHighlight}
+              onReadProgressChange={setReadingProgress}
             />
           ) : (
             loadingFallback

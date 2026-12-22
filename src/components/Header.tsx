@@ -28,6 +28,7 @@ interface HeaderProps {
   onIncreaseFont: () => void;
   bgAnimationEnabled: boolean;
   onToggleBgAnimation: (enabled: boolean) => void;
+  readingProgress?: number | null;
   onOpenSearch: (triggerEl: HTMLButtonElement | null) => void;
   onOpenSync: (triggerEl: HTMLButtonElement | null) => void;
 }
@@ -56,6 +57,7 @@ export const Header: React.FC<HeaderProps> = ({
   onIncreaseFont,
   bgAnimationEnabled,
   onToggleBgAnimation,
+  readingProgress = null,
   onOpenSearch,
   onOpenSync,
 }) => {
@@ -325,6 +327,21 @@ export const Header: React.FC<HeaderProps> = ({
           <InstallPwaButton />
         </div>
       </div>
+
+      {/* Seamless reading progress line locked to the bottom edge of the navbar */}
+      {typeof readingProgress === 'number' && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-0 bottom-0 left-0 h-[2px] bg-white/[0.04]"
+        >
+          <div
+            className="h-full origin-left bg-[#FAFAFA]/85 will-change-transform"
+            style={{
+              transform: `scaleX(${Math.max(0, Math.min(1, readingProgress)).toFixed(4)})`,
+            }}
+          />
+        </div>
+      )}
     </header>
   );
 };

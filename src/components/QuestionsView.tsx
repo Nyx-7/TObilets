@@ -55,6 +55,7 @@ interface QuestionsViewProps {
   onClearHighlight: () => void;
   isModalOpen: boolean;
   onRegisterScrollRef?: (ref: React.RefObject<HTMLElement | null>) => void;
+  onReadProgressChange?: (progress: number | null) => void;
 }
 
 const STATUS_FILTER_OPTIONS: Array<{ id: LearnStatusFilter; label: string }> = [
@@ -91,6 +92,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   onClearHighlight,
   isModalOpen,
   onRegisterScrollRef,
+  onReadProgressChange,
 }) => {
   const [category, setCategory] = useState<string>('all');
   const [priorityOnly, setPriorityOnly] = useState<boolean>(false);
@@ -144,14 +146,32 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   }, [selectedQuestionId]);
 
   useEffect(() => {
-    const onScroll = () => {
+    const updateProgress = () => {
+      const isMobileList = window.innerWidth < 1024 && !mobileDetailOpen;
+      if (isMobileList || !selectedQuestionId) {
+        setReadProgress(0);
+        onReadProgressChange?.(null);
+        return;
+      }
       const max = document.documentElement.scrollHeight - window.innerHeight;
-      setReadProgress(max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0);
+      const value = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+      setReadProgress(value);
+      onReadProgressChange?.(value);
     };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, [selectedQuestionId, activeTopicFilter]);
+    updateProgress();
+    window.addEventListener('scroll', updateProgress, { passive: true });
+    window.addEventListener('resize', updateProgress, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', updateProgress);
+      window.removeEventListener('resize', updateProgress);
+    };
+  }, [selectedQuestionId, activeTopicFilter, mobileDetailOpen, onReadProgressChange]);
+
+  useEffect(() => {
+    return () => {
+      onReadProgressChange?.(null);
+    };
+  }, [onReadProgressChange]);
 
   const lastSelectedRef = useRef<string | null>(selectedQuestionId);
   useEffect(() => {
@@ -274,17 +294,6 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
       aria-label="Экзаменационные билеты"
       className="animate-page-in mx-auto flex w-full max-w-[1920px] flex-1 flex-col lg:flex-row"
     >
-      {/* Reading progress hairline below header (matches TopicsView) */}
-      <div
-        aria-hidden="true"
-        className="fixed top-[56px] right-0 left-0 z-30 h-[2px] bg-white/[0.04]"
-      >
-        <div
-          className="h-full bg-[#FAFAFA] transition-[width] duration-100"
-          style={{ width: `${(readProgress * 100).toFixed(1)}%` }}
-        />
-      </div>
-
       {/* Left Column: sticky ticket list + 0/48 progress gauge + filters */}
       <aside
         aria-label="Список билетов и фильтры"
