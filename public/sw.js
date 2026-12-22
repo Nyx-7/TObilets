@@ -1,5 +1,5 @@
-/* Service Worker for TObilets (МДК 01.01) — full offline SPA + NetworkOnly /api/sync */
-const CACHE_NAME = 'tobilets-cache-__BUILD_HASH__';
+/* Service Worker for ORBITA — full offline SPA + NetworkOnly /api/* */
+const CACHE_NAME = 'orbita-cache-__BUILD_HASH__';
 const PRECACHE_URLS = __PRECACHE_URLS__;
 
 self.addEventListener('install', (event) => {
@@ -18,7 +18,11 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key.startsWith('tobilets-cache-') && key !== CACHE_NAME)
+            .filter(
+              (key) =>
+                (key.startsWith('orbita-cache-') || key.startsWith('tobilets-cache-')) &&
+                key !== CACHE_NAME,
+            )
             .map((key) => caches.delete(key)),
         ),
       )
@@ -46,7 +50,7 @@ self.addEventListener('fetch', (event) => {
     url.origin === 'https://fonts.gstatic.com'
   ) {
     event.respondWith(
-      caches.open('tobilets-fonts-v1').then(async (cache) => {
+      caches.open('orbita-fonts-v1').then(async (cache) => {
         const cached = await cache.match(request);
         if (cached) return cached;
         try {
@@ -68,7 +72,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // SPA navigation: network-first with cached index.html fallback
+  // SPA navigation: network-first with cached index.html fallback (works for /d/:id/* deep links)
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)

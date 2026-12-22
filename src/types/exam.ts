@@ -40,14 +40,42 @@ export interface ExamData {
   topics: ExamTopic[];
 }
 
-export type ActiveTab = 'questions' | 'topics' | 'priority';
+export interface DisciplineStats {
+  questions: number;
+  topics: number;
+  practices: number;
+  labs: number;
+}
+
+export interface DisciplineMeta {
+  id: string;
+  code: string;
+  title: string;
+  shortTitle: string;
+  description: string;
+  teacher?: string;
+  semester?: string;
+  status: 'active' | 'coming_soon';
+  stats: DisciplineStats;
+  loader?: () => Promise<{ default: ExamData }>;
+}
+
+export type ActiveTab = 'home' | 'questions' | 'topics' | 'priority';
+export type DisciplineSection = 'tickets' | 'topics' | 'priority';
 export type FontSizeOption = 'sm' | 'md' | 'lg';
 export type QuestionStatus = 'none' | 'learning' | 'mastered';
 export type LearnStatusFilter = 'all' | 'none' | 'learning' | 'mastered';
 export type TopicTypeFilter = 'all' | 'lecture' | 'practice' | 'lab' | 'priority' | 'notes';
 export type FlashcardCategory = 'Трансформаторы' | 'СИЗ' | 'ПР №11 (Такелаж)';
 export type ConsentState = 'unknown' | 'accepted' | 'session';
-export type SyncState = 'idle' | 'loading' | 'saving' | 'saved' | 'error' | 'unconfigured';
+export type SyncState =
+  | 'idle'
+  | 'loading'
+  | 'saving'
+  | 'saved'
+  | 'conflict'
+  | 'error'
+  | 'unconfigured';
 
 export interface Flashcard {
   id: string;
@@ -56,15 +84,34 @@ export interface Flashcard {
   answer: string;
 }
 
-export interface SyncedProgressPayload {
+export interface DisciplineProgress {
   questionStatuses: Record<string, QuestionStatus>;
   masteredFlashcardIds: string[];
-  updatedAt: string;
 }
 
-export interface ExamProgressState {
+export interface CloudProgressPayload {
+  schemaVersion: 2;
+  rev: number;
+  updatedAt: number;
+  disciplines: Record<string, DisciplineProgress>;
+}
+
+export interface PendingRemoteUpdate {
+  rev: number;
+  updatedAt: number;
+  disciplines: Record<string, DisciplineProgress>;
+  source: 'poll' | 'conflict';
+}
+
+export interface AppRoute {
+  page: 'home' | 'discipline';
+  disciplineId: string | null;
+  section: DisciplineSection | null;
+  itemId: string | null;
+}
+
+export interface LegacySyncedProgressPayload {
   questionStatuses: Record<string, QuestionStatus>;
   masteredFlashcardIds: string[];
-  fontSize: FontSizeOption;
-  activeTab: ActiveTab;
+  updatedAt?: string | number;
 }

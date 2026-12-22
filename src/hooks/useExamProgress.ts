@@ -1,37 +1,52 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
-  ActiveTab,
+  CloudProgressPayload,
   ConsentState,
+  DisciplineProgress,
   FontSizeOption,
+  PendingRemoteUpdate,
   QuestionStatus,
   SyncState,
-  SyncedProgressPayload,
 } from '../types/exam';
+import { DEFAULT_DISCIPLINE_ID } from '../data/disciplines';
 import {
   decodeProgressCode,
   generateSyncId,
+  hashDisciplinesPayload,
   isValidSyncId,
+  mergeAllDisciplines,
   mergeProgress,
   migrateLegacyLearnedIds,
   nextQuestionStatus,
+  normalizeCloudPayload,
   normalizeSyncId,
+  sanitizeDisciplinesMap,
+  sanitizeFlashcardIds,
   sanitizeQuestionStatuses,
 } from '../utils/progressCodec';
 
 const KEYS = {
-  questionStatuses: 'mdk0101_question_statuses',
-  legacyLearnedQuestions: 'mdk0101_learned_questions',
-  masteredFlashcards: 'mdk0101_mastered_flashcards',
-  fontSize: 'mdk0101_font_size',
-  activeTab: 'mdk0101_active_tab',
+  // v2 minimal storage keys
+  progressV2: 'orbita_progress_v2',
   consent: 'mdk0101_consent',
   syncId: 'mdk0101_sync_id',
-  lastSyncedAt: 'mdk0101_last_synced_at',
+  syncRev: 'orbita_sync_rev',
+  syncUpdatedAt: 'orbita_sync_updated_at',
+  autoApplyRemote: 'orbita_auto_apply_remote',
+  fontSize: 'mdk0101_font_size',
+  lastRoute: 'orbita_last_study_route',
+  // legacy v1 keys (read-only migration)
+  legacyQuestionStatuses: 'mdk0101_question_statuses',
+  legacyLearnedQuestions: 'mdk0101_learned_questions',
+  legacyMasteredFlashcards: 'mdk0101_mastered_flashcards',
 } as const;
 
 const CONSENT_COOKIE = 'mdk0101_consent';
 const VALID_FONT_SIZES: FontSizeOption[] = ['sm', 'md', 'lg'];
-const VALID_TABS: ActiveTab[] = ['questions', 'topics', 'priority'];
+const EMPTY_DISCIPLINE: DisciplineProgress = { questionStatuses: {}, masteredFlashcardIds: [] };
+const POLL_INTERVAL_MS = 60_000;
+const VISIBILITY_THROTTLE_MS = 10_000;
+const PUSH_DEBOUNCE_MS = 1_500;
 
 function hasConsentCookie(): boolean {
   if (typeof document === 'undefined') return false;
@@ -43,67 +58,6 @@ function setConsentCookie(): void {
   document.cookie = `${CONSENT_COOKIE}=1; max-age=31536000; path=/; SameSite=Lax`;
 }
 
-function readConsentState(): ConsentState {
-  if (typeof window === 'undefined') return 'unknown';
-  try {
-    const ls = window.localStorage.getItem(KEYS.consent);
-    if (ls === 'accepted' || hasConsentCookie()) {
-      return 'accepted';
-    }
-    if (ls === 'session') {
-      return 'session';
-    }
-    // Existing returning users who already have saved data before the banner existed
-    // should not lose access or get silently reset — treat them as needing confirmation
-    // while hydrating their old data in memory.
-    return 'unknown';
-  } catch {
-    return 'unknown';
-  }
-}
-
-function readStringArray(key: string): string[] {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed)
-      ? parsed.filter((item): item is string => typeof item === 'string')
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-function readInitialQuestionStatuses(): Record<string, QuestionStatus> {
-  if (typeof window === 'undefined') return {};
-  try {
-    const raw = window.localStorage.getItem(KEYS.questionStatuses);
-    if (raw) {
-      return sanitizeQuestionStatuses(JSON.parse(raw));
-    }
-    const legacy = readStringArray(KEYS.legacyLearnedQuestions);
-    if (legacy.length > 0) {
-      return migrateLegacyLearnedIds(legacy);
-    }
-    return {};
-  } catch {
-    return {};
-  }
-}
-
-function readEnum<T extends string>(key: string, validValues: readonly T[], fallback: T): T {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (raw && (validValues as readonly string[]).includes(raw)) {
-      return raw as T;
-    }
-    return fallback;
-  } catch {
-    return fallback;
-  }
-}
-
 function readString(key: string): string | null {
   try {
     return window.localStorage.getItem(key);
@@ -112,19 +66,19 @@ function readString(key: string): string | null {
   }
 }
 
-function writeJson(key: string, value: unknown): void {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage quota or private-mode errors
-  }
-}
-
 function writeString(key: string, value: string): void {
   try {
     window.localStorage.setItem(key, value);
   } catch {
-    // Ignore storage quota or private-mode errors
+    // Ignore quota or private-mode errors
+  }
+}
+
+function writeJson(key: string, value: unknown): void {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore quota or private-mode errors
   }
 }
 
@@ -136,69 +90,166 @@ function removeKey(key: string): void {
   }
 }
 
+function readConsentState(): ConsentState {
+  if (typeof window === 'undefined') return 'unknown';
+  try {
+    const ls = readString(KEYS.consent);
+    if (ls === 'accepted' || hasConsentCookie()) return 'accepted';
+    if (ls === 'session') return 'session';
+    return 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
+function readStringArray(key: string): string[] {
+  try {
+    const raw = readString(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function readInitialDisciplines(): Record<string, DisciplineProgress> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const rawV2 = readString(KEYS.progressV2);
+    if (rawV2) {
+      const sanitized = sanitizeDisciplinesMap(JSON.parse(rawV2));
+      if (Object.keys(sanitized).length > 0) {
+        return sanitized;
+      }
+    }
+
+    // Migrate legacy v1 keys into disciplines['mdk-01-01']
+    let statuses: Record<string, QuestionStatus> = {};
+    const rawStatuses = readString(KEYS.legacyQuestionStatuses);
+    if (rawStatuses) {
+      statuses = sanitizeQuestionStatuses(JSON.parse(rawStatuses));
+    } else {
+      const legacyLearned = readStringArray(KEYS.legacyLearnedQuestions);
+      if (legacyLearned.length > 0) {
+        statuses = migrateLegacyLearnedIds(legacyLearned);
+      }
+    }
+    const flashcards = sanitizeFlashcardIds(readStringArray(KEYS.legacyMasteredFlashcards));
+    if (Object.keys(statuses).length > 0 || flashcards.length > 0) {
+      return {
+        [DEFAULT_DISCIPLINE_ID]: {
+          questionStatuses: statuses,
+          masteredFlashcardIds: flashcards,
+        },
+      };
+    }
+    return {};
+  } catch {
+    return {};
+  }
+}
+
+function readInitialRev(): number {
+  if (typeof window === 'undefined') return 0;
+  const raw = readString(KEYS.syncRev);
+  if (!raw || !/^\d{1,7}$/.test(raw)) return 0;
+  return Number.parseInt(raw, 10);
+}
+
+function readInitialFontSize(): FontSizeOption {
+  if (typeof window === 'undefined') return 'md';
+  const raw = readString(KEYS.fontSize);
+  return raw && VALID_FONT_SIZES.includes(raw as FontSizeOption) ? (raw as FontSizeOption) : 'md';
+}
+
 export interface UseExamProgressOptions {
+  activeDisciplineId: string;
   questionIds: string[];
   flashcardIds: string[];
 }
 
-export function useExamProgress({ questionIds, flashcardIds }: UseExamProgressOptions) {
+export function useExamProgress({
+  activeDisciplineId,
+  questionIds,
+  flashcardIds,
+}: UseExamProgressOptions) {
   const [consent, setConsent] = useState<ConsentState>(() => readConsentState());
-  const [questionStatuses, setQuestionStatuses] = useState<Record<string, QuestionStatus>>(() =>
-    readInitialQuestionStatuses(),
+  const [disciplines, setDisciplines] = useState<Record<string, DisciplineProgress>>(() =>
+    readInitialDisciplines(),
   );
-  const [masteredFlashcardIds, setMasteredFlashcardIds] = useState<string[]>(() =>
-    typeof window !== 'undefined' ? readStringArray(KEYS.masteredFlashcards) : [],
-  );
-  const [fontSize, setFontSize] = useState<FontSizeOption>(() =>
-    typeof window !== 'undefined' ? readEnum(KEYS.fontSize, VALID_FONT_SIZES, 'md') : 'md',
-  );
-  const [activeTab, setActiveTab] = useState<ActiveTab>(() =>
-    typeof window !== 'undefined' ? readEnum(KEYS.activeTab, VALID_TABS, 'questions') : 'questions',
-  );
+  const [fontSize, setFontSize] = useState<FontSizeOption>(() => readInitialFontSize());
   const [syncId, setSyncId] = useState<string | null>(() => {
     if (typeof window === 'undefined') return null;
     const saved = readString(KEYS.syncId);
     return saved && isValidSyncId(saved) ? normalizeSyncId(saved) : null;
   });
-  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(() =>
-    typeof window !== 'undefined' ? readString(KEYS.lastSyncedAt) : null,
-  );
+  const [syncRev, setSyncRev] = useState<number>(() => readInitialRev());
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const raw = readString(KEYS.syncUpdatedAt);
+    if (!raw || !/^\d+$/.test(raw)) return null;
+    return Number.parseInt(raw, 10);
+  });
+  const [autoApplyRemote, setAutoApplyRemoteState] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return readString(KEYS.autoApplyRemote) === '1';
+  });
+  const [lastStudyRoute, setLastStudyRouteState] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const saved = readString(KEYS.lastRoute);
+    return saved && saved.startsWith('/d/') ? saved : null;
+  });
+
   const [syncState, setSyncState] = useState<SyncState>('idle');
   const [syncError, setSyncError] = useState<string | null>(null);
   const [importedNotice, setImportedNotice] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [pendingRemoteUpdate, setPendingRemoteUpdate] = useState<PendingRemoteUpdate | null>(null);
   const [focusMode, setFocusMode] = useState<boolean>(false);
 
   const canPersist = consent === 'accepted';
   const pushTimerRef = useRef<number | null>(null);
-  const skipNextPushRef = useRef<boolean>(false);
+  const toastTimerRef = useRef<number | null>(null);
+  const lastPollAtRef = useRef<number>(0);
+  const isFetchingRef = useRef<boolean>(false);
+  const initialHydratedRef = useRef<boolean>(false);
 
-  const statusesRef = useRef(questionStatuses);
-  const flashcardsRef = useRef(masteredFlashcardIds);
+  // Refs for stable async callbacks & loop-free hash comparison
+  const disciplinesRef = useRef(disciplines);
   const syncIdRef = useRef(syncId);
-  statusesRef.current = questionStatuses;
-  flashcardsRef.current = masteredFlashcardIds;
+  const syncRevRef = useRef(syncRev);
+  const autoApplyRef = useRef(autoApplyRemote);
+  const lastSyncedPayloadHashRef = useRef<string>(hashDisciplinesPayload(disciplines));
+  const userMutatedRef = useRef<boolean>(false);
+
+  disciplinesRef.current = disciplines;
   syncIdRef.current = syncId;
+  syncRevRef.current = syncRev;
+  autoApplyRef.current = autoApplyRemote;
 
-  // Persist to localStorage only after explicit consent
+  const showToast = useCallback((message: string) => {
+    setToastMessage(message);
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMessage(null);
+    }, 3200);
+  }, []);
+
+  // Persist minimal state to localStorage only after explicit consent
   useEffect(() => {
     if (!canPersist) return;
-    writeJson(KEYS.questionStatuses, questionStatuses);
-  }, [canPersist, questionStatuses]);
-
-  useEffect(() => {
-    if (!canPersist) return;
-    writeJson(KEYS.masteredFlashcards, masteredFlashcardIds);
-  }, [canPersist, masteredFlashcardIds]);
+    writeJson(KEYS.progressV2, disciplines);
+  }, [canPersist, disciplines]);
 
   useEffect(() => {
     if (!canPersist) return;
     writeString(KEYS.fontSize, fontSize);
   }, [canPersist, fontSize]);
-
-  useEffect(() => {
-    if (!canPersist) return;
-    writeString(KEYS.activeTab, activeTab);
-  }, [canPersist, activeTab]);
 
   useEffect(() => {
     if (!canPersist) return;
@@ -211,48 +262,110 @@ export function useExamProgress({ questionIds, flashcardIds }: UseExamProgressOp
 
   useEffect(() => {
     if (!canPersist) return;
+    if (syncRev > 0) {
+      writeString(KEYS.syncRev, String(syncRev));
+    } else {
+      removeKey(KEYS.syncRev);
+    }
+  }, [canPersist, syncRev]);
+
+  useEffect(() => {
+    if (!canPersist) return;
     if (lastSyncedAt) {
-      writeString(KEYS.lastSyncedAt, lastSyncedAt);
+      writeString(KEYS.syncUpdatedAt, String(lastSyncedAt));
+    } else {
+      removeKey(KEYS.syncUpdatedAt);
     }
   }, [canPersist, lastSyncedAt]);
+
+  useEffect(() => {
+    if (!canPersist) return;
+    writeString(KEYS.autoApplyRemote, autoApplyRemote ? '1' : '0');
+  }, [canPersist, autoApplyRemote]);
+
+  useEffect(() => {
+    if (!canPersist || !lastStudyRoute) return;
+    writeString(KEYS.lastRoute, lastStudyRoute);
+  }, [canPersist, lastStudyRoute]);
+
+  const setLastStudyRoute = useCallback((path: string) => {
+    if (path.startsWith('/d/')) {
+      setLastStudyRouteState(path);
+    }
+  }, []);
+
+  const setAutoApplyRemote = useCallback((value: boolean) => {
+    setAutoApplyRemoteState(value);
+  }, []);
 
   const acceptConsent = useCallback(() => {
     setConsentCookie();
     writeString(KEYS.consent, 'accepted');
-    writeJson(KEYS.questionStatuses, statusesRef.current);
-    writeJson(KEYS.masteredFlashcards, flashcardsRef.current);
+    writeJson(KEYS.progressV2, disciplinesRef.current);
     writeString(KEYS.fontSize, fontSize);
-    writeString(KEYS.activeTab, activeTab);
+    writeString(KEYS.autoApplyRemote, autoApplyRef.current ? '1' : '0');
     if (syncIdRef.current) {
       writeString(KEYS.syncId, syncIdRef.current);
     }
+    if (syncRevRef.current > 0) {
+      writeString(KEYS.syncRev, String(syncRevRef.current));
+    }
+    if (lastStudyRoute) {
+      writeString(KEYS.lastRoute, lastStudyRoute);
+    }
     setConsent('accepted');
     setImportedNotice(null);
-  }, [fontSize, activeTab]);
+  }, [fontSize, lastStudyRoute]);
 
   const declineToSession = useCallback(() => {
     writeString(KEYS.consent, 'session');
     setConsent('session');
   }, []);
 
+  const applyServerSnapshot = useCallback(
+    (snapshot: CloudProgressPayload, mode: 'replace' | 'merge' = 'replace') => {
+      const nextDisciplines =
+        mode === 'merge'
+          ? mergeAllDisciplines(disciplinesRef.current, snapshot.disciplines)
+          : snapshot.disciplines;
+      const hash = hashDisciplinesPayload(nextDisciplines);
+      lastSyncedPayloadHashRef.current = hash;
+      userMutatedRef.current = false;
+      setDisciplines(nextDisciplines);
+      disciplinesRef.current = nextDisciplines;
+      setSyncRev(snapshot.rev);
+      syncRevRef.current = snapshot.rev;
+      setLastSyncedAt(snapshot.updatedAt);
+      setPendingRemoteUpdate(null);
+      return nextDisciplines;
+    },
+    [],
+  );
+
   const pushToCloud = useCallback(
     async (
       targetId: string,
-      payloadStatuses: Record<string, QuestionStatus>,
-      payloadFlashcards: string[],
-    ): Promise<boolean> => {
+      payloadDisciplines: Record<string, DisciplineProgress>,
+      options: { action?: 'create' | 'update'; baseRev?: number } = {},
+    ): Promise<{ ok: boolean; conflict?: boolean; error?: string }> => {
       const normalized = normalizeSyncId(targetId);
-      if (!isValidSyncId(normalized)) return false;
+      if (!isValidSyncId(normalized)) {
+        return { ok: false, error: 'Некорректный формат ID.' };
+      }
 
+      const outgoingHash = hashDisciplinesPayload(payloadDisciplines);
       setSyncState('saving');
       setSyncError(null);
-      const updatedAt = new Date().toISOString();
-      const body: { id: string; data: SyncedProgressPayload } = {
+
+      const body = {
+        action: options.action ?? 'update',
         id: normalized,
+        baseRev: options.baseRev ?? syncRevRef.current,
         data: {
-          questionStatuses: sanitizeQuestionStatuses(payloadStatuses),
-          masteredFlashcardIds: payloadFlashcards,
-          updatedAt,
+          schemaVersion: 2 as const,
+          rev: options.baseRev ?? syncRevRef.current,
+          updatedAt: Date.now(),
+          disciplines: sanitizeDisciplinesMap(payloadDisciplines),
         },
       };
 
@@ -265,38 +378,112 @@ export function useExamProgress({ questionIds, flashcardIds }: UseExamProgressOp
 
         if (res.status === 503) {
           setSyncState('unconfigured');
-          setSyncError('Облачный сервер синхронизации пока не настроен. Используйте офлайн-код или QR.');
-          return false;
+          const msg = 'Облачный Redis пока не подключён в Vercel. Используйте вкладку «Офлайн-код / QR».';
+          setSyncError(msg);
+          return { ok: false, error: msg };
+        }
+
+        if (res.status === 429) {
+          setSyncState('error');
+          const msg = 'Слишком много запросов. Повторите через минуту.';
+          setSyncError(msg);
+          return { ok: false, error: msg };
+        }
+
+        if (res.status === 409) {
+          const conflictJson = (await res.json().catch(() => null)) as {
+            data?: unknown;
+            rev?: number;
+            error?: string;
+          } | null;
+
+          if (conflictJson?.data) {
+            const remote = normalizeCloudPayload(conflictJson.data, DEFAULT_DISCIPLINE_ID);
+            if (remote) {
+              // Resolve cleanly: merge local + remote, update rev & lastSyncedPayloadHashRef
+              // so no automatic retry loop occurs!
+              const merged = mergeAllDisciplines(disciplinesRef.current, remote.disciplines);
+              const mergedHash = hashDisciplinesPayload(merged);
+              const remoteHash = hashDisciplinesPayload(remote.disciplines);
+              lastSyncedPayloadHashRef.current = remoteHash;
+              userMutatedRef.current = false;
+              setSyncRev(remote.rev);
+              syncRevRef.current = remote.rev;
+              setLastSyncedAt(remote.updatedAt);
+
+              if (mergedHash === remoteHash) {
+                setDisciplines(remote.disciplines);
+                disciplinesRef.current = remote.disciplines;
+                lastSyncedPayloadHashRef.current = remoteHash;
+                setSyncState('saved');
+                setPendingRemoteUpdate(null);
+                showToast('Обновлено с другого устройства');
+              } else if (autoApplyRef.current) {
+                setDisciplines(merged);
+                disciplinesRef.current = merged;
+                lastSyncedPayloadHashRef.current = mergedHash;
+                setSyncState('saved');
+                setPendingRemoteUpdate(null);
+                showToast('Прогресс объединён с серверной версией');
+              } else {
+                setSyncState('conflict');
+                setPendingRemoteUpdate({
+                  rev: remote.rev,
+                  updatedAt: remote.updatedAt,
+                  disciplines: merged,
+                  source: 'conflict',
+                });
+              }
+              return { ok: false, conflict: true, error: 'Обнаружено обновление с другого устройства.' };
+            }
+          }
+          setSyncState('error');
+          const msg = conflictJson?.error ?? 'Конфликт версии прогресса.';
+          setSyncError(msg);
+          return { ok: false, conflict: true, error: msg };
         }
 
         if (!res.ok) {
-          const text = await res.json().catch(() => ({}));
+          const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+          const msg =
+            typeof errJson?.error === 'string'
+              ? errJson.error
+              : `Ошибка сохранения (${res.status}). Проверьте соединение.`;
           setSyncState('error');
-          setSyncError(
-            typeof text?.error === 'string'
-              ? text.error
-              : `Ошибка сохранения (${res.status}). Проверьте соединение.`,
-          );
-          return false;
+          setSyncError(msg);
+          return { ok: false, error: msg };
         }
 
-        setLastSyncedAt(updatedAt);
+        const okJson = (await res.json()) as { ok?: boolean; rev?: number; updatedAt?: number };
+        const newRev = typeof okJson.rev === 'number' ? okJson.rev : syncRevRef.current + 1;
+        const newTs = typeof okJson.updatedAt === 'number' ? okJson.updatedAt : Date.now();
+
+        lastSyncedPayloadHashRef.current = outgoingHash;
+        userMutatedRef.current = false;
+        setSyncRev(newRev);
+        syncRevRef.current = newRev;
+        setLastSyncedAt(newTs);
+        setPendingRemoteUpdate(null);
         setSyncState('saved');
-        return true;
+        return { ok: true };
       } catch {
+        const msg = 'Нет соединения с сервером синхронизации. Изменения сохранены локально.';
         setSyncState('error');
-        setSyncError('Нет соединения с сервером синхронизации. Проверьте интернет и повторите.');
-        return false;
+        setSyncError(msg);
+        return { ok: false, error: msg };
       }
     },
-    [],
+    [showToast],
   );
 
-  // Debounced auto-sync whenever progress changes while a cloud ID is connected
+  // Debounced auto-sync strictly when the user mutates progress AND payload hash actually changed
   useEffect(() => {
     if (!syncId || !canPersist || syncState === 'unconfigured') return;
-    if (skipNextPushRef.current) {
-      skipNextPushRef.current = false;
+    if (!userMutatedRef.current) return;
+
+    const currentHash = hashDisciplinesPayload(disciplines);
+    if (currentHash === lastSyncedPayloadHashRef.current) {
+      userMutatedRef.current = false;
       return;
     }
 
@@ -305,106 +492,330 @@ export function useExamProgress({ questionIds, flashcardIds }: UseExamProgressOp
     }
 
     pushTimerRef.current = window.setTimeout(() => {
-      void pushToCloud(syncId, questionStatuses, masteredFlashcardIds);
-    }, 1500);
+      pushTimerRef.current = null;
+      const latestHash = hashDisciplinesPayload(disciplinesRef.current);
+      if (latestHash === lastSyncedPayloadHashRef.current) {
+        userMutatedRef.current = false;
+        return;
+      }
+      void pushToCloud(syncId, disciplinesRef.current, {
+        action: 'update',
+        baseRev: syncRevRef.current,
+      });
+    }, PUSH_DEBOUNCE_MS);
 
     return () => {
       if (pushTimerRef.current) {
         window.clearTimeout(pushTimerRef.current);
       }
     };
-  }, [questionStatuses, masteredFlashcardIds, syncId, canPersist, syncState, pushToCloud]);
+  }, [disciplines, syncId, canPersist, syncState, pushToCloud]);
 
   const fetchFromCloud = useCallback(
     async (
       rawId: string,
-      mode: 'merge' | 'replace' = 'merge',
-    ): Promise<{ ok: boolean; found: boolean; unconfigured?: boolean; error?: string; updatedAt?: string }> => {
+      options: {
+        mode?: 'merge' | 'replace' | 'auto-sync';
+        sinceRev?: number;
+        silent?: boolean;
+      } = {},
+    ): Promise<{
+      ok: boolean;
+      found: boolean;
+      changed?: boolean;
+      unconfigured?: boolean;
+      error?: string;
+    }> => {
       const normalized = normalizeSyncId(rawId);
       if (!isValidSyncId(normalized)) {
-        return { ok: false, found: false, error: 'Неверный формат ID. Пример: TO-7K4M' };
+        return {
+          ok: false,
+          found: false,
+          error: 'Неверный формат ID. Пример: TO-7K4M-9P2X',
+        };
       }
 
-      setSyncState('loading');
-      setSyncError(null);
+      if (isFetchingRef.current) {
+        return { ok: true, found: true, changed: false };
+      }
+      isFetchingRef.current = true;
+      lastPollAtRef.current = Date.now();
+
+      if (!options.silent) {
+        setSyncState('loading');
+        setSyncError(null);
+      }
+
       try {
-        const res = await fetch(`/api/sync?id=${encodeURIComponent(normalized)}`);
+        const qs = new URLSearchParams({ id: normalized });
+        if (typeof options.sinceRev === 'number' && options.sinceRev > 0) {
+          qs.set('sinceRev', String(options.sinceRev));
+        }
+
+        const res = await fetch(`/api/sync?${qs.toString()}`);
+
         if (res.status === 503) {
           setSyncState('unconfigured');
           const msg = 'Облачный Redis ещё не подключён в Vercel. Используйте вкладку «Офлайн-код / QR».';
           setSyncError(msg);
           return { ok: false, found: false, unconfigured: true, error: msg };
         }
+        if (res.status === 429) {
+          if (!options.silent) {
+            setSyncState('error');
+            setSyncError('Слишком много запросов. Повторите через минуту.');
+          }
+          return { ok: false, found: false, error: 'Слишком много запросов. Повторите через минуту.' };
+        }
         if (res.status === 404) {
-          setSyncState('idle');
+          if (!options.silent) {
+            setSyncState('idle');
+          }
           return { ok: false, found: false, error: `ID ${normalized} не найден в облаке.` };
         }
         if (!res.ok) {
           const msg = `Не удалось загрузить прогресс (${res.status}).`;
-          setSyncState('error');
-          setSyncError(msg);
+          if (!options.silent) {
+            setSyncState('error');
+            setSyncError(msg);
+          }
           return { ok: false, found: false, error: msg };
         }
 
-        const json = (await res.json()) as { data?: SyncedProgressPayload | null };
-        if (!json?.data) {
-          setSyncState('idle');
-          return { ok: false, found: false, error: `По ID ${normalized} пока нет сохранённых данных.` };
+        const json = (await res.json()) as {
+          changed?: boolean;
+          rev?: number;
+          data?: unknown;
+        };
+
+        // Lightweight check response when nothing changed on server
+        if (json.changed === false) {
+          if (!options.silent) {
+            setSyncState('saved');
+          }
+          return { ok: true, found: true, changed: false };
         }
 
-        const remoteStatuses = sanitizeQuestionStatuses(json.data.questionStatuses);
-        const remoteFlashcards = Array.isArray(json.data.masteredFlashcardIds)
-          ? json.data.masteredFlashcardIds.filter((x): x is string => typeof x === 'string')
-          : [];
+        const remote = normalizeCloudPayload(json.data, DEFAULT_DISCIPLINE_ID);
+        if (!remote) {
+          if (!options.silent) {
+            setSyncState('idle');
+          }
+          return { ok: false, found: false, error: `По ID ${normalized} пока нет корректных данных.` };
+        }
 
-        const nextData =
-          mode === 'merge'
-            ? mergeProgress(
-                { questionStatuses: statusesRef.current, masteredFlashcardIds: flashcardsRef.current },
-                { questionStatuses: remoteStatuses, masteredFlashcardIds: remoteFlashcards },
-              )
-            : { questionStatuses: remoteStatuses, masteredFlashcardIds: remoteFlashcards };
+        const mode = options.mode ?? 'merge';
+        const localHash = hashDisciplinesPayload(disciplinesRef.current);
+        const remoteHash = hashDisciplinesPayload(remote.disciplines);
 
-        skipNextPushRef.current = true;
-        setQuestionStatuses(nextData.questionStatuses);
-        setMasteredFlashcardIds(nextData.masteredFlashcardIds);
+        if (mode === 'auto-sync') {
+          if (remote.rev > syncRevRef.current) {
+            if (remoteHash !== localHash) {
+              if (options.silent && !autoApplyRef.current && syncRevRef.current > 0) {
+                // Background check detected updates from another device -> show glass notification bar
+                setPendingRemoteUpdate({
+                  rev: remote.rev,
+                  updatedAt: remote.updatedAt,
+                  disciplines: remote.disciplines,
+                  source: 'poll',
+                });
+                return { ok: true, found: true, changed: true };
+              }
+              applyServerSnapshot(remote, 'replace');
+              if (options.silent) {
+                showToast('Синхронизировано с другого устройства');
+              }
+            } else {
+              lastSyncedPayloadHashRef.current = remoteHash;
+              setSyncRev(remote.rev);
+              syncRevRef.current = remote.rev;
+              setLastSyncedAt(remote.updatedAt);
+            }
+            setSyncState('saved');
+            return { ok: true, found: true, changed: remoteHash !== localHash };
+          }
+
+          if (syncRevRef.current > remote.rev && localHash !== remoteHash) {
+            // Worked offline -> push local changes once
+            setSyncState('idle');
+            const pushRes = await pushToCloud(normalized, disciplinesRef.current, {
+              action: 'update',
+              baseRev: remote.rev,
+            });
+            return { ok: pushRes.ok, found: true, changed: pushRes.ok };
+          }
+
+          // Equal revisions -> do nothing (zero POST!)
+          lastSyncedPayloadHashRef.current = localHash;
+          setSyncRev(remote.rev);
+          syncRevRef.current = remote.rev;
+          setLastSyncedAt(remote.updatedAt);
+          setSyncState('saved');
+          return { ok: true, found: true, changed: false };
+        }
+
+        // Manual connect or URL import
+        if (mode === 'replace') {
+          applyServerSnapshot(remote, 'replace');
+          setSyncId(normalized);
+          syncIdRef.current = normalized;
+          setSyncState('saved');
+          return { ok: true, found: true, changed: true };
+        }
+
+        const merged = mergeAllDisciplines(disciplinesRef.current, remote.disciplines);
+        const mergedHash = hashDisciplinesPayload(merged);
+        setDisciplines(merged);
+        disciplinesRef.current = merged;
         setSyncId(normalized);
-        setLastSyncedAt(json.data.updatedAt ?? new Date().toISOString());
-        setSyncState('saved');
-        return { ok: true, found: true, updatedAt: json.data.updatedAt };
+        syncIdRef.current = normalized;
+        setSyncRev(remote.rev);
+        syncRevRef.current = remote.rev;
+        setLastSyncedAt(remote.updatedAt);
+        lastSyncedPayloadHashRef.current = remoteHash;
+        userMutatedRef.current = false;
+        setPendingRemoteUpdate(null);
+
+        if (mergedHash !== remoteHash && canPersist) {
+          // Local had extra progress -> save merged snapshot once
+          await pushToCloud(normalized, merged, { action: 'update', baseRev: remote.rev });
+        } else {
+          lastSyncedPayloadHashRef.current = mergedHash;
+          setSyncState('saved');
+        }
+
+        return { ok: true, found: true, changed: mergedHash !== localHash };
       } catch {
         const msg = 'Ошибка сети при обращении к серверу синхронизации.';
-        setSyncState('error');
-        setSyncError(msg);
+        if (!options.silent) {
+          setSyncState('error');
+          setSyncError(msg);
+        }
         return { ok: false, found: false, error: msg };
+      } finally {
+        isFetchingRef.current = false;
       }
     },
-    [],
+    [applyServerSnapshot, canPersist, pushToCloud, showToast],
   );
 
-  const createCloudSync = useCallback(async () => {
-    const newId = generateSyncId('TO', 4);
-    const ok = await pushToCloud(newId, statusesRef.current, flashcardsRef.current);
-    if (ok) {
-      skipNextPushRef.current = true;
-      setSyncId(newId);
+  // Automatic initial cloud sync on mount / F5 if syncId is saved and consent is granted
+  useEffect(() => {
+    if (initialHydratedRef.current) return;
+    if (!syncId || !canPersist) return;
+    initialHydratedRef.current = true;
+    void fetchFromCloud(syncId, { mode: 'auto-sync', silent: false });
+  }, [syncId, canPersist, fetchFromCloud]);
+
+  // Background check for updates from other devices (visibility/focus throttled 10s + every 60s)
+  useEffect(() => {
+    if (!syncId || !canPersist || syncState === 'unconfigured') return;
+
+    const checkUpdates = (force = false) => {
+      if (document.visibilityState !== 'visible') return;
+      if (!navigator.onLine) return;
+      if (!force && Date.now() - lastPollAtRef.current < VISIBILITY_THROTTLE_MS) return;
+      if (userMutatedRef.current || pushTimerRef.current) return;
+
+      void fetchFromCloud(syncId, {
+        mode: 'auto-sync',
+        sinceRev: syncRevRef.current,
+        silent: true,
+      });
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        checkUpdates(false);
+      }
+    };
+    const onFocus = () => checkUpdates(false);
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('focus', onFocus);
+    const intervalId = window.setInterval(() => checkUpdates(true), POLL_INTERVAL_MS);
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('focus', onFocus);
+      window.clearInterval(intervalId);
+    };
+  }, [syncId, canPersist, syncState, fetchFromCloud]);
+
+  const applyPendingRemoteUpdate = useCallback(() => {
+    if (!pendingRemoteUpdate) return;
+    const isConflict = pendingRemoteUpdate.source === 'conflict';
+    const nextDisciplines = isConflict
+      ? mergeAllDisciplines(disciplinesRef.current, pendingRemoteUpdate.disciplines)
+      : pendingRemoteUpdate.disciplines;
+    const nextHash = hashDisciplinesPayload(nextDisciplines);
+    setDisciplines(nextDisciplines);
+    disciplinesRef.current = nextDisciplines;
+    setSyncRev(pendingRemoteUpdate.rev);
+    syncRevRef.current = pendingRemoteUpdate.rev;
+    setLastSyncedAt(pendingRemoteUpdate.updatedAt);
+    lastSyncedPayloadHashRef.current = nextHash;
+    userMutatedRef.current = false;
+    setPendingRemoteUpdate(null);
+    setSyncState('saved');
+    showToast('Данные обновлены с другого устройства');
+    if (isConflict && syncIdRef.current) {
+      void pushToCloud(syncIdRef.current, nextDisciplines, {
+        action: 'update',
+        baseRev: pendingRemoteUpdate.rev,
+      });
     }
-    return { ok, id: ok ? newId : null };
-  }, [pushToCloud]);
+  }, [pendingRemoteUpdate, pushToCloud, showToast]);
+
+  const dismissPendingRemoteUpdate = useCallback(() => {
+    setPendingRemoteUpdate(null);
+    if (syncState === 'conflict') {
+      setSyncState('saved');
+    }
+  }, [syncState]);
+
+  const createCloudSync = useCallback(async () => {
+    const newId = generateSyncId('TO');
+    const res = await pushToCloud(newId, disciplinesRef.current, {
+      action: 'create',
+      baseRev: 0,
+    });
+    if (res.ok) {
+      setSyncId(newId);
+      syncIdRef.current = newId;
+      initialHydratedRef.current = true;
+      showToast(`Облачный ID создан: ${newId}`);
+      return { ok: true, id: newId };
+    }
+    return { ok: false, id: null, error: res.error };
+  }, [pushToCloud, showToast]);
 
   const retrySync = useCallback(async () => {
     if (!syncIdRef.current) return false;
-    return pushToCloud(syncIdRef.current, statusesRef.current, flashcardsRef.current);
+    const res = await pushToCloud(syncIdRef.current, disciplinesRef.current, {
+      action: 'update',
+      baseRev: syncRevRef.current,
+    });
+    return res.ok;
   }, [pushToCloud]);
 
   const disconnectCloudSync = useCallback(() => {
     if (pushTimerRef.current) {
       window.clearTimeout(pushTimerRef.current);
+      pushTimerRef.current = null;
     }
     setSyncId(null);
+    syncIdRef.current = null;
+    setSyncRev(0);
+    syncRevRef.current = 0;
+    setLastSyncedAt(null);
+    setPendingRemoteUpdate(null);
     setSyncState('idle');
     setSyncError(null);
+    userMutatedRef.current = false;
     removeKey(KEYS.syncId);
+    removeKey(KEYS.syncRev);
+    removeKey(KEYS.syncUpdatedAt);
   }, []);
 
   const applyOfflineCode = useCallback(
@@ -413,22 +824,18 @@ export function useExamProgress({ questionIds, flashcardIds }: UseExamProgressOp
       if (!decoded) {
         return { ok: false, error: 'Код повреждён или имеет неверный формат.' };
       }
-      const nextData =
-        mode === 'merge'
-          ? mergeProgress(
-              { questionStatuses: statusesRef.current, masteredFlashcardIds: flashcardsRef.current },
-              decoded,
-            )
-          : decoded;
-
-      setQuestionStatuses(nextData.questionStatuses);
-      setMasteredFlashcardIds(nextData.masteredFlashcardIds);
+      setDisciplines((prev) => {
+        const currentDisc = prev[activeDisciplineId] ?? EMPTY_DISCIPLINE;
+        const nextDisc = mode === 'merge' ? mergeProgress(currentDisc, decoded) : decoded;
+        userMutatedRef.current = true;
+        return { ...prev, [activeDisciplineId]: nextDisc };
+      });
       return { ok: true };
     },
-    [questionIds, flashcardIds],
+    [activeDisciplineId, questionIds, flashcardIds],
   );
 
-  // Hydrate ?sync=TO-XXXX or ?code=... from URL once on mount (even if consent === 'unknown')
+  // Hydrate ?sync=TO-... or ?code=... once on mount and immediately strip query params from URL
   const urlHandledRef = useRef(false);
   useEffect(() => {
     if (urlHandledRef.current || typeof window === 'undefined') return;
@@ -443,7 +850,8 @@ export function useExamProgress({ questionIds, flashcardIds }: UseExamProgressOp
       url.searchParams.delete('sync');
       window.history.replaceState({}, '', url.pathname + (url.search || '') + url.hash);
 
-      void fetchFromCloud(cleanedId, 'merge').then((res) => {
+      initialHydratedRef.current = true;
+      void fetchFromCloud(cleanedId, { mode: 'merge' }).then((res) => {
         if (res.ok) {
           setImportedNotice(
             `Прогресс загружен из облачного ID ${cleanedId}. Сохранить его в этом браузере?`,
@@ -463,40 +871,79 @@ export function useExamProgress({ questionIds, flashcardIds }: UseExamProgressOp
     }
   }, [fetchFromCloud, applyOfflineCode]);
 
-  const setQuestionStatus = useCallback((id: string, status: QuestionStatus) => {
-    setQuestionStatuses((prev) => {
-      if (status === 'none') {
-        if (!(id in prev)) return prev;
-        const next = { ...prev };
-        delete next[id];
-        return next;
-      }
-      if (prev[id] === status) return prev;
-      return { ...prev, [id]: status };
-    });
-  }, []);
+  const activeProgress = disciplines[activeDisciplineId] ?? EMPTY_DISCIPLINE;
+  const questionStatuses = activeProgress.questionStatuses;
+  const masteredFlashcardIds = activeProgress.masteredFlashcardIds;
 
-  const cycleQuestionStatus = useCallback((id: string) => {
-    setQuestionStatuses((prev) => {
-      const current = prev[id] ?? 'none';
-      const nextStatus = nextQuestionStatus(current);
-      if (nextStatus === 'none') {
-        const next = { ...prev };
-        delete next[id];
-        return next;
-      }
-      return { ...prev, [id]: nextStatus };
-    });
-  }, []);
+  const setQuestionStatus = useCallback(
+    (id: string, status: QuestionStatus, disciplineId = activeDisciplineId) => {
+      userMutatedRef.current = true;
+      setDisciplines((prev) => {
+        const currentDisc = prev[disciplineId] ?? EMPTY_DISCIPLINE;
+        const prevStatuses = currentDisc.questionStatuses;
+        if (status === 'none') {
+          if (!(id in prevStatuses)) return prev;
+          const nextStatuses = { ...prevStatuses };
+          delete nextStatuses[id];
+          return {
+            ...prev,
+            [disciplineId]: { ...currentDisc, questionStatuses: nextStatuses },
+          };
+        }
+        if (prevStatuses[id] === status) return prev;
+        return {
+          ...prev,
+          [disciplineId]: {
+            ...currentDisc,
+            questionStatuses: { ...prevStatuses, [id]: status },
+          },
+        };
+      });
+    },
+    [activeDisciplineId],
+  );
 
-  const setFlashcardMastered = useCallback((id: string, mastered: boolean) => {
-    setMasteredFlashcardIds((prev) => {
-      const exists = prev.includes(id);
-      if (mastered && !exists) return [...prev, id];
-      if (!mastered && exists) return prev.filter((item) => item !== id);
-      return prev;
-    });
-  }, []);
+  const cycleQuestionStatus = useCallback(
+    (id: string, disciplineId = activeDisciplineId) => {
+      userMutatedRef.current = true;
+      setDisciplines((prev) => {
+        const currentDisc = prev[disciplineId] ?? EMPTY_DISCIPLINE;
+        const current = currentDisc.questionStatuses[id] ?? 'none';
+        const nextStatus = nextQuestionStatus(current);
+        const nextStatuses = { ...currentDisc.questionStatuses };
+        if (nextStatus === 'none') {
+          delete nextStatuses[id];
+        } else {
+          nextStatuses[id] = nextStatus;
+        }
+        return {
+          ...prev,
+          [disciplineId]: { ...currentDisc, questionStatuses: nextStatuses },
+        };
+      });
+    },
+    [activeDisciplineId],
+  );
+
+  const setFlashcardMastered = useCallback(
+    (id: string, mastered: boolean, disciplineId = activeDisciplineId) => {
+      userMutatedRef.current = true;
+      setDisciplines((prev) => {
+        const currentDisc = prev[disciplineId] ?? EMPTY_DISCIPLINE;
+        const exists = currentDisc.masteredFlashcardIds.includes(id);
+        if (mastered && exists) return prev;
+        if (!mastered && !exists) return prev;
+        const nextCards = mastered
+          ? [...currentDisc.masteredFlashcardIds, id]
+          : currentDisc.masteredFlashcardIds.filter((item) => item !== id);
+        return {
+          ...prev,
+          [disciplineId]: { ...currentDisc, masteredFlashcardIds: nextCards },
+        };
+      });
+    },
+    [activeDisciplineId],
+  );
 
   const decreaseFontSize = useCallback(() => {
     setFontSize((current) => {
@@ -516,31 +963,37 @@ export function useExamProgress({ questionIds, flashcardIds }: UseExamProgressOp
     setFocusMode((prev) => !prev);
   }, []);
 
-  const masteredFlashcardSet = useMemo(() => new Set(masteredFlashcardIds), [masteredFlashcardIds]);
+  const masteredFlashcardSet = useMemo(
+    () => new Set(masteredFlashcardIds),
+    [masteredFlashcardIds],
+  );
 
-  const masteredQuestionSet = useMemo(() => {
-    const s = new Set<string>();
-    for (const [id, status] of Object.entries(questionStatuses)) {
-      if (status === 'mastered') s.add(id);
-    }
-    return s;
-  }, [questionStatuses]);
+  const getDisciplineProgress = useCallback(
+    (disciplineId: string): DisciplineProgress => disciplines[disciplineId] ?? EMPTY_DISCIPLINE,
+    [disciplines],
+  );
 
   return {
+    disciplines,
+    getDisciplineProgress,
     questionStatuses,
-    masteredQuestionSet,
     masteredFlashcardIds,
     masteredFlashcardSet,
     fontSize,
-    activeTab,
     consent,
     syncId,
+    syncRev,
     syncState,
     syncError,
     lastSyncedAt,
+    autoApplyRemote,
+    lastStudyRoute,
     importedNotice,
+    toastMessage,
+    pendingRemoteUpdate,
     focusMode,
-    setActiveTab,
+    setAutoApplyRemote,
+    setLastStudyRoute,
     setQuestionStatus,
     cycleQuestionStatus,
     setFlashcardMastered,
@@ -549,8 +1002,12 @@ export function useExamProgress({ questionIds, flashcardIds }: UseExamProgressOp
     acceptConsent,
     declineToSession,
     dismissImportedNotice: () => setImportedNotice(null),
+    dismissToast: () => setToastMessage(null),
+    applyPendingRemoteUpdate,
+    dismissPendingRemoteUpdate,
     createCloudSync,
-    connectCloudSync: fetchFromCloud,
+    connectCloudSync: (id: string, mode: 'merge' | 'replace' = 'merge') =>
+      fetchFromCloud(id, { mode }),
     retrySync,
     disconnectCloudSync,
     applyOfflineCode,

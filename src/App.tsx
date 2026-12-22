@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import rawExamData from './data/examData.json';
+import { DEFAULT_DISCIPLINE_ID, DISCIPLINES, getDisciplineById } from './data/disciplines';
 import { FLASHCARDS } from './data/flashcards';
-import type { ActiveTab, ExamData } from './types/exam';
+import type { ActiveTab, AppRoute, DisciplineSection, ExamData } from './types/exam';
 import { countQuestionStatuses } from './utils/examHelpers';
+import { buildRoutePath, parseRoute } from './utils/router';
 import { useExamProgress } from './hooks/useExamProgress';
 import { SpaceBackground } from './components/SpaceBackground';
 import { Header } from './components/Header';
 import { Navigation } from './components/Navigation';
+import { HomeView } from './components/HomeView';
 import { QuestionsView } from './components/QuestionsView';
 import { TopicsView } from './components/TopicsView';
 import { PriorityView } from './components/PriorityView';
@@ -15,27 +17,84 @@ import { RandomQuizModal } from './components/RandomQuizModal';
 import { SyncModal } from './components/SyncModal';
 import { CookieConsentBanner } from './components/CookieConsentBanner';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { UpdateToast } from './components/UpdateToast';
 import { BackToTop } from './components/BackToTop';
 
-const examData = rawExamData as ExamData;
-const QUESTION_IDS = examData.questions.map((q) => q.id);
 const FLASHCARD_IDS = FLASHCARDS.map((f) => f.id);
 
 export default function App() {
+  const [route, setRoute] = useState<AppRoute>(() =>
+    typeof window !== 'undefined'
+      ? parseRoute(window.location.pathname)
+      : { page: 'home', disciplineId: null, section: null, itemId: null },
+  );
+
+  const activeDisciplineId = route.disciplineId ?? DEFAULT_DISCIPLINE_ID;
+  const activeDiscipline = getDisciplineById(activeDisciplineId) ?? DISCIPLINES[0];
+
+  // Dynamic lazy-loaded discipline datasets cache
+  const [datasets, setDatasets] = useState<Record<string, ExamData>>({});
+  const [loadingDiscipline, setLoadingDiscipline] = useState<boolean>(false);
+  const activeData = datasets[activeDisciplineId] ?? null;
+
+  const loadDisciplineData = useCallback(async (disciplineId: string): Promise<ExamData | null> => {
+    const meta = getDisciplineById(disciplineId);
+    if (!meta || meta.status !== 'active' || !meta.loader) return null;
+
+    let loaded: ExamData | null = null;
+    setDatasets((prev) => {
+      if (prev[disciplineId]) {
+        loaded = prev[disciplineId];
+      }
+      return prev;
+    });
+    if (loaded) return loaded;
+
+    setLoadingDiscipline(true);
+    try {
+      const mod = await meta.loader();
+      const data = mod.default;
+      setDatasets((prev) => ({ ...prev, [disciplineId]: data }));
+      return data;
+    } catch {
+      return null;
+    } finally {
+      setLoadingDiscipline(false);
+    }
+  }, []);
+
+  // Load active discipline dataset immediately (and warm default dataset on Home)
+  useEffect(() => {
+    if (!datasets[activeDisciplineId]) {
+      void loadDisciplineData(activeDisciplineId);
+    }
+  }, [activeDisciplineId, datasets, loadDisciplineData]);
+
+  const questionIds = useMemo(
+    () => (activeData ? activeData.questions.map((q) => q.id) : []),
+    [activeData],
+  );
+
   const {
+    getDisciplineProgress,
     questionStatuses,
     masteredFlashcardIds,
     masteredFlashcardSet,
     fontSize,
-    activeTab,
     consent,
     syncId,
+    syncRev,
     syncState,
     syncError,
     lastSyncedAt,
+    autoApplyRemote,
+    lastStudyRoute,
     importedNotice,
+    toastMessage,
+    pendingRemoteUpdate,
     focusMode,
-    setActiveTab,
+    setAutoApplyRemote,
+    setLastStudyRoute,
     setQuestionStatus,
     cycleQuestionStatus,
     setFlashcardMastered,
@@ -44,6 +103,9 @@ export default function App() {
     acceptConsent,
     declineToSession,
     dismissImportedNotice,
+    dismissToast,
+    applyPendingRemoteUpdate,
+    dismissPendingRemoteUpdate,
     createCloudSync,
     connectCloudSync,
     retrySync,
@@ -51,14 +113,11 @@ export default function App() {
     applyOfflineCode,
     toggleFocusMode,
   } = useExamProgress({
-    questionIds: QUESTION_IDS,
+    activeDisciplineId,
+    questionIds,
     flashcardIds: FLASHCARD_IDS,
   });
 
-  const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(
-    examData.questions[0]?.id ?? null,
-  );
-  const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null);
   const [highlightQuery, setHighlightQuery] = useState<string>('');
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
   const [quizOpen, setQuizOpen] = useState<boolean>(false);
@@ -69,14 +128,79 @@ export default function App() {
   const syncTriggerRef = useRef<HTMLElement | null>(null);
   const readerScrollRef = useRef<HTMLElement | null>(null);
 
-  const counts = useMemo(
-    () => countQuestionStatuses(examData.questions, questionStatuses),
-    [questionStatuses],
+  const navigate = useCallback(
+    (nextRoute: AppRoute, options: { replace?: boolean } = {}) => {
+      const nextPath = buildRoutePath(nextRoute);
+      setRoute(nextRoute);
+      if (typeof window !== 'undefined' && window.location.pathname !== nextPath) {
+        if (options.replace) {
+          window.history.replaceState({}, '', nextPath);
+        } else {
+          window.history.pushState({}, '', nextPath);
+        }
+      }
+      if (nextRoute.page === 'discipline' && nextRoute.disciplineId) {
+        setLastStudyRoute(nextPath);
+      }
+    },
+    [setLastStudyRoute],
   );
+
+  const navigateByPath = useCallback(
+    (path: string) => {
+      const parsed = parseRoute(path);
+      navigate(parsed);
+      setHighlightQuery('');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [navigate],
+  );
+
+  // Sync URL back/forward navigation (popstate)
+  useEffect(() => {
+    const onPopState = () => {
+      setRoute(parseRoute(window.location.pathname));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  // Remember current study route across reloads
+  useEffect(() => {
+    if (route.page === 'discipline' && route.disciplineId) {
+      setLastStudyRoute(buildRoutePath(route));
+    }
+  }, [route, setLastStudyRoute]);
+
+  const activeTab: ActiveTab =
+    route.page === 'home'
+      ? 'home'
+      : route.section === 'topics'
+        ? 'topics'
+        : route.section === 'priority'
+          ? 'priority'
+          : 'questions';
+
+  const counts = useMemo(() => {
+    if (activeData) {
+      return countQuestionStatuses(activeData.questions, questionStatuses);
+    }
+    let mastered = 0;
+    let learning = 0;
+    for (const s of Object.values(questionStatuses)) {
+      if (s === 'mastered') mastered += 1;
+      else if (s === 'learning') learning += 1;
+    }
+    return {
+      mastered,
+      learning,
+      total: activeDiscipline.stats.questions,
+    };
+  }, [activeData, questionStatuses, activeDiscipline]);
 
   const anyModalOpen = searchOpen || quizOpen || syncOpen;
 
-  // Global keyboard shortcuts: Ctrl/Cmd+K, '/', and 'F' (Focus Mode)
+  // Global keyboard shortcuts: Ctrl/Cmd+K, '/', and 'F' (Focus Mode in Tickets)
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -122,31 +246,86 @@ export default function App() {
 
   const handleTabChange = useCallback(
     (tab: ActiveTab) => {
-      setActiveTab(tab);
       setHighlightQuery('');
+      if (tab === 'home') {
+        navigate({ page: 'home', disciplineId: null, section: null, itemId: null });
+      } else {
+        const section: DisciplineSection =
+          tab === 'topics' ? 'topics' : tab === 'priority' ? 'priority' : 'tickets';
+        navigate({
+          page: 'discipline',
+          disciplineId: activeDisciplineId,
+          section,
+          itemId: null,
+        });
+      }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [setActiveTab],
+    [navigate, activeDisciplineId],
+  );
+
+  const handleOpenDiscipline = useCallback(
+    (disciplineId: string, section: DisciplineSection) => {
+      setHighlightQuery('');
+      navigate({ page: 'discipline', disciplineId, section, itemId: null });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [navigate],
+  );
+
+  const handleSelectQuestion = useCallback(
+    (questionId: string | null) => {
+      navigate(
+        {
+          page: 'discipline',
+          disciplineId: activeDisciplineId,
+          section: 'tickets',
+          itemId: questionId,
+        },
+        { replace: !route.itemId && Boolean(questionId) },
+      );
+    },
+    [navigate, activeDisciplineId, route.itemId],
+  );
+
+  const handleSelectTopic = useCallback(
+    (topicId: string | null) => {
+      navigate({
+        page: 'discipline',
+        disciplineId: activeDisciplineId,
+        section: 'topics',
+        itemId: topicId,
+      });
+    },
+    [navigate, activeDisciplineId],
   );
 
   const handleOpenQuestion = useCallback(
     (questionId: string, query?: string) => {
-      setSelectedQuestionId(questionId);
       setHighlightQuery(query ?? '');
-      setActiveTab('questions');
+      navigate({
+        page: 'discipline',
+        disciplineId: activeDisciplineId,
+        section: 'tickets',
+        itemId: questionId,
+      });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [setActiveTab],
+    [navigate, activeDisciplineId],
   );
 
   const handleOpenTopic = useCallback(
     (topicId: string, query?: string) => {
-      setSelectedTopicId(topicId);
       setHighlightQuery(query ?? '');
-      setActiveTab('topics');
+      navigate({
+        page: 'discipline',
+        disciplineId: activeDisciplineId,
+        section: 'topics',
+        itemId: topicId,
+      });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [setActiveTab],
+    [navigate, activeDisciplineId],
   );
 
   const handleRegisterScrollRef = useCallback((ref: React.RefObject<HTMLElement | null>) => {
@@ -157,12 +336,34 @@ export default function App() {
     setHighlightQuery('');
   }, []);
 
+  const openRandomQuiz = useCallback(() => {
+    setSearchOpen(false);
+    setSyncOpen(false);
+    if (!activeData) {
+      void loadDisciplineData(activeDisciplineId).then((loaded) => {
+        if (loaded) setQuizOpen(true);
+      });
+      return;
+    }
+    setQuizOpen(true);
+  }, [activeData, activeDisciplineId, loadDisciplineData]);
+
+  const loadingFallback = (
+    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center gap-3 px-6 py-24 text-center">
+      <div className="h-9 w-9 animate-spin rounded-full border-2 border-sky-400/25 border-t-sky-300" />
+      <p className="text-sm text-[#94A3B8]">
+        {loadingDiscipline ? 'Загрузка материалов дисциплины…' : 'Подготовка обсерватории…'}
+      </p>
+    </div>
+  );
+
   return (
     <div className="relative flex min-h-screen flex-col">
       <SpaceBackground />
 
       <Header
         activeTab={activeTab}
+        activeDisciplineCode={activeDiscipline.code}
         onSelectTab={handleTabChange}
         masteredCount={counts.mastered}
         learningCount={counts.learning}
@@ -174,17 +375,12 @@ export default function App() {
         onToggleFocusMode={toggleFocusMode}
         syncId={syncId}
         syncState={syncState}
+        hasPendingUpdate={Boolean(pendingRemoteUpdate)}
         onOpenSearch={(el) => {
           searchTriggerRef.current = el;
           setQuizOpen(false);
           setSyncOpen(false);
           setSearchOpen(true);
-        }}
-        onOpenQuiz={(el) => {
-          quizTriggerRef.current = el;
-          setSearchOpen(false);
-          setSyncOpen(false);
-          setQuizOpen(true);
         }}
         onOpenSync={(el) => {
           syncTriggerRef.current = el;
@@ -195,64 +391,94 @@ export default function App() {
       />
 
       <main className="flex flex-1 flex-col">
-        {activeTab === 'questions' && (
-          <QuestionsView
-            data={examData}
-            selectedQuestionId={selectedQuestionId}
-            onSelectQuestion={setSelectedQuestionId}
-            questionStatuses={questionStatuses}
-            onSetStatus={setQuestionStatus}
-            onCycleStatus={cycleQuestionStatus}
-            onOpenTopic={handleOpenTopic}
-            fontSize={fontSize}
-            onDecreaseFont={decreaseFontSize}
-            onIncreaseFont={increaseFontSize}
-            focusMode={focusMode}
-            onToggleFocusMode={toggleFocusMode}
-            highlightQuery={highlightQuery}
-            onClearHighlight={clearHighlight}
-            isModalOpen={anyModalOpen}
-            onRegisterScrollRef={handleRegisterScrollRef}
+        {activeTab === 'home' && (
+          <HomeView
+            disciplines={DISCIPLINES}
+            getProgress={getDisciplineProgress}
+            lastStudyRoute={lastStudyRoute}
+            onNavigatePath={navigateByPath}
+            onOpenDiscipline={handleOpenDiscipline}
+            onOpenRandomQuiz={openRandomQuiz}
+            onOpenSync={() => {
+              setSearchOpen(false);
+              setQuizOpen(false);
+              setSyncOpen(true);
+            }}
           />
         )}
 
-        {activeTab === 'topics' && (
-          <TopicsView
-            data={examData}
-            selectedTopicId={selectedTopicId}
-            onSelectTopic={setSelectedTopicId}
-            onOpenQuestion={handleOpenQuestion}
-            fontSize={fontSize}
-            onDecreaseFont={decreaseFontSize}
-            onIncreaseFont={increaseFontSize}
-            highlightQuery={highlightQuery}
-            onClearHighlight={clearHighlight}
-          />
-        )}
+        {activeTab === 'questions' &&
+          (activeData ? (
+            <QuestionsView
+              data={activeData}
+              disciplineCode={activeDiscipline.code}
+              selectedQuestionId={route.itemId}
+              onGoHome={() => handleTabChange('home')}
+              onSelectQuestion={handleSelectQuestion}
+              questionStatuses={questionStatuses}
+              onSetStatus={setQuestionStatus}
+              onCycleStatus={cycleQuestionStatus}
+              onOpenTopic={handleOpenTopic}
+              onOpenRandomQuiz={openRandomQuiz}
+              fontSize={fontSize}
+              onDecreaseFont={decreaseFontSize}
+              onIncreaseFont={increaseFontSize}
+              focusMode={focusMode}
+              onToggleFocusMode={toggleFocusMode}
+              highlightQuery={highlightQuery}
+              onClearHighlight={clearHighlight}
+              isModalOpen={anyModalOpen}
+              onRegisterScrollRef={handleRegisterScrollRef}
+            />
+          ) : (
+            loadingFallback
+          ))}
 
-        {activeTab === 'priority' && (
-          <PriorityView
-            data={examData}
-            masteredSet={masteredFlashcardSet}
-            onSetFlashcardMastered={setFlashcardMastered}
-            onOpenTopic={(topicId) => handleOpenTopic(topicId)}
-            fontSize={fontSize}
-          />
-        )}
+        {activeTab === 'topics' &&
+          (activeData ? (
+            <TopicsView
+              data={activeData}
+              disciplineCode={activeDiscipline.code}
+              selectedTopicId={route.itemId}
+              onGoHome={() => handleTabChange('home')}
+              onSelectTopic={handleSelectTopic}
+              onOpenQuestion={handleOpenQuestion}
+              fontSize={fontSize}
+              onDecreaseFont={decreaseFontSize}
+              onIncreaseFont={increaseFontSize}
+              highlightQuery={highlightQuery}
+              onClearHighlight={clearHighlight}
+            />
+          ) : (
+            loadingFallback
+          ))}
+
+        {activeTab === 'priority' &&
+          (activeData ? (
+            <PriorityView
+              data={activeData}
+              masteredSet={masteredFlashcardSet}
+              onSetFlashcardMastered={setFlashcardMastered}
+              onOpenTopic={(topicId) => handleOpenTopic(topicId)}
+              fontSize={fontSize}
+            />
+          ) : (
+            loadingFallback
+          ))}
       </main>
 
-      <Navigation
-        activeTab={activeTab}
-        onSelectTab={handleTabChange}
-        onOpenSearch={() => {
-          setQuizOpen(false);
-          setSyncOpen(false);
-          setSearchOpen(true);
-        }}
-      />
+      <Navigation activeTab={activeTab} onSelectTab={handleTabChange} />
 
       <BackToTop scrollContainerRef={activeTab === 'questions' ? readerScrollRef : undefined} />
       <OfflineIndicator />
+
+      <UpdateToast
+        pendingUpdate={pendingRemoteUpdate}
+        toastMessage={toastMessage}
+        onApplyUpdate={applyPendingRemoteUpdate}
+        onDismissUpdate={dismissPendingRemoteUpdate}
+        onDismissToast={dismissToast}
+      />
 
       <CookieConsentBanner
         consent={consent}
@@ -262,18 +488,20 @@ export default function App() {
         onDismissNotice={dismissImportedNotice}
       />
 
-      <SearchOverlay
-        isOpen={searchOpen}
-        data={examData}
-        onClose={() => setSearchOpen(false)}
-        onSelectQuestion={handleOpenQuestion}
-        onSelectTopic={handleOpenTopic}
-        triggerRef={searchTriggerRef}
-      />
+      {activeData && (
+        <SearchOverlay
+          isOpen={searchOpen}
+          data={activeData}
+          onClose={() => setSearchOpen(false)}
+          onSelectQuestion={handleOpenQuestion}
+          onSelectTopic={handleOpenTopic}
+          triggerRef={searchTriggerRef}
+        />
+      )}
 
       <RandomQuizModal
         isOpen={quizOpen}
-        data={examData}
+        data={activeData}
         questionStatuses={questionStatuses}
         fontSize={fontSize}
         onClose={() => setQuizOpen(false)}
@@ -289,14 +517,17 @@ export default function App() {
         consent={consent}
         onAcceptConsent={acceptConsent}
         syncId={syncId}
+        syncRev={syncRev}
         syncState={syncState}
         syncError={syncError}
         lastSyncedAt={lastSyncedAt}
+        autoApplyRemote={autoApplyRemote}
+        onToggleAutoApplyRemote={setAutoApplyRemote}
         onCreateCloudSync={createCloudSync}
         onConnectCloudSync={connectCloudSync}
         onRetrySync={retrySync}
         onDisconnectCloudSync={disconnectCloudSync}
-        questionIds={QUESTION_IDS}
+        questionIds={questionIds}
         questionStatuses={questionStatuses}
         flashcardIds={FLASHCARD_IDS}
         masteredFlashcardIds={masteredFlashcardIds}

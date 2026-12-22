@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { ArrowLeft, ChevronDown, List, Star, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, ChevronDown, List, Search, Star, X } from 'lucide-react';
 import type { ExamData, FontSizeOption, TopicTypeFilter } from '../types/exam';
 import {
   buildTopicToQuestionsMap,
@@ -14,7 +14,9 @@ import { ContentRenderer, HighlightedText } from './ContentRenderer';
 
 interface TopicsViewProps {
   data: ExamData;
+  disciplineCode: string;
   selectedTopicId: string | null;
+  onGoHome: () => void;
   onSelectTopic: (topicId: string | null) => void;
   onOpenQuestion: (questionId: string, highlightQuery?: string) => void;
   fontSize: FontSizeOption;
@@ -33,9 +35,17 @@ const TYPE_FILTERS: Array<{ id: TopicTypeFilter; label: string }> = [
   { id: 'notes', label: 'Шпаргалки' },
 ];
 
+function handleSpotlightMove(event: React.MouseEvent<HTMLElement>): void {
+  const rect = event.currentTarget.getBoundingClientRect();
+  event.currentTarget.style.setProperty('--mouse-x', `${event.clientX - rect.left}px`);
+  event.currentTarget.style.setProperty('--mouse-y', `${event.clientY - rect.top}px`);
+}
+
 export const TopicsView: React.FC<TopicsViewProps> = ({
   data,
+  disciplineCode,
   selectedTopicId,
+  onGoHome,
   onSelectTopic,
   onOpenQuestion,
   fontSize,
@@ -46,17 +56,26 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
 }) => {
   const [category, setCategory] = useState<string>('all');
   const [typeFilter, setTypeFilter] = useState<TopicTypeFilter>('all');
+  const [localQuery, setLocalQuery] = useState<string>('');
   const [mobileTocOpen, setMobileTocOpen] = useState<boolean>(false);
+  const [readProgress, setReadProgress] = useState<number>(0);
 
   const backlinksMap = useMemo(
     () => buildTopicToQuestionsMap(data.questions),
     [data.questions],
   );
 
-  const filteredTopics = useMemo(
-    () => filterTopics(data.topics, { category, typeFilter }),
-    [data.topics, category, typeFilter],
-  );
+  const filteredTopics = useMemo(() => {
+    const base = filterTopics(data.topics, { category, typeFilter });
+    const q = localQuery.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter(
+      (t) =>
+        t.title.toLowerCase().includes(q) ||
+        t.subtitle.toLowerCase().includes(q) ||
+        t.tags.some((tag) => tag.toLowerCase().includes(q)),
+    );
+  }, [data.topics, category, typeFilter, localQuery]);
 
   const groupedTopics = useMemo(
     () => groupTopicsByCategory(filteredTopics, data.categories),
@@ -73,6 +92,20 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
     [activeTopic],
   );
 
+  useEffect(() => {
+    if (!activeTopic) {
+      setReadProgress(0);
+      return;
+    }
+    const onScroll = () => {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      setReadProgress(max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [activeTopic]);
+
   const scrollToHeading = (id: string) => {
     const el = document.getElementById(id);
     if (el) {
@@ -87,20 +120,45 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
     return (
       <section
         aria-label={`Тема: ${activeTopic.title}`}
-        className="mx-auto w-full max-w-[1440px] px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pb-14"
+        className="animate-page-in mx-auto w-full max-w-[1680px] px-4 pt-4 pb-28 sm:px-6 lg:px-8 lg:pt-6 lg:pb-16"
       >
-        <div className="mb-5 flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              onSelectTopic(null);
-              if (highlightQuery) onClearHighlight();
-            }}
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-1.5 text-sm font-medium text-[#E6ECF5] transition-colors hover:border-white/25 hover:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 active:scale-[0.97]"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Все темы</span>
-          </button>
+        {/* Reading progress hairline below header */}
+        <div
+          aria-hidden="true"
+          className="fixed top-[52px] right-0 left-0 z-30 h-[2px] bg-white/[0.04] lg:top-14"
+        >
+          <div
+            className="h-full bg-gradient-to-r from-sky-400 to-cyan-300 transition-[width] duration-100"
+            style={{ width: `${(readProgress * 100).toFixed(1)}%` }}
+          />
+        </div>
+
+        {/* Breadcrumbs + Back */}
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[#94A3B8]">
+            <button
+              type="button"
+              onClick={() => {
+                onSelectTopic(null);
+                if (highlightQuery) onClearHighlight();
+              }}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-white/[0.09] bg-white/[0.04] px-3 text-xs font-medium text-[#E2E8F0] transition-colors hover:border-sky-300/30 hover:bg-white/[0.08]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Все темы</span>
+            </button>
+            <span className="hidden items-center gap-1.5 sm:inline-flex">
+              <button type="button" onClick={onGoHome} className="hover:text-sky-300">
+                Главная
+              </button>
+              <span className="text-white/20">/</span>
+              <span>{disciplineCode}</span>
+              <span className="text-white/20">/</span>
+              <span className="font-mono text-sky-300">
+                Тема {String(activeTopic.order).padStart(2, '0')}
+              </span>
+            </span>
+          </div>
 
           <div className="flex items-center gap-1 sm:hidden">
             <button
@@ -108,7 +166,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
               onClick={onDecreaseFont}
               disabled={fontSize === 'sm'}
               aria-label="Уменьшить шрифт"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.09] text-xs text-[#E6ECF5] disabled:opacity-35"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.09] text-xs text-[#E2E8F0] disabled:opacity-35"
             >
               A−
             </button>
@@ -117,15 +175,15 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
               onClick={onIncreaseFont}
               disabled={fontSize === 'lg'}
               aria-label="Увеличить шрифт"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.09] text-xs font-semibold text-[#E6ECF5] disabled:opacity-35"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.09] text-xs font-semibold text-[#E2E8F0] disabled:opacity-35"
             >
               A+
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-8 xl:grid-cols-[1fr_272px] xl:items-start">
-          <article className="animate-surface-in min-w-0">
+        <div className="grid grid-cols-1 gap-8 xl:grid-cols-[1fr_296px] xl:items-start">
+          <article className="min-w-0">
             {highlightQuery && (
               <div className="mb-4 flex items-center justify-between gap-2 rounded-lg border border-sky-400/25 bg-sky-400/[0.08] px-3.5 py-2 text-xs text-sky-200">
                 <span className="truncate">
@@ -157,7 +215,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                 )}
               </div>
 
-              <h1 className="font-display mt-3 text-2xl leading-snug font-semibold text-[#F8FAFC] sm:text-3xl text-balance">
+              <h1 className="font-display mt-3 text-xl leading-snug font-semibold text-[#F8FAFC] sm:text-3xl text-balance">
                 <HighlightedText text={activeTopic.title} query={highlightQuery} />
               </h1>
               <p className="mt-2 text-sm text-[#94A3B8]">{activeTopic.subtitle}</p>
@@ -196,7 +254,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
             </header>
 
             {tocItems.length > 1 && (
-              <div className="mt-5 rounded-xl border border-white/[0.08] bg-white/[0.025] xl:hidden">
+              <div className="mt-5 rounded-xl border border-white/[0.08] bg-white/[0.03] xl:hidden">
                 <button
                   type="button"
                   onClick={() => setMobileTocOpen((prev) => !prev)}
@@ -223,7 +281,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                             type="button"
                             onClick={() => scrollToHeading(item.id)}
                             className={`w-full rounded-lg px-2.5 py-2 text-left text-xs leading-snug transition-colors hover:bg-white/[0.05] hover:text-sky-200 ${
-                              item.level === 2 ? 'pl-5 text-[#94A3B8]' : 'font-medium text-[#E6ECF5]'
+                              item.level === 2 ? 'pl-5 text-[#94A3B8]' : 'font-medium text-[#E2E8F0]'
                             }`}
                           >
                             {item.text}
@@ -236,7 +294,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
               </div>
             )}
 
-            <div className="mt-7">
+            <div className="mt-7 max-w-4xl">
               <ContentRenderer
                 blocks={activeTopic.blocks}
                 idPrefix={`topic-${activeTopic.id}`}
@@ -251,12 +309,17 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
               aria-label="Содержание темы"
               className="obs-surface space-scroll hidden rounded-2xl xl:sticky xl:top-[76px] xl:block xl:max-h-[calc(100vh-100px)] xl:overflow-y-auto xl:p-4"
             >
-              <div className="mb-3 flex items-center gap-2 font-mono text-[11px] font-medium tracking-wider text-[#94A3B8] uppercase">
-                <List className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
-                <span>Содержание</span>
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-2 font-mono text-[11px] font-medium tracking-wider text-[#94A3B8] uppercase">
+                  <List className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+                  <span>Содержание</span>
+                </span>
+                <span className="font-mono text-[11px] text-sky-300 tabular-nums">
+                  {Math.round(readProgress * 100)}%
+                </span>
               </div>
               <nav>
-                <ul className="space-y-0.5 border-l border-white/[0.07]">
+                <ul className="space-y-0.5 border-l border-white/[0.08]">
                   {tocItems.map((item) => (
                     <li key={item.id}>
                       <button
@@ -265,7 +328,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                         className={`w-full py-1.5 text-left text-xs leading-snug transition-colors hover:text-sky-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 ${
                           item.level === 2
                             ? 'pl-5 text-[#94A3B8]'
-                            : 'pl-3 font-medium text-[#E6ECF5]'
+                            : 'pl-3 font-medium text-[#E2E8F0]'
                         }`}
                       >
                         {item.text}
@@ -284,16 +347,52 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
   return (
     <section
       aria-label="Темы, лекции, практики и лабораторные работы"
-      className="mx-auto w-full max-w-[1440px] px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pb-14"
+      className="animate-page-in mx-auto w-full max-w-[2000px] px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pb-16"
     >
-      {/* Single-row compact filter bar */}
-      <div className="mb-8 flex flex-col gap-3 border-b border-white/[0.07] pb-4 md:flex-row md:items-center md:justify-between">
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+      {/* Breadcrumb + Heading */}
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <div className="mb-1 flex items-center gap-1.5 text-xs text-[#94A3B8]">
+            <button type="button" onClick={onGoHome} className="hover:text-sky-300">
+              Главная
+            </button>
+            <span className="text-white/20">/</span>
+            <span>{disciplineCode}</span>
+            <span className="text-white/20">/</span>
+            <span className="text-[#E2E8F0]">Темы и практики</span>
+          </div>
+          <h1 className="font-display text-xl font-semibold text-[#F8FAFC] sm:text-2xl">
+            Темы, лекции, практики и лабораторные
+          </h1>
+        </div>
+        <span className="font-mono text-xs tabular-nums text-[#94A3B8]">
+          Показано: {filteredTopics.length} из {data.topics.length}
+        </span>
+      </div>
+
+      {/* Compact single-row filter bar with local search */}
+      <div className="mb-8 flex flex-col gap-3 border-b border-white/[0.08] pb-4 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="relative sm:w-56">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#94A3B8]"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={localQuery}
+              onChange={(e) => setLocalQuery(e.target.value)}
+              placeholder="Фильтр по названию…"
+              aria-label="Поиск темы по названию"
+              className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#0A0F1C]/75 pr-3 pl-9 text-xs text-[#F8FAFC] placeholder:text-[#94A3B8]/70 focus:border-sky-400/45 focus:outline-none"
+            />
+          </div>
+
           <select
             aria-label="Фильтр тем по категориям"
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="obs-select h-10 rounded-lg px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 sm:min-w-[240px]"
+            className="obs-select h-10 rounded-lg px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 sm:min-w-[230px]"
           >
             <option value="all">Все категории ({data.topics.length})</option>
             {data.categories.map((cat) => (
@@ -304,7 +403,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
           </select>
 
           <div
-            className="no-scrollbar flex items-center overflow-x-auto rounded-lg border border-white/[0.08] bg-white/[0.025] p-0.5"
+            className="no-scrollbar flex items-center overflow-x-auto rounded-lg border border-white/[0.08] bg-white/[0.03] p-0.5"
             role="group"
             aria-label="Фильтр по типу материала"
           >
@@ -320,8 +419,8 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                     active
                       ? tf.id === 'priority'
                         ? 'bg-amber-500/18 text-amber-300'
-                        : 'bg-white/[0.11] text-[#F8FAFC]'
-                      : 'text-[#94A3B8] hover:text-[#E6ECF5]'
+                        : 'bg-white/[0.12] text-[#F8FAFC]'
+                      : 'text-[#94A3B8] hover:text-[#E2E8F0]'
                   }`}
                 >
                   {tf.label}
@@ -330,13 +429,9 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
             })}
           </div>
         </div>
-
-        <span className="font-mono text-xs tabular-nums text-[#94A3B8]">
-          Найдено: {filteredTopics.length}
-        </span>
       </div>
 
-      {/* Category-grouped sections */}
+      {/* Category-grouped sections (1 -> 2 -> 3 -> 4 columns on 2K) */}
       {groupedTopics.length === 0 ? (
         <div className="obs-surface rounded-2xl p-12 text-center">
           <p className="text-sm font-medium text-[#F8FAFC]">Подходящих тем не найдено</p>
@@ -345,6 +440,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
             onClick={() => {
               setCategory('all');
               setTypeFilter('all');
+              setLocalQuery('');
             }}
             className="mt-4 inline-flex min-h-[40px] items-center rounded-lg border border-white/[0.12] bg-white/[0.05] px-4 text-xs font-medium text-[#F8FAFC] hover:bg-white/[0.1]"
           >
@@ -355,7 +451,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
         <div className="space-y-10">
           {groupedTopics.map((group) => (
             <div key={group.category}>
-              <div className="mb-4 flex items-baseline justify-between gap-2 border-b border-white/[0.07] pb-2">
+              <div className="mb-4 flex items-baseline justify-between gap-2 border-b border-white/[0.08] pb-2">
                 <h2 className="font-display text-lg font-semibold tracking-tight text-[#F8FAFC]">
                   {group.category}
                 </h2>
@@ -364,13 +460,14 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 2xl:gap-5">
                 {group.topics.map((topic) => {
                   const linked = backlinksMap.get(topic.id) ?? [];
                   return (
                     <div
                       key={topic.id}
-                      className="obs-surface obs-surface-interactive flex h-full flex-col rounded-2xl p-5"
+                      onMouseMove={handleSpotlightMove}
+                      className="obs-surface obs-surface-interactive spotlight-card flex h-full flex-col rounded-2xl p-3.5 sm:p-5"
                     >
                       <button
                         type="button"
@@ -378,7 +475,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                           onSelectTopic(topic.id);
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
-                        className="flex flex-1 flex-col text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 rounded-lg"
+                        className="flex flex-1 flex-col rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
                       >
                         <div className="flex w-full items-center justify-between gap-2 text-xs">
                           <span className="font-mono font-medium text-sky-300 tabular-nums">
@@ -392,7 +489,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                           )}
                         </div>
 
-                        <h3 className="font-display mt-2.5 text-[15px] leading-snug font-semibold text-[#F8FAFC]">
+                        <h3 className="font-display mt-2 text-[15px] leading-snug font-semibold text-[#F8FAFC]">
                           {topic.title}
                         </h3>
                         <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[#94A3B8]">
@@ -400,7 +497,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                         </p>
                       </button>
 
-                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
+                      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
                         <div className="flex flex-wrap items-center gap-1">
                           {topic.tags.slice(0, 2).map((tag) => (
                             <span

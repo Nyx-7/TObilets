@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import QRCode from 'qrcode';
 import {
   AlertTriangle,
   Check,
@@ -22,10 +21,13 @@ interface SyncModalProps {
   consent: ConsentState;
   onAcceptConsent: () => void;
   syncId: string | null;
+  syncRev: number;
   syncState: SyncState;
   syncError: string | null;
-  lastSyncedAt: string | null;
-  onCreateCloudSync: () => Promise<{ ok: boolean; id: string | null }>;
+  lastSyncedAt: number | null;
+  autoApplyRemote: boolean;
+  onToggleAutoApplyRemote: (value: boolean) => void;
+  onCreateCloudSync: () => Promise<{ ok: boolean; id: string | null; error?: string }>;
   onConnectCloudSync: (
     id: string,
     mode: 'merge' | 'replace',
@@ -41,10 +43,10 @@ interface SyncModalProps {
 
 type SyncTab = 'cloud' | 'offline';
 
-function formatSyncTime(iso: string | null): string | null {
-  if (!iso) return null;
+function formatSyncTime(ts: number | null): string | null {
+  if (!ts) return null;
   try {
-    return new Date(iso).toLocaleString('ru-RU', {
+    return new Date(ts).toLocaleString('ru-RU', {
       day: '2-digit',
       month: '2-digit',
       hour: '2-digit',
@@ -62,9 +64,12 @@ export const SyncModal: React.FC<SyncModalProps> = ({
   consent,
   onAcceptConsent,
   syncId,
+  syncRev,
   syncState,
   syncError,
   lastSyncedAt,
+  autoApplyRemote,
+  onToggleAutoApplyRemote,
   onCreateCloudSync,
   onConnectCloudSync,
   onRetrySync,
@@ -80,8 +85,8 @@ export const SyncModal: React.FC<SyncModalProps> = ({
   const [inputCode, setInputCode] = useState<string>('');
   const [feedback, setFeedback] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [qrSvgCloud, setQrSvgCloud] = useState<string>('');
-  const [qrSvgOffline, setQrSvgOffline] = useState<string>('');
+  const [qrDataUrlCloud, setQrDataUrlCloud] = useState<string>('');
+  const [qrDataUrlOffline, setQrDataUrlOffline] = useState<string>('');
   const wasOpenRef = useRef(false);
 
   const origin =
@@ -119,34 +124,35 @@ export const SyncModal: React.FC<SyncModalProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [isOpen, onClose]);
 
+  // Dynamic import of qrcode keeps main JS chunk lean; render via data URL <img> (zero dangerouslySetInnerHTML)
   useEffect(() => {
     if (!isOpen) return;
     let active = true;
-    QRCode.toString(offlineLink, {
-      type: 'svg',
-      margin: 1,
-      width: 176,
-      color: { dark: '#03050A', light: '#F8FAFC' },
-    })
-      .then((svg) => {
-        if (active) setQrSvgOffline(svg);
-      })
-      .catch(() => {});
 
-    if (cloudLink) {
-      QRCode.toString(cloudLink, {
-        type: 'svg',
-        margin: 1,
-        width: 176,
-        color: { dark: '#03050A', light: '#F8FAFC' },
+    void import('qrcode')
+      .then(async (mod) => {
+        const QR = mod.default ?? mod;
+        const offlineUrl = await QR.toDataURL(offlineLink, {
+          width: 184,
+          margin: 1,
+          color: { dark: '#02040A', light: '#F8FAFC' },
+        });
+        if (active) setQrDataUrlOffline(offlineUrl);
+
+        if (cloudLink) {
+          const cloudUrl = await QR.toDataURL(cloudLink, {
+            width: 184,
+            margin: 1,
+            color: { dark: '#02040A', light: '#F8FAFC' },
+          });
+          if (active) setQrDataUrlCloud(cloudUrl);
+        } else if (active) {
+          setQrDataUrlCloud('');
+        }
       })
-        .then((svg) => {
-          if (active) setQrSvgCloud(svg);
-        })
-        .catch(() => {});
-    } else {
-      setQrSvgCloud('');
-    }
+      .catch(() => {
+        // Non-fatal QR generation error
+      });
 
     return () => {
       active = false;
@@ -171,7 +177,9 @@ export const SyncModal: React.FC<SyncModalProps> = ({
     setFeedback(null);
     const res = await onCreateCloudSync();
     if (res.ok && res.id) {
-      setFeedback({ tone: 'ok', text: `Облачный ID ${res.id} создан и прогресс сохранён.` });
+      setFeedback({ tone: 'ok', text: `Защищённый ID ${res.id} создан и прогресс сохранён.` });
+    } else if (res.error) {
+      setFeedback({ tone: 'err', text: res.error });
     }
   };
 
@@ -210,7 +218,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
 
   return (
     <div
-      className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-[#03050A]/80 p-3 backdrop-blur-md sm:p-5"
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-[#02040A]/70 p-3 backdrop-blur-md sm:p-5"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -239,7 +247,6 @@ export const SyncModal: React.FC<SyncModalProps> = ({
           </button>
         </header>
 
-        {/* Sub-tabs */}
         <div className="border-b border-white/[0.07] px-5 pt-3">
           <div role="tablist" className="flex gap-5">
             <button
@@ -251,7 +258,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                 setFeedback(null);
               }}
               className={`relative inline-flex items-center gap-1.5 pb-2.5 text-xs font-medium transition-colors ${
-                tab === 'cloud' ? 'text-sky-300' : 'text-[#94A3B8] hover:text-[#E6ECF5]'
+                tab === 'cloud' ? 'text-sky-300' : 'text-[#94A3B8] hover:text-[#E2E8F0]'
               }`}
             >
               <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
@@ -269,7 +276,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                 setFeedback(null);
               }}
               className={`relative inline-flex items-center gap-1.5 pb-2.5 text-xs font-medium transition-colors ${
-                tab === 'offline' ? 'text-sky-300' : 'text-[#94A3B8] hover:text-[#E6ECF5]'
+                tab === 'offline' ? 'text-sky-300' : 'text-[#94A3B8] hover:text-[#E2E8F0]'
               }`}
             >
               <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
@@ -281,14 +288,14 @@ export const SyncModal: React.FC<SyncModalProps> = ({
           </div>
         </div>
 
-        <div className="space-scroll flex-1 overflow-y-auto px-5 py-5 space-y-5">
+        <div className="space-scroll flex-1 space-y-5 overflow-y-auto px-5 py-5">
           {feedback && (
             <div
               role="status"
               className={`flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
                 feedback.tone === 'ok'
                   ? 'border-emerald-400/30 bg-emerald-500/12 text-emerald-200'
-                  : 'border-amber-400/35 bg-amber-500/12 text-amber-200'
+                  : 'border-rose-400/35 bg-rose-500/12 text-rose-200'
               }`}
             >
               {feedback.tone === 'ok' ? (
@@ -304,14 +311,15 @@ export const SyncModal: React.FC<SyncModalProps> = ({
             <>
               {consent !== 'accepted' ? (
                 <div className="rounded-xl border border-white/[0.1] bg-white/[0.03] p-4">
-                  <div className="flex items-start gap-2.5 text-xs leading-relaxed text-[#E6ECF5]">
+                  <div className="flex items-start gap-2.5 text-xs leading-relaxed text-[#E2E8F0]">
                     <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-sky-300" aria-hidden="true" />
                     <div>
                       <p className="font-medium text-[#F8FAFC]">
                         Сначала разрешите сохранение прогресса
                       </p>
                       <p className="mt-1 text-[#94A3B8]">
-                        Чтобы привязать облачный ID к этому устройству и автоматически сохранять прогресс, включите локальное сохранение.
+                        Чтобы привязать облачный ID к этому устройству и не вводить его после
+                        перезагрузки, включите локальное сохранение.
                       </p>
                     </div>
                   </div>
@@ -325,14 +333,13 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                 </div>
               ) : (
                 <>
-                  {/* Cloud status / error banner with explicit retry */}
                   {syncState === 'error' && syncError && (
-                    <div className="flex flex-col gap-2.5 rounded-xl border border-amber-400/35 bg-amber-500/10 p-3.5 text-xs text-amber-200 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex flex-col gap-2.5 rounded-xl border border-rose-400/35 bg-rose-500/10 p-3.5 text-xs text-rose-200 sm:flex-row sm:items-center sm:justify-between">
                       <span className="leading-relaxed">{syncError}</span>
                       <button
                         type="button"
                         onClick={() => void onRetrySync()}
-                        className="inline-flex min-h-[36px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-400/15 px-3 font-medium text-amber-100 hover:bg-amber-400/25"
+                        className="inline-flex min-h-[36px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-rose-400/40 bg-rose-400/15 px-3 font-medium text-rose-100 hover:bg-rose-400/25"
                       >
                         <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Повторить</span>
@@ -344,7 +351,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                     <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-3.5 text-xs leading-relaxed text-amber-200">
                       <p className="font-medium text-amber-100">Облачный Redis не подключён</p>
                       <p className="mt-1">
-                        На Vercel подключите Upstash Redis (Storage → Create Database → Upstash Redis → Redeploy). Пока сервер не настроен, используйте вкладку{' '}
+                        В Vercel подключите Upstash Redis (Storage → Create Database → Upstash Redis → Redeploy). Пока сервер не настроен, используйте{' '}
                         <button
                           type="button"
                           onClick={() => setTab('offline')}
@@ -362,13 +369,26 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                       <div className="rounded-xl border border-emerald-400/25 bg-emerald-500/[0.07] p-4">
                         <div className="flex items-center justify-between gap-2 text-xs">
                           <span className="inline-flex items-center gap-1.5 text-emerald-300">
-                            <span className="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
+                            <span
+                              className={`h-2 w-2 rounded-full ${
+                                syncState === 'saving'
+                                  ? 'animate-pulse bg-sky-400'
+                                  : syncState === 'conflict'
+                                    ? 'bg-amber-400'
+                                    : syncState === 'error'
+                                      ? 'bg-rose-400'
+                                      : 'bg-emerald-400'
+                              }`}
+                              aria-hidden="true"
+                            />
                             <span>
                               {syncState === 'saving'
                                 ? 'Сохраняем в облаке…'
-                                : syncState === 'saved'
-                                  ? 'Сохранено в облаке'
-                                  : 'Облачный ID активен'}
+                                : syncState === 'conflict'
+                                  ? 'Есть свежая версия на сервере'
+                                  : syncState === 'saved'
+                                    ? `Сохранено в облаке · rev ${syncRev}`
+                                    : 'Облачный ID активен'}
                             </span>
                           </span>
                           {formattedTime && (
@@ -379,20 +399,20 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                         </div>
 
                         <div className="mt-3 flex items-center justify-between gap-2">
-                          <span className="font-mono text-2xl font-semibold tracking-wider text-[#F8FAFC]">
+                          <span className="font-mono text-xl font-semibold tracking-wider text-[#F8FAFC] sm:text-2xl">
                             {syncId}
                           </span>
                           <button
                             type="button"
                             onClick={() => void copyText('id', syncId)}
-                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.06] px-3 text-xs font-medium text-[#E6ECF5] hover:bg-white/[0.1]"
+                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.06] px-3 text-xs font-medium text-[#E2E8F0] hover:bg-white/[0.1]"
                           >
                             {copiedKey === 'id' ? (
                               <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
                             ) : (
                               <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                             )}
-                            <span>{copiedKey === 'id' ? 'Скопировано' : 'Копировать'}</span>
+                            <span>{copiedKey === 'id' ? 'OK' : 'Копировать'}</span>
                           </button>
                         </div>
 
@@ -400,14 +420,16 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                           <button
                             type="button"
                             onClick={() => void copyText('cloudLink', cloudLink)}
-                            className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-3 text-xs font-medium text-[#E6ECF5] hover:bg-white/[0.08]"
+                            className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-3 text-xs font-medium text-[#E2E8F0] hover:bg-white/[0.08]"
                           >
                             {copiedKey === 'cloudLink' ? (
                               <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
                             ) : (
                               <Link2 className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
                             )}
-                            <span>{copiedKey === 'cloudLink' ? 'Ссылка скопирована' : 'Ссылка восстановления'}</span>
+                            <span>
+                              {copiedKey === 'cloudLink' ? 'Скопирована' : 'Ссылка восстановления'}
+                            </span>
                           </button>
                           <button
                             type="button"
@@ -420,23 +442,46 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                         </div>
                       </div>
 
-                      {qrSvgCloud && (
+                      {/* Auto-apply remote updates toggle */}
+                      <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-white/[0.025] px-4 py-3">
+                        <span className="min-w-0">
+                          <span className="block text-xs font-medium text-[#F8FAFC]">
+                            Автоматически применять обновления с других устройств
+                          </span>
+                          <span className="mt-0.5 block text-[11px] text-[#94A3B8]">
+                            Если выключено — появится уведомление с кнопкой «Обновить».
+                          </span>
+                        </span>
+                        <input
+                          type="checkbox"
+                          checked={autoApplyRemote}
+                          onChange={(e) => onToggleAutoApplyRemote(e.target.checked)}
+                          className="h-4 w-4 shrink-0 accent-sky-400"
+                        />
+                      </label>
+
+                      {qrDataUrlCloud && (
                         <div className="flex flex-col items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
-                          <div
-                            className="overflow-hidden rounded-xl bg-[#F8FAFC] p-2"
-                            dangerouslySetInnerHTML={{ __html: qrSvgCloud }}
+                          <img
+                            src={qrDataUrlCloud}
+                            alt="QR-код для подключения облачного ID"
+                            width={184}
+                            height={184}
+                            className="rounded-xl bg-[#F8FAFC] p-2"
                           />
                           <p className="text-center text-xs text-[#94A3B8]">
-                            Наведите камеру телефона, чтобы подключить тот же ID.
+                            Отсканируйте на телефоне, чтобы подключить тот же ID.
                           </p>
                         </div>
                       )}
                     </div>
                   ) : (
                     <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-4">
-                      <p className="text-sm font-medium text-[#F8FAFC]">Создать облачный ID</p>
+                      <p className="text-sm font-medium text-[#F8FAFC]">Создать защищённый облачный ID</p>
                       <p className="mt-1 text-xs leading-relaxed text-[#94A3B8]">
-                        Вы получите короткий код (например, <span className="font-mono text-[#E6ECF5]">TO-7K4M</span>). Все изменения будут синхронизироваться автоматически.
+                        Генерируется криптостойкий код вида{' '}
+                        <span className="font-mono text-[#E2E8F0]">TO-XXXX-XXXX</span> (40 бит
+                        энтропии). На сервере хранится только SHA-256 хеш.
                       </p>
                       <button
                         type="button"
@@ -450,19 +495,22 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                     </div>
                   )}
 
-                  {/* Restore by ID */}
+                  {/* Restore by ID (supports both TO-XXXX-XXXX and legacy TO-XXXX) */}
                   <div className="border-t border-white/[0.07] pt-4">
                     <label htmlFor="sync-id-input" className="block text-xs font-medium text-[#F8FAFC]">
                       Восстановить прогресс по ID
                     </label>
+                    <p className="mt-0.5 text-[11px] text-[#94A3B8]">
+                      Поддерживаются новые коды TO-XXXX-XXXX и старые TO-XXXX.
+                    </p>
                     <div className="mt-2 flex gap-2">
                       <input
                         id="sync-id-input"
                         type="text"
                         value={inputId}
                         onChange={(e) => setInputId(e.target.value.toUpperCase())}
-                        placeholder="TO-7K4M"
-                        className="h-11 min-w-0 flex-1 rounded-xl border border-white/[0.1] bg-[#040710] px-3 font-mono text-sm tracking-wider text-[#F8FAFC] placeholder:text-[#94A3B8]/60 focus:border-sky-400/45 focus:outline-none"
+                        placeholder="TO-7K4M-9P2X"
+                        className="h-11 min-w-0 flex-1 rounded-xl border border-white/[0.1] bg-[#040710] px-3 font-mono text-sm tracking-wider text-[#F8FAFC] placeholder:text-[#94A3B8]/55 focus:border-sky-400/45 focus:outline-none"
                       />
                       <button
                         type="button"
@@ -482,14 +530,18 @@ export const SyncModal: React.FC<SyncModalProps> = ({
           {tab === 'offline' && (
             <div className="space-y-5">
               <div className="flex flex-col items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
-                {qrSvgOffline && (
-                  <div
-                    className="overflow-hidden rounded-xl bg-[#F8FAFC] p-2"
-                    dangerouslySetInnerHTML={{ __html: qrSvgOffline }}
+                {qrDataUrlOffline && (
+                  <img
+                    src={qrDataUrlOffline}
+                    alt="QR-код офлайн-переноса прогресса"
+                    width={184}
+                    height={184}
+                    className="rounded-xl bg-[#F8FAFC] p-2"
                   />
                 )}
                 <p className="text-center text-xs text-[#94A3B8]">
-                  Наведите камеру телефона на QR-код — весь прогресс перенесётся мгновенно, даже без базы данных.
+                  Наведите камеру телефона на QR-код — прогресс по текущей дисциплине перенесётся
+                  мгновенно, даже без сервера.
                 </p>
 
                 <div className="w-full space-y-2 pt-1">
@@ -498,7 +550,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                     <button
                       type="button"
                       onClick={() => void copyText('code', offlineCode)}
-                      className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[#E6ECF5] hover:text-sky-200"
+                      className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[#E2E8F0] hover:text-sky-200"
                     >
                       {copiedKey === 'code' ? (
                         <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
@@ -512,14 +564,16 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                   <button
                     type="button"
                     onClick={() => void copyText('offlineLink', offlineLink)}
-                    className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-3 text-xs font-medium text-[#E6ECF5] hover:bg-white/[0.08]"
+                    className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-3 text-xs font-medium text-[#E2E8F0] hover:bg-white/[0.08]"
                   >
                     {copiedKey === 'offlineLink' ? (
                       <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
                     ) : (
                       <Link2 className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
                     )}
-                    <span>{copiedKey === 'offlineLink' ? 'Ссылка скопирована' : 'Скопировать ссылку переноса'}</span>
+                    <span>
+                      {copiedKey === 'offlineLink' ? 'Ссылка скопирована' : 'Скопировать ссылку переноса'}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -535,7 +589,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                     value={inputCode}
                     onChange={(e) => setInputCode(e.target.value)}
                     placeholder="Вставьте код или ссылку…"
-                    className="h-11 min-w-0 flex-1 rounded-xl border border-white/[0.1] bg-[#040710] px-3 font-mono text-xs text-[#F8FAFC] placeholder:text-[#94A3B8]/60 focus:border-sky-400/45 focus:outline-none"
+                    className="h-11 min-w-0 flex-1 rounded-xl border border-white/[0.1] bg-[#040710] px-3 font-mono text-xs text-[#F8FAFC] placeholder:text-[#94A3B8]/55 focus:border-sky-400/45 focus:outline-none"
                   />
                   <button
                     type="button"

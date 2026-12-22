@@ -30,9 +30,7 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
-      // Copies src/assets into dist/ so root-relative URLs like
-      // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
+      // Copies src/assets into dist/ so root-relative URLs still resolve in production.
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
@@ -48,7 +46,7 @@ export default defineConfig(() => {
           }
         },
       },
-      // Injects hashed Vite /assets/* and static files into dist/sw.js for full offline boot.
+      // Injects all hashed Vite /assets/* and static files into dist/sw.js for full offline PWA.
       {
         name: 'inject-sw-precache',
         apply: 'build',
@@ -76,17 +74,28 @@ export default defineConfig(() => {
       },
     ],
     build: {
+      sourcemap: false,
       rolldownOptions: {
         output: {
+          minify: {
+            compress: {
+              dropConsole: true,
+              dropDebugger: true,
+            },
+          },
           codeSplitting: {
             groups: [
               {
-                name: 'vendor',
-                test: /node_modules/,
+                name: 'react-vendor',
+                test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
               },
               {
-                name: 'exam-data',
-                test: /src[\\/]data[\\/]examData\.json$/,
+                name: 'icons-vendor',
+                test: /[\\/]node_modules[\\/]lucide-react[\\/]/,
+              },
+              {
+                name: 'qrcode-vendor',
+                test: /[\\/]node_modules[\\/](qrcode|dijkstrajs|pngjs)[\\/]/,
               },
             ],
           },

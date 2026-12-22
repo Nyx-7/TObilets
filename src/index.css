@@ -8,28 +8,36 @@
 
 :root {
   color-scheme: dark;
-  --space-bg-void: #03050a;
-  --space-bg-deep: #060a14;
-  --obs-glass: rgba(9, 13, 24, 0.74);
-  --obs-glass-strong: rgba(9, 13, 24, 0.92);
-  --obs-surface: rgba(11, 16, 29, 0.56);
-  --obs-surface-hover: rgba(255, 255, 255, 0.045);
-  --obs-border: rgba(255, 255, 255, 0.07);
-  --obs-border-specular: rgba(255, 255, 255, 0.09);
-  --obs-border-hover: rgba(255, 255, 255, 0.2);
-  --text-heading: #f8fafc;
-  --text-body: #e6ecf5;
-  --text-muted: #94a3b8;
+  --space-void: #02040a;
+  --space-deep: #050914;
+  --nebula-sapphire: #0b1e3d;
+  --nebula-indigo: #171c3f;
+  --nebula-cyan: #0c334a;
+
+  --glass-bg: rgba(10, 15, 28, 0.56);
+  --glass-bg-elevated: rgba(14, 21, 38, 0.72);
+  --glass-bg-strong: rgba(8, 12, 24, 0.86);
+  --glass-bg-hover: rgba(20, 30, 54, 0.74);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border-top: rgba(186, 230, 253, 0.22);
+  --glass-border-hover: rgba(125, 211, 252, 0.34);
+
+  --text-primary: #f8fafc;
+  --text-body: #e2e8f0;
+  --text-secondary: #94a3b8;
+  --accent-star: #38bdf8;
   --accent-ice: #7dd3fc;
-  --accent-sky: #38bdf8;
   --status-learning: #f59e0b;
   --status-mastered: #10b981;
+  --status-danger: #f43f5e;
+
+  --ease-orbital: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html,
 body {
-  background-color: var(--space-bg-void);
+  background-color: var(--space-void);
   color: var(--text-body);
   font-family: var(--font-sans);
   overflow-x: clip;
@@ -40,7 +48,7 @@ body {
 }
 
 body {
-  background-image: linear-gradient(180deg, #03050a 0%, #040711 52%, #060a14 100%);
+  background-image: linear-gradient(180deg, var(--space-void) 0%, #030710 55%, var(--space-deep) 100%);
   background-attachment: fixed;
 }
 
@@ -48,39 +56,207 @@ body {
   font-family: var(--font-display);
 }
 
-/* Observatory glass surfaces */
+/* Liquid / Frosted Glass materials */
 .obs-glass {
-  background-color: var(--obs-glass);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  box-shadow: inset 0 1px 0 var(--obs-border-specular);
+  background-color: var(--glass-bg);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  box-shadow:
+    inset 0 1px 0 var(--glass-border-top),
+    0 12px 40px rgba(0, 0, 0, 0.45);
 }
 
 .obs-glass-strong {
-  background-color: var(--obs-glass-strong);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
-  box-shadow: inset 0 1px 0 var(--obs-border-specular);
+  background-color: var(--glass-bg-elevated);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  box-shadow:
+    inset 0 1px 0 var(--glass-border-top),
+    0 18px 50px rgba(0, 0, 0, 0.55);
 }
 
 .obs-surface {
-  background-color: var(--obs-surface);
-  border: 1px solid var(--obs-border);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  background-color: var(--glass-bg);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--glass-border-top),
+    0 12px 36px rgba(0, 0, 0, 0.42);
   transition:
-    background-color 180ms var(--ease-settle),
-    border-color 180ms var(--ease-settle),
-    transform 160ms var(--ease-settle),
-    box-shadow 180ms var(--ease-settle);
+    background-color 200ms var(--ease-orbital),
+    border-color 200ms var(--ease-orbital),
+    transform 180ms var(--ease-orbital),
+    box-shadow 200ms var(--ease-orbital);
 }
 
 .obs-surface-interactive:hover {
-  background-color: rgba(15, 22, 38, 0.72);
-  border-color: var(--obs-border-hover);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  background-color: var(--glass-bg-hover);
+  border-color: var(--glass-border-hover);
+  box-shadow:
+    inset 0 1px 0 rgba(186, 230, 253, 0.34),
+    0 16px 46px rgba(0, 0, 0, 0.52);
 }
 
-/* Arc Search calm surface reveal */
+/* Desktop Spotlight Border tracking --mouse-x / --mouse-y */
+.spotlight-card {
+  position: relative;
+  overflow: hidden;
+  --mouse-x: 50%;
+  --mouse-y: 0%;
+}
+
+.spotlight-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 280ms var(--ease-orbital);
+  background: radial-gradient(
+    280px circle at var(--mouse-x) var(--mouse-y),
+    rgba(125, 211, 252, 0.16),
+    transparent 65%
+  );
+  z-index: 0;
+}
+
+.spotlight-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 280ms var(--ease-orbital);
+  background: radial-gradient(
+    240px circle at var(--mouse-x) var(--mouse-y),
+    rgba(125, 211, 252, 0.55),
+    transparent 65%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  z-index: 2;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .spotlight-card:hover::before,
+  .spotlight-card:hover::after {
+    opacity: 1;
+  }
+}
+
+.spotlight-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Living Space animations (transform + opacity only, GPU-friendly) */
+@keyframes nebula-drift-a {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.42;
+  }
+  50% {
+    transform: translate3d(38px, -24px, 0) scale(1.08);
+    opacity: 0.58;
+  }
+}
+
+@keyframes nebula-drift-b {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.34;
+  }
+  50% {
+    transform: translate3d(-44px, 28px, 0) scale(1.1);
+    opacity: 0.5;
+  }
+}
+
+@keyframes nebula-drift-c {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1.04);
+    opacity: 0.28;
+  }
+  50% {
+    transform: translate3d(24px, 34px, 0) scale(0.96);
+    opacity: 0.44;
+  }
+}
+
+@keyframes star-drift-slow {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(-14px, -18px, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes star-twinkle {
+  0%, 100% {
+    opacity: var(--star-min, 0.25);
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: var(--star-max, 0.92);
+    transform: scale(1.15);
+  }
+}
+
+@keyframes shooting-star-glide {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(24deg) scaleX(0.2);
+    opacity: 0;
+  }
+  3% {
+    opacity: 0.48;
+    transform: translate3d(42px, 19px, 0) rotate(24deg) scaleX(1);
+  }
+  9% {
+    opacity: 0;
+    transform: translate3d(320px, 144px, 0) rotate(24deg) scaleX(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(320px, 144px, 0) rotate(24deg) scaleX(0.2);
+  }
+}
+
+.nebula-a {
+  animation: nebula-drift-a 24s ease-in-out infinite;
+}
+
+.nebula-b {
+  animation: nebula-drift-b 28s ease-in-out infinite;
+}
+
+.nebula-c {
+  animation: nebula-drift-c 20s ease-in-out infinite;
+}
+
+.stars-dust-layer {
+  animation: star-drift-slow 72s ease-in-out infinite;
+}
+
+.star-twinkle {
+  animation: star-twinkle var(--twinkle-dur, 4.5s) ease-in-out var(--twinkle-delay, 0s) infinite;
+}
+
+.shooting-star {
+  animation: shooting-star-glide 16s var(--ease-orbital) 3s infinite;
+}
+
+/* View & modal transitions (Arc Search calm settle) */
 @keyframes surface-fade-in {
   from {
     opacity: 0;
@@ -93,7 +269,7 @@ body {
 @keyframes surface-rise-in {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.992);
+    transform: translateY(10px) scale(0.985);
   }
   to {
     opacity: 1;
@@ -101,12 +277,27 @@ body {
   }
 }
 
+@keyframes page-settle-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .animate-backdrop-in {
-  animation: surface-fade-in 200ms var(--ease-settle) both;
+  animation: surface-fade-in 200ms var(--ease-orbital) both;
 }
 
 .animate-surface-in {
-  animation: surface-rise-in 220ms var(--ease-settle) both;
+  animation: surface-rise-in 220ms var(--ease-orbital) both;
+}
+
+.animate-page-in {
+  animation: page-settle-in 240ms var(--ease-orbital) both;
 }
 
 /* Calm hairline scrollbars */
@@ -145,10 +336,10 @@ body {
 /* StatusToggle (3-state orbital Plus-to-Tick morph) */
 .status-toggle-btn {
   transition:
-    background-color 180ms var(--ease-settle),
-    border-color 180ms var(--ease-settle),
-    color 180ms var(--ease-settle),
-    transform 150ms var(--ease-settle);
+    background-color 180ms var(--ease-orbital),
+    border-color 180ms var(--ease-orbital),
+    color 180ms var(--ease-orbital),
+    transform 150ms var(--ease-orbital);
 }
 
 .status-toggle-btn:active {
@@ -158,7 +349,7 @@ body {
 .status-tick-path {
   stroke-dasharray: 22;
   stroke-dashoffset: 22;
-  transition: stroke-dashoffset 220ms var(--ease-settle);
+  transition: stroke-dashoffset 220ms var(--ease-orbital);
 }
 
 .status-tick-path[data-checked="true"] {
@@ -167,14 +358,14 @@ body {
 
 /* Select dropdown dark theme */
 .obs-select {
-  background-color: rgba(11, 16, 29, 0.85);
+  background-color: rgba(10, 15, 28, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #e6ecf5;
+  color: #e2e8f0;
 }
 
 .obs-select option {
-  background-color: #090d18;
-  color: #e6ecf5;
+  background-color: #070b16;
+  color: #e2e8f0;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -183,14 +374,30 @@ body {
     scroll-behavior: auto;
   }
 
+  .nebula-a,
+  .nebula-b,
+  .nebula-c,
+  .stars-dust-layer,
+  .star-twinkle,
+  .shooting-star {
+    animation: none !important;
+  }
+
+  .shooting-star {
+    display: none;
+  }
+
   .animate-backdrop-in,
-  .animate-surface-in {
+  .animate-surface-in,
+  .animate-page-in {
     animation: surface-fade-in 120ms linear both;
   }
 
   .obs-surface,
   .status-toggle-btn,
-  .status-tick-path {
+  .status-tick-path,
+  .spotlight-card::before,
+  .spotlight-card::after {
     transition-duration: 0.01ms !important;
   }
 

@@ -1,97 +1,120 @@
-# DESIGN.md — TObilets Orbital Observatory
+# DESIGN.md — ORBITA: Космическая дизайн-система (МДК 01.01 и учебные базы)
 
-> AI-readable design system for **МДК 01.01 «Техническое обслуживание электрооборудования на электростанциях»** (`TObilets`).
-> Aesthetic direction: **Realistic Orbital Observatory** — SpaceX flight-display restraint + NASA Eyes depth + Linear precision.
-
----
-
-## 1. Anti-Slop Principles (`unslop-anything`)
-
-1. **Identity test:** Removing the brand logo still reads as a bespoke orbital engineering console for a power-station technician — never a generic Tailwind dashboard.
-2. **Zero nested cards:** No boxes inside boxes. The ticket list is a single dense feed separated by hairlines (`divide-y divide-white/[0.06]`), showing 13–16 tickets simultaneously on desktop. The reading pane is one calm continuous document space.
-3. **Single 56px command chrome:** Replace stacked header/tabs/filter rows with one sticky `56px` command bar on desktop (`Header` containing brand, sliding tab control, dual progress gauge, search, random ticket, sync status, PWA install, and reading settings popover). Filters live compactly inside their working pane.
-4. **High-contrast legibility (WCAG AA ≥ 4.5:1):** Never use dim `#7C8BA1` metadata on `#05070C`. Secondary text uses `#94A3B8`, body uses `#E6ECF5`, headings use `#F8FAFC`.
-5. **Engineering discipline:** Touch targets `≥ 44×44px` on touch screens, explicit `aria-label` and `focus-visible` ring on every control, zero body horizontal overflow at `360px`, graceful `200%` zoom, floating actions clear bottom navigation, explicit network error banners with retry, and full `prefers-reduced-motion: reduce` support.
+> Файл дизайн-системы для AI-агента. Все визуальные, типографические, адаптивные и интерактивные решения в проекте должны строго соответствовать этому документу.
 
 ---
 
-## 2. Color Tokens
+## 1. Концепция и анти-«ИИ-слоп» принципы (`unslop-anything` + `21ar/open-ui`)
 
-| Token | Value | Usage |
-| --- | --- | --- |
-| `--space-bg-void` | `#03050A` | Deep cosmic base (PWA theme/background color) |
-| `--space-bg-deep` | `#060A14` | Subtle lower horizon gradient stop |
-| `--obs-glass` | `rgba(9, 13, 24, 0.72)` | Command bar, modals, floating overlays (`backdrop-filter: blur(20px)`) |
-| `--obs-glass-strong` | `rgba(9, 13, 24, 0.90)` | Sticky mobile reading bar / popovers |
-| `--obs-surface` | `rgba(11, 16, 29, 0.56)` | Subtle grouped topic panels and calm content surfaces |
-| `--obs-surface-hover` | `rgba(255, 255, 255, 0.04)` | Dense list row hover & subtle interactive states |
-| `--obs-border` | `rgba(255, 255, 255, 0.07)` | Primary hairline divider & surface border |
-| `--obs-border-specular` | `rgba(255, 255, 255, 0.09)` | Top inset specular highlight (`inset 0 1px 0`) |
-| `--obs-border-hover` | `rgba(255, 255, 255, 0.20)` | Interactive hover rim highlight |
-| `--text-heading` | `#F8FAFC` | H1/H2/H3 titles and primary labels |
-| `--text-body` | `#E6ECF5` | Lecture paragraphs, list items, table cells |
-| `--text-muted` | `#94A3B8` | Metadata, subtitles, timestamps (WCAG AA compliant) |
-| `--accent-ice` | `#7DD3FC` | Primary orbital focus, active nav label, highlights |
-| `--accent-sky` | `#38BDF8` | Atmospheric limb glow, active focus rings, search highlights |
-| `--status-learning` | `#F59E0B` | "Повторить" status & priority question marker |
-| `--status-mastered` | `#10B981` | "Знаю отлично" status & connected cloud dot |
-| `--tag-mono-bg` | `rgba(255, 255, 255, 0.04)` | Calm monochrome glass tags (`Лк`, `ПР`, `ЛР`, categories) |
-| `--tag-mono-border` | `rgba(255, 255, 255, 0.09)` | Tag border |
-| `--tag-mono-text` | `#CBD5E1` | Tag text |
-
-**No rainbow rule:** Tags (`Лк`, `ПР`, `ЛР`, categories) stay monochrome slate glass. Color is reserved strictly for meaning: ice blue (active/focus/links), amber (review/priority), emerald (mastered/synced).
+- **Эстетика:** «Реалистичная орбитальная обсерватория + Liquid Glass» — глубокий, живой, кинематографичный космос (вид с орбиты, точность бортового интерфейса) с полупрозрачными стеклянными панелями, световыми кромками и идеальной читаемостью длинных технических конспектов.
+- **Тест узнаваемости:** если скрыть логотип, приложение должно выглядеть как кастомный инженерно-космический справочник с живой глубиной, а НЕ как типовой шаблон Tailwind (`slate-950` + одинаковые синие карточки).
+- **Запрещённые паттерны:**
+  - НИКАКИХ «карточек внутри карточек» (вложенных рамок с `border` и `rounded-2xl` внутри другой рамки).
+  - НИКАКИХ многоэтажных фильтров сверху (5 рядов кнопок, съедающих 250+ px экрана).
+  - НИКАКОЙ кислотной радуги из 6+ цветов тегов — цвета несут строгую семантику.
+  - НИКАКОГО тусклого текста с контрастом < 4.5:1 (запрещены блёклые `#64748B` / `#7C8BA1` на тёмном стекле).
+  - НИКАКИХ огромных пустых чёрных полей на 2K / QHD мониторах (2560×1440).
 
 ---
 
-## 3. Typography
+## 2. Цветовые токены (Deep Space & Liquid Glass)
 
-- **Display / Headings (`--font-display`):** `Onest` (full Cyrillic support, geometric clarity, calm engineering voice).
-- **Body / Reading (`--font-sans`):** `Inter` (long-form technical lectures, optimal x-height and Cyrillic kerning).
-- **Mono / Data (`--font-mono`):** `JetBrains Mono` (`tabular-nums` for `01/48`, `TO-7K4M`, equipment marks like `ТШЛ-10`, `ВМПЭ-10`, formulas).
+| Токен | Значение | Назначение |
+| :--- | :--- | :--- |
+| `--space-void` | `#02040A` | Абсолютная чернота космоса (база) |
+| `--space-deep` | `#050914` | Нижний градиент космического фона |
+| `--nebula-sapphire` | `#0B1E3D` | Глубокая сапфировая туманность |
+| `--nebula-indigo` | `#171C3F` | Холодная индиго-туманность |
+| `--nebula-cyan` | `#0C334A` | Дымчатое орбитальное свечение |
+| `--glass-bg` | `rgba(10, 15, 28, 0.56)` | Основное тёмное матовое стекло панелей |
+| `--glass-bg-elevated` | `rgba(14, 21, 38, 0.72)` | Модалки, поповеры, активные карточки |
+| `--glass-bg-hover` | `rgba(20, 30, 54, 0.74)` | Состояние hover для интерактивных поверхностей |
+| `--glass-border` | `rgba(255, 255, 255, 0.08)` | Базовая волосяная граница стекла |
+| `--glass-border-top` | `rgba(186, 230, 253, 0.22)` | Верхний световой рефлекс (specular rim) |
+| `--glass-border-hover` | `rgba(125, 211, 252, 0.34)` | Граница при наведении |
+| `--text-primary` | `#F8FAFC` | Заголовки, ключевые акценты (контраст > 15:1) |
+| `--text-body` | `#E2E8F0` | Основной текст лекций и таблиц (контраст > 12:1) |
+| `--text-secondary` | `#94A3B8` | Подписи, источники, метаданные (контраст > 5.5:1) |
+| `--accent-star` | `#38BDF8` / `#7DD3FC` | Орбитальный голубой (активные табы, фокус, ссылки) |
+| `--status-learning` | `#F59E0B` | Янтарный: статус «Повторить» и «Приоритет преподавателя» |
+| `--status-mastered` | `#10B981` | Изумрудный: статус «Знаю отлично» и «Синхронизировано» |
+| `--status-danger` | `#F43F5E` | Только для критических предупреждений и ошибок сети |
 
-### Reading Measure & Scale
-- Reading prose (`p`, `ul`): `max-w-[74ch]` (`~680–740px`), line-height `1.68`.
-- Font size presets: `sm` (`14.5px`), `md` (`16px`), `lg` (`17.5px`).
-- Headings (`h1`, `h2`) and tables span full reading column width cleanly with hairline dividers.
-
----
-
-## 4. Atmospheric Background Layers (`SpaceBackground.tsx`)
-
-Pure CSS + static deterministic SVG (zero 60fps canvas loops, battery friendly):
-
-1. **Deep void gradient:** `#03050A` → `#040711` → `#060A14`.
-2. **Planetary Atmospheric Limb:** Ultra-thin curved arc beneath the top edge (`#38BDF8` → `#1D4ED8`, `opacity: 0.22`), fading seamlessly into the void.
-3. **Spectral Starfield (220+ stars):** 3 depth planes:
-   - Far dust (`0.4–0.5px`, `opacity: 0.14–0.28`)
-   - Mid field (`0.7–1.1px`, realistic spectral tints: `#DCEEFF`, `#F8FAFC`, rare `#FDE68A`)
-   - 5 bright anchor stars with razor-thin optical diffraction crosses
-4. **Telemetry grid:** Subtle SVG coordinate dots/ticks at `opacity: 0.025`.
-
----
-
-## 5. Layout Architecture
-
-- **Desktop Command Header (`56px`, sticky `top-0`):**
-  - Left: brand `МДК 01.01` + integrated sliding segmented tab bar (`Билеты` / `Темы` / `Доп. вопросы`).
-  - Right: dual-color mastery bar (`mastered` emerald + `learning` amber + `X/N`), Search (`Ctrl K`), Random Ticket, Sync (shows green dot + `TO-XXXX` when connected), PWA Install (hidden in standalone), Reading Settings popover (`A−/A+` + Focus mode).
-  - Compact responsive rule (`1024–1279px`): secondary buttons show **icons only** with `aria-label` + `title`; labels expand at `xl:`.
-- **Tickets Desktop Split-View (`h-[calc(100vh-56px)]`):**
-  - Left sidebar (`360px` wide, independent scroll): 2-row compact filter bar (category `<select>` + segmented status `Все / Новые / Повторить / Знаю` + `★` priority toggle) above a hairline-divided dense feed (`divide-y divide-white/[0.06]`).
-  - Right reading pane (independent scroll, generous whitespace): document header with number, category, title, Focus Mode toggle (`F`), 3-state segmented status selector (`Не учил | Повторить | Знаю отлично`), minimal underline sub-tabs for multi-topic answers, full `ContentRenderer`, and clean Prev/Next footer (`ArrowLeft` / `ArrowRight`).
-  - Focus mode (`F`): hides sidebar and centers reading document smoothly up to `max-w-4xl`.
-- **Mobile (`< lg`, `360px+`):**
-  - Fixed bottom glass bar (`h-[60px]` + `safe-area-inset-bottom`) with 3 tabs + Search.
-  - Ticket tap opens full-screen reader with sticky `← Билеты` + quick 3-state status toggle + `A−/A+`.
-  - Cookie consent banner floats cleanly above the mobile bottom bar.
+**Стеклянный материал (CSS-утилиты):**
+- Базовая панель: `background: var(--glass-bg); backdrop-filter: blur(22px) saturate(145%); border: 1px solid var(--glass-border); box-shadow: inset 0 1px 0 var(--glass-border-top), 0 12px 40px rgba(0, 0, 0, 0.45);`
+- **Spotlight Border (на ПК):** при наведении мыши на карточки дисциплин, тем и модалки отслеживать `--mouse-x` и `--mouse-y` (в px относительно карточки) и подсвечивать границу мягким радиальным бликом `radial-gradient(260px circle at var(--mouse-x) var(--mouse-y), rgba(125, 211, 252, 0.18), transparent 65%)`.
+- Все теги (`Лк`, `ПР`, `ЛР`, категории) — спокойное монохромное стекло (`bg-white/[0.05] text-slate-200 border border-white/[0.10]`), цвет используется **только** для статусов знания и метки приоритета.
 
 ---
 
-## 6. Interactive Motion & Status Semantics
+## 3. Живой реалистичный космический фон (`SpaceBackground.tsx`)
 
-- **Ease curve:** `cubic-bezier(0.22, 1, 0.36, 1)` (`180–220ms`).
-- **3-State Status (`StatusToggle`):**
-  - `'none'` — empty hairline circle (`#94A3B8`)
-  - `'learning'` — amber `#F59E0B` half-filled orbital arc indicator
-  - `'mastered'` — emerald `#10B981` animated SVG `stroke-dashoffset` tick (Plus-to-Tick heritage)
-- **Reduced motion:** All transitions and surface animations collapse cleanly under `@media (prefers-reduced-motion: reduce)`.
+Заменить статичный плоский фон на многослойный живой космос (строго GPU-дружелюбный CSS + оптимизированный SVG, без тяжёлого 60fps Canvas, который сажает батарею на телефоне):
+
+1. **Глубокий космический градиент:** `#02040A` → `#050914`.
+2. **Атмосферный горизонт планеты (Atmospheric Limb):** вдоль верхней кромки вьюпорта — реалистичная тонкая светящаяся дуга орбитальной атмосферы (`radial-gradient` с переходом от ледяного `#7DD3FC` к глубокому сапфиру `#1E3A8A`, `opacity: 0.24`), мягко растворяющаяся в бездне.
+3. **Дышащие глубокие туманности:** 3 крупных, очень мягких слоя (`blur-[130px]`, сапфир `#0B1E3D`, индиго `#171C3F`, циан `#0C334A`) с медленным органическим дрейфом и дыханием (`keyframes` 20–28 сек, только `transform` и `opacity`).
+4. **3-слойное звёздное поле (~200 звёзд):**
+   - **Слой 1 (далёкая пыль):** ~120 микрозвёзд (`0.5–0.8px`, `opacity 0.15–0.32`), сверхмедленный вертикальный/диагональный дрейф (60–90 сек цикл).
+   - **Слой 2 (средние звёзды со спектральными оттенками):** ~70 звёзд (`0.9–1.3px`) в реалистичных астрономических цветах (`#DCEEFF` голубоватые, `#F8FAFC` белые, редкие `#FDE68A` золотистые) с асинхронным мягким мерцанием (`twinkle` 3.5–7 сек с разными `animation-delay`).
+   - **Слой 3 (яркие ориентиры + падающая звезда):** 5–6 ярких звёзд с тонким оптическим 4-лучевым бликом + 1 деликатная тонкая падающая звезда (короткий штрих по диагонали раз в ~14–18 сек, `opacity` до `0.45`, не мешает чтению).
+5. **Оптический микро-параллакс (только на ПК с `@media (hover: hover)`):** плавное смещение слоёв туманности и звёзд на 6–12px от движения мыши (через `requestAnimationFrame` с lerp или throttled CSS-переменные).
+6. **Обязательное уважение `prefers-reduced-motion: reduce`:** при включённой системной настройке все движения, мерцание, падающая звезда и параллакс полностью отключаются, остаётся статичный красивый космос.
+
+---
+
+## 4. Типографика и логотип
+
+### Шрифты (Google Fonts с полной поддержкой кириллицы!)
+- **Заголовки и акценты (`--font-display`):** `Onest` (веса 500, 600, 700) — современный геометрический гротеск с отличной кириллицей. *(НЕ использовать `Space Grotesk` — в нём нет кириллицы!)*
+- **Основной текст чтения (`--font-sans`):** `Inter` (веса 400, 500, 600) — эталонная читаемость длинных конспектов.
+- **Коды, билеты, формулы, Sync ID (`--font-mono`):** `JetBrains Mono` (веса 400, 500, 600) с `tabular-nums`.
+
+### Кастомный логотип (`BrandLogo.tsx`)
+Убрать шаблонную молнию в квадратике. Создать узнаваемый минималистичный космический SVG-знак (28–32px):
+- Стилизованная наклонная орбитальная дуга с лёгким градиентом (`#7DD3FC` → `#38BDF8`) вокруг светящегося энергетического ядра/звезды с маленьким спутником на орбите.
+- Рядом название платформы: **`ORBITA`** (или **`ORBITA · Энерго`**) шрифтом `Onest` + тонкий разделитель `/` и бейдж текущей дисциплины (например, `МДК 01.01`). Клик по логотипу возвращает на Главную страницу (`/`).
+
+---
+
+## 5. Адаптивная сетка под 2K (2560×1440), Full HD (1920×1080), ноутбуки и смартфоны
+
+Критично исправить текущую проблему: на 2K мониторе сайт не должен сжиматься в узкую тёмную полосу по центру, а на телефоне элементы не должны быть раздутыми.
+
+### Брейкпоинты и компоновка
+1. **2K / QHD и Ultrawide (`≥ 1800px`, включая `2560×1440`):**
+   - Контейнер рабочей области: `max-w-[2000px]` (или `w-full max-w-[1920px] mx-auto px-8`) — использует пространство экрана с умом, без пустых чёрных дыр по бокам!
+   - **Экран «Билеты» на 2K (`2xl:`):** полноценный **3-колоночный космический рабочий стол** (`h-[calc(100vh-56px)]`):
+     - **Левая колонка (`420px`):** плотная лента билетов с фильтрами вверху (видно сразу 16–20 билетов).
+     - **Центральная колонка (гибкая `flex-1`):** просторная стеклянная область чтения конспекта (`max-w-4xl mx-auto` внутри, комфортный размер шрифта 16–18px, `leading-[1.7]`).
+     - **Правая колонка (`300px`):** контекстная панель навигации — оглавление текущего ответа (`TOC`), быстрый 3-ступенчатый переключатель статуса, связанные темы, кнопки «Предыдущий / Следующий» и быстрый запуск «Случайного билета». (При нажатии «Режим фокуса» `F` — скрываются ОБЕ боковые колонки, остаётся только чистый текст по центру!)
+   - **Экран «Темы» на 2K:** адаптивная сетка 3–4 колонки (`grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-5`).
+   - **Главная страница на 2K:** сбалансированная широкая композиция `max-w-[1600px]`, карточки дисциплин в 3 колонки.
+
+2. **Full HD и ноутбуки (`1024px – 1799px`):**
+   - Контейнер: `max-w-[1560px] mx-auto px-5`.
+   - **«Билеты»:** классический 2-колоночный split-view (левый сайдбар `360px` + правая область чтения).
+   - В единой шапке `56px` на ширине `1024–1279px` второстепенные кнопки (настройки чтения, установка PWA) показывают только иконку с `title` и `aria-label`, чтобы шапка никогда не переполнялась.
+
+3. **Смартфоны (`360px – 767px`):**
+   - **Компактные, сбалансированные пропорции** (не раздувать заголовки и отступы):
+     - Заголовки экранов `text-lg` / `text-xl`, основной текст `14–15px` (регулируется `A-/A+`), компактные внутренние отступы карточек `p-3.5`, но минимальная кликабельная высота кнопок всегда `44px`.
+   - **Верхняя шапка (`52px`):** логотип/кнопка «Назад» + компактный прогресс `12/48` + иконка Sync (с зелёной точкой) + иконка Поиска.
+   - **Нижняя стеклянная док-панель (`fixed bottom-0 inset-x-0`):** 4 чёткие кнопки (`Главная`, `Билеты`, `Темы`, `Доп.`) с безопасным отступом `pb-[env(safe-area-inset-bottom)]`.
+   - Таблицы внутри `ContentRenderer` скроллятся горизонтально строго внутри своего контейнера (`overflow-x-auto`) с мягким индикатором прокрутки; `body` имеет нулевой горизонтальный скролл.
+
+---
+
+## 6. Интерактивность и микроанимации (адаптация `21ar/open-ui`)
+
+1. **Единая кривая замедления:** `--ease-orbital: cubic-bezier(0.22, 1, 0.36, 1)` (плавный старт, спокойное точное приземление, без мультяшного отскока).
+2. **Скользящий стеклянный индикатор (`Aave Tab Scale`):** в верхних вкладках и в 3-позиционном переключателе статуса (`Не учил | Повторить | Знаю`) активная стеклянная подложка плавно скользит между позициями с лёгким `active:scale-[0.97]`.
+3. **3-ступенчатый морфинг статуса (`Apple TV Plus-to-Tick`):**
+   - `none` → пустое тонкое кольцо;
+   - `learning` → янтарное свечение + полузаполненный орбитальный индикатор;
+   - `mastered` → изумрудное кольцо + плавная SVG-прорисовка галочки (`stroke-dashoffset`) с микро-импульсом `scale(0.92 -> 1)`.
+4. **Спокойные стеклянные оверлеи (`Arc Search`):** при открытии поиска (`Ctrl+K` / `/`), модалки синхронизации или «Случайного билета» фон мягко размывается (`backdrop-blur-md bg-[#02040A]/65`), окно всплывает `translateY(10px) scale(0.985) -> 0 scale(1)` за `220ms`, закрывается по `Escape` и возвращает фокус на кнопку-триггер.
+5. **Интуитивная навигация «что, куда и зачем»:**
+   - Везде понятные подписи и хлебные крошки (`Главная / МДК 01.01 / Билет #14`).
+   - При переключении между страницами — плавный переход контента (fade + микро-сдвиг 4px) без белых вспышек.
+   - «Случайный билет» убран из перегруженной шапки и доступен там, где логично: на Главной странице и в панели раздела «Билеты». Само окно тренажёра — просторное (`max-w-3xl`), стеклянное, с чётким разделением «Вопрос → Кнопка самопроверки → Конспект → Оценка 3 кнопками».

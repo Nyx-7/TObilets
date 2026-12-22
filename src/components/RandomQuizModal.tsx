@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
+  Circle,
   Dices,
   ExternalLink,
   Eye,
@@ -14,7 +15,7 @@ import { ContentRenderer } from './ContentRenderer';
 
 interface RandomQuizModalProps {
   isOpen: boolean;
-  data: ExamData;
+  data: ExamData | null;
   questionStatuses: Record<string, QuestionStatus>;
   fontSize: FontSizeOption;
   onClose: () => void;
@@ -40,13 +41,15 @@ export const RandomQuizModal: React.FC<RandomQuizModalProps> = ({
 
   const topicMap = useMemo(() => {
     const map = new Map<string, ExamTopic>();
+    if (!data) return map;
     for (const topic of data.topics) {
       map.set(topic.id, topic);
     }
     return map;
-  }, [data.topics]);
+  }, [data]);
 
   const drawNext = (excludeId?: string) => {
+    if (!data) return;
     const picked = pickRandomQuestion(data.questions, questionStatuses, excludeId);
     if (picked) {
       setCurrentQuestion(picked.question);
@@ -56,14 +59,14 @@ export const RandomQuizModal: React.FC<RandomQuizModalProps> = ({
   };
 
   useEffect(() => {
-    if (isOpen && !wasOpenRef.current) {
+    if (isOpen && data && !wasOpenRef.current) {
       drawNext();
     } else if (!isOpen && wasOpenRef.current) {
       triggerRef.current?.focus();
     }
     wasOpenRef.current = isOpen;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen]);
+  }, [isOpen, data]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -86,7 +89,7 @@ export const RandomQuizModal: React.FC<RandomQuizModalProps> = ({
     };
   }, [isOpen]);
 
-  if (!isOpen || !currentQuestion) {
+  if (!isOpen || !data || !currentQuestion) {
     return null;
   }
 
@@ -107,7 +110,7 @@ export const RandomQuizModal: React.FC<RandomQuizModalProps> = ({
 
   return (
     <div
-      className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-[#03050A]/80 p-3 backdrop-blur-md sm:p-6"
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-[#02040A]/70 p-3 backdrop-blur-md sm:p-6"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -117,25 +120,25 @@ export const RandomQuizModal: React.FC<RandomQuizModalProps> = ({
         className="obs-glass-strong animate-surface-in flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/[0.12] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-3.5">
+        <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-3.5 sm:px-7">
           <div className="flex items-center gap-2 text-sm font-medium text-[#F8FAFC]">
             <Dices className="h-4 w-4 text-sky-300" aria-hidden="true" />
-            <span>Случайный билет</span>
+            <span>Тренажёр: случайный билет</span>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Закрыть окно случайного билета"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#94A3B8] hover:bg-white/[0.07] hover:text-[#F8FAFC]"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#94A3B8] transition-colors hover:bg-white/[0.08] hover:text-[#F8FAFC]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="space-scroll flex-1 overflow-y-auto px-5 py-5 sm:px-7">
+        <div className="space-scroll flex-1 overflow-y-auto px-5 py-6 sm:px-8">
           {allMastered && (
-            <div className="mb-4 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-200">
-              Все билеты отмечены как «Знаю отлично» — режим повторения.
+            <div className="mb-5 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-200">
+              Все билеты отмечены как «Знаю отлично» — случайное повторение.
             </div>
           )}
 
@@ -143,7 +146,9 @@ export const RandomQuizModal: React.FC<RandomQuizModalProps> = ({
             <span className="font-mono text-sm font-semibold text-sky-300 tabular-nums">
               БИЛЕТ {formatQuestionNumber(currentQuestion.number)}
             </span>
-            <span aria-hidden="true" className="text-white/20">/</span>
+            <span aria-hidden="true" className="text-white/20">
+              /
+            </span>
             <span className="text-[#94A3B8]">{currentQuestion.category}</span>
             {currentQuestion.isPriority && (
               <span className="inline-flex items-center gap-1 rounded border border-amber-400/25 bg-amber-400/10 px-1.5 py-0.5 text-[11px] font-medium text-amber-300">
@@ -153,26 +158,27 @@ export const RandomQuizModal: React.FC<RandomQuizModalProps> = ({
             )}
           </div>
 
-          <h2 className="font-display mt-3 text-xl leading-snug font-semibold text-[#F8FAFC] sm:text-2xl text-balance">
+          <h2 className="font-display mt-3.5 text-xl leading-snug font-semibold text-[#F8FAFC] sm:text-[26px] text-balance">
             {currentQuestion.title}
           </h2>
 
           {!revealed ? (
-            <div className="mt-6 rounded-xl border border-dashed border-white/[0.14] bg-white/[0.02] p-8 text-center">
-              <p className="text-sm text-[#94A3B8]">
-                Попробуйте ответить устно, затем откройте полный конспект для самопроверки.
+            <div className="mt-7 rounded-2xl border border-dashed border-white/[0.15] bg-white/[0.02] px-6 py-10 text-center">
+              <p className="mx-auto max-w-md text-sm leading-relaxed text-[#94A3B8]">
+                Попробуйте сформулировать ключевые тезисы устно, а затем раскройте полный конспект
+                для самопроверки.
               </p>
               <button
                 type="button"
                 onClick={() => setRevealed(true)}
-                className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-sky-400/35 bg-sky-400/12 px-5 py-2.5 text-sm font-medium text-sky-200 transition-colors hover:bg-sky-400/20 active:scale-[0.97]"
+                className="mt-6 inline-flex min-h-[46px] items-center gap-2 rounded-xl border border-sky-300/40 bg-sky-400/18 px-6 py-2.5 text-sm font-semibold text-[#F8FAFC] transition-colors hover:bg-sky-400/26 active:scale-[0.98]"
               >
-                <Eye className="h-4 w-4" aria-hidden="true" />
+                <Eye className="h-4 w-4 text-sky-200" aria-hidden="true" />
                 <span>Показать ответ</span>
               </button>
             </div>
           ) : (
-            <div className="animate-surface-in mt-6 space-y-8 border-t border-white/[0.08] pt-5">
+            <div className="animate-surface-in mt-6 space-y-8 border-t border-white/[0.08] pt-6">
               {relatedTopics.map((topic, idx) => (
                 <div
                   key={topic.id}
@@ -192,12 +198,13 @@ export const RandomQuizModal: React.FC<RandomQuizModalProps> = ({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] px-5 py-3.5">
-          <div className="flex flex-wrap items-center gap-2">
+        {/* Footer: utility actions + 3-state assessment buttons */}
+        <div className="flex flex-col gap-2.5 border-t border-white/[0.08] bg-[#040712]/60 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-7">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => drawNext(currentQuestion.id)}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-white/[0.1] bg-white/[0.04] px-3.5 text-xs font-medium text-[#E6ECF5] hover:bg-white/[0.08] active:scale-[0.97]"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-white/[0.1] bg-white/[0.04] px-3.5 text-xs font-medium text-[#E2E8F0] transition-colors hover:bg-white/[0.09] active:scale-[0.97]"
             >
               <Dices className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Другой</span>
@@ -209,29 +216,37 @@ export const RandomQuizModal: React.FC<RandomQuizModalProps> = ({
                 onClose();
                 onOpenQuestionFull(targetId);
               }}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-white/[0.1] bg-white/[0.04] px-3.5 text-xs font-medium text-[#E6ECF5] hover:bg-white/[0.08]"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-white/[0.1] bg-white/[0.04] px-3.5 text-xs font-medium text-[#E2E8F0] transition-colors hover:bg-white/[0.09]"
             >
-              <span>Открыть</span>
+              <span>Открыть полностью</span>
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="grid grid-cols-3 gap-1.5 sm:flex sm:items-center">
+            <button
+              type="button"
+              onClick={() => handleMarkAndNext('none')}
+              className="inline-flex min-h-[42px] items-center justify-center gap-1 rounded-xl border border-white/[0.1] bg-white/[0.03] px-3 text-xs font-medium text-[#94A3B8] transition-colors hover:bg-white/[0.08] hover:text-[#F8FAFC] active:scale-[0.97]"
+            >
+              <Circle className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>Не учил</span>
+            </button>
             <button
               type="button"
               onClick={() => handleMarkAndNext('learning')}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-amber-400/30 bg-amber-400/12 px-3.5 text-xs font-medium text-amber-200 hover:bg-amber-400/20 active:scale-[0.97]"
+              className="inline-flex min-h-[42px] items-center justify-center gap-1 rounded-xl border border-amber-400/30 bg-amber-400/12 px-3 text-xs font-medium text-amber-200 transition-colors hover:bg-amber-400/22 active:scale-[0.97]"
             >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Повторить</span>
             </button>
             <button
               type="button"
               onClick={() => handleMarkAndNext('mastered')}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-400/14 px-3.5 text-xs font-medium text-emerald-200 hover:bg-emerald-400/22 active:scale-[0.97]"
+              className="inline-flex min-h-[42px] items-center justify-center gap-1 rounded-xl border border-emerald-400/35 bg-emerald-400/14 px-3 text-xs font-medium text-emerald-200 transition-colors hover:bg-emerald-400/24 active:scale-[0.97]"
             >
-              <Check className="h-4 w-4" aria-hidden="true" />
-              <span>Знаю — дальше</span>
+              <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Знаю</span>
             </button>
           </div>
         </div>

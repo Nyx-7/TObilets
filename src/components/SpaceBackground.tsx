@@ -1,16 +1,27 @@
-import React from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 
-interface StarSpec {
-  x: number;
-  y: number;
+interface StarPoint {
+  id: number;
+  cx: number;
+  cy: number;
   r: number;
   color: string;
-  opacity: number;
-  cross?: boolean;
+  minOpacity: number;
+  maxOpacity: number;
+  duration: number;
+  delay: number;
 }
 
-// Deterministic pseudo-random generator (mulberry32) so the starfield never flickers or shifts
-function createRng(seed: number) {
+interface BrightStar {
+  id: number;
+  cx: number;
+  cy: number;
+  r: number;
+  color: string;
+}
+
+// Deterministic pseudo-random generator so SSR/reload frames remain stable
+function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
     a |= 0;
@@ -21,177 +32,256 @@ function createRng(seed: number) {
   };
 }
 
-const STARS: StarSpec[] = (() => {
-  const rng = createRng(1012026);
-  const items: StarSpec[] = [];
+const SPECTRAL_COLORS = ['#DCEEFF', '#DCEEFF', '#F8FAFC', '#F8FAFC', '#E0F2FE', '#FDE68A'];
 
-  // Layer 1: far star dust (150 stars)
-  for (let i = 0; i < 150; i += 1) {
-    items.push({
-      x: Math.round(rng() * 19200) / 10,
-      y: Math.round(rng() * 10800) / 10,
-      r: 0.4 + Math.round(rng() * 2) * 0.08,
-      color: '#CBD5E1',
-      opacity: 0.14 + Math.round(rng() * 16) / 100,
-    });
-  }
+const BRIGHT_STARS: BrightStar[] = [
+  { id: 1, cx: 14, cy: 17, r: 1.9, color: '#DCEEFF' },
+  { id: 2, cx: 81, cy: 13, r: 2.1, color: '#F8FAFC' },
+  { id: 3, cx: 63, cy: 38, r: 1.6, color: '#FDE68A' },
+  { id: 4, cx: 26, cy: 62, r: 1.8, color: '#E0F2FE' },
+  { id: 5, cx: 89, cy: 69, r: 1.7, color: '#DCEEFF' },
+  { id: 6, cx: 47, cy: 84, r: 1.5, color: '#F8FAFC' },
+];
 
-  // Layer 2: mid spectral field (72 stars)
-  const spectralPalette = ['#DCEEFF', '#DCEEFF', '#F8FAFC', '#F8FAFC', '#F8FAFC', '#FDE68A'];
-  for (let i = 0; i < 72; i += 1) {
-    const color = spectralPalette[Math.floor(rng() * spectralPalette.length)];
-    items.push({
-      x: Math.round(rng() * 19200) / 10,
-      y: Math.round(rng() * 10800) / 10,
-      r: 0.7 + Math.round(rng() * 4) * 0.1,
-      color,
-      opacity: 0.28 + Math.round(rng() * 38) / 100,
-    });
-  }
-
-  // Layer 3: 5 bright anchor stars with razor-thin optical diffraction crosses
-  const anchors: StarSpec[] = [
-    { x: 248, y: 184, r: 1.45, color: '#E0F2FE', opacity: 0.85, cross: true },
-    { x: 1584, y: 148, r: 1.35, color: '#F8FAFC', opacity: 0.78, cross: true },
-    { x: 968, y: 312, r: 1.15, color: '#FDE68A', opacity: 0.62, cross: true },
-    { x: 1320, y: 690, r: 1.25, color: '#DCEEFF', opacity: 0.7, cross: true },
-    { x: 386, y: 842, r: 1.2, color: '#F8FAFC', opacity: 0.66, cross: true },
-  ];
-  items.push(...anchors);
-
-  return items;
-})();
-
-/**
- * Lightweight, zero-animation atmospheric orbital observatory backdrop.
- * Layers: deep cosmic void -> planetary atmospheric limb -> 227 spectral stars -> subtle telemetry grid.
- */
 export const SpaceBackground: React.FC = () => {
+  const nebulaLayerRef = useRef<HTMLDivElement>(null);
+  const starLayerRef = useRef<HTMLDivElement>(null);
+
+  const { dustStars, midStars } = useMemo(() => {
+    const rng = mulberry32(20260101);
+    const dust: StarPoint[] = [];
+    const mid: StarPoint[] = [];
+
+    // Layer 1: ~124 distant dust micro-stars
+    for (let i = 0; i < 124; i += 1) {
+      dust.push({
+        id: i,
+        cx: rng() * 100,
+        cy: rng() * 100,
+        r: 0.45 + rng() * 0.4,
+        color: rng() > 0.72 ? '#DCEEFF' : '#F8FAFC',
+        minOpacity: 0.14 + rng() * 0.14,
+        maxOpacity: 0.24 + rng() * 0.12,
+        duration: 6 + rng() * 4,
+        delay: rng() * 6,
+      });
+    }
+
+    // Layer 2: ~72 medium twinkling spectral stars
+    for (let i = 0; i < 72; i += 1) {
+      const minOp = 0.24 + rng() * 0.2;
+      mid.push({
+        id: 200 + i,
+        cx: rng() * 100,
+        cy: rng() * 100,
+        r: 0.85 + rng() * 0.5,
+        color: SPECTRAL_COLORS[Math.floor(rng() * SPECTRAL_COLORS.length)],
+        minOpacity: minOp,
+        maxOpacity: Math.min(0.95, minOp + 0.35 + rng() * 0.22),
+        duration: 3.5 + rng() * 3.5,
+        delay: rng() * 7,
+      });
+    }
+
+    return { dustStars: dust, midStars: mid };
+  }, []);
+
+  // Desktop-only optical micro-parallax (6–12px lerp via rAF)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const hoverQuery = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (!hoverQuery.matches || motionQuery.matches) {
+      return;
+    }
+
+    let targetX = 0;
+    let targetY = 0;
+    let curX = 0;
+    let curY = 0;
+    let rafId = 0;
+    let active = false;
+
+    const tick = () => {
+      curX += (targetX - curX) * 0.06;
+      curY += (targetY - curY) * 0.06;
+      if (nebulaLayerRef.current) {
+        nebulaLayerRef.current.style.transform = `translate3d(${(curX * 12).toFixed(2)}px, ${(curY * 10).toFixed(2)}px, 0)`;
+      }
+      if (starLayerRef.current) {
+        starLayerRef.current.style.transform = `translate3d(${(curX * 6).toFixed(2)}px, ${(curY * 5).toFixed(2)}px, 0)`;
+      }
+      if (Math.abs(targetX - curX) > 0.002 || Math.abs(targetY - curY) > 0.002) {
+        rafId = window.requestAnimationFrame(tick);
+      } else {
+        active = false;
+      }
+    };
+
+    const onMove = (e: PointerEvent) => {
+      targetX = (e.clientX / window.innerWidth - 0.5) * -1;
+      targetY = (e.clientY / window.innerHeight - 0.5) * -1;
+      if (!active) {
+        active = true;
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    window.addEventListener('pointermove', onMove, { passive: true });
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
+
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#03050A]"
+      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#02040A]"
     >
-      {/* Subtle deep-space gradient */}
+      {/* 1. Deep space vertical gradient */}
       <div
         className="absolute inset-0"
         style={{
           background:
-            'radial-gradient(ellipse 90% 55% at 50% -18%, rgba(29, 78, 216, 0.22) 0%, rgba(14, 34, 82, 0.10) 42%, rgba(3, 5, 10, 0) 74%), linear-gradient(180deg, #03050A 0%, #040711 54%, #060A14 100%)',
+            'linear-gradient(180deg, #02040A 0%, #030711 52%, #050914 100%)',
         }}
       />
 
-      {/* Planetary Atmospheric Limb arc right beneath the top command bar */}
-      <svg
-        className="absolute top-0 left-0 h-[340px] w-full"
-        viewBox="0 0 1920 340"
-        preserveAspectRatio="xMidYMin slice"
-      >
-        <defs>
-          <linearGradient id="atm-limb-stroke" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#1D4ED8" stopOpacity="0" />
-            <stop offset="22%" stopColor="#1D4ED8" stopOpacity="0.28" />
-            <stop offset="50%" stopColor="#38BDF8" stopOpacity="0.62" />
-            <stop offset="78%" stopColor="#1D4ED8" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#1D4ED8" stopOpacity="0" />
-          </linearGradient>
-          <radialGradient id="atm-limb-halo" cx="50%" cy="-20%" r="72%">
-            <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.22" />
-            <stop offset="35%" stopColor="#1D4ED8" stopOpacity="0.11" />
-            <stop offset="100%" stopColor="#03050A" stopOpacity="0" />
-          </radialGradient>
-          <filter id="atm-blur" x="-10%" y="-60%" width="120%" height="260%">
-            <feGaussianBlur stdDeviation="16" />
-          </filter>
-        </defs>
-        <path
-          d="M -120 112 Q 960 12 2040 112 L 2040 240 L -120 240 Z"
-          fill="url(#atm-limb-halo)"
-          opacity="0.6"
-        />
-        <path
-          d="M -80 104 Q 960 6 2000 104"
-          stroke="url(#atm-limb-stroke)"
-          strokeWidth="12"
-          fill="none"
-          filter="url(#atm-blur)"
-          opacity="0.28"
-        />
-        <path
-          d="M -40 102 Q 960 8 1960 102"
-          stroke="url(#atm-limb-stroke)"
-          strokeWidth="1.2"
-          fill="none"
-          opacity="0.45"
-        />
-      </svg>
+      {/* 2. Atmospheric Limb arc along top edge */}
+      <div
+        className="absolute -top-[42vh] left-1/2 h-[66vh] w-[165vw] -translate-x-1/2 rounded-[100%]"
+        style={{
+          background:
+            'radial-gradient(ellipse at 50% 62%, rgba(125, 211, 252, 0.14) 0%, rgba(30, 58, 138, 0.16) 28%, rgba(2, 4, 10, 0) 64%)',
+          opacity: 0.9,
+        }}
+      />
+      <div
+        className="absolute -top-[58vh] left-1/2 h-[64vh] w-[140vw] -translate-x-1/2 rounded-[100%]"
+        style={{
+          boxShadow: 'inset 0 -1px 28px rgba(125, 211, 252, 0.14), 0 0 80px rgba(30, 58, 138, 0.24)',
+          borderBottom: '1px solid rgba(125, 211, 252, 0.22)',
+          opacity: 0.55,
+        }}
+      />
 
-      {/* Subtle telemetry coordinate grid */}
-      <svg
-        className="absolute inset-0 h-full w-full"
-        style={{ opacity: 0.025 }}
-      >
-        <defs>
-          <pattern
-            id="obs-telemetry-grid"
-            width="96"
-            height="96"
-            patternUnits="userSpaceOnUse"
-          >
-            <path
-              d="M 96 0 L 96 4 M 96 0 L 92 0 M 0 96 L 0 92 M 0 96 L 4 96"
-              stroke="#E2E8F0"
-              strokeWidth="0.8"
-              fill="none"
-            />
-            <circle cx="48" cy="48" r="0.6" fill="#CBD5E1" />
-          </pattern>
-        </defs>
-        <rect width="100%" height="100%" fill="url(#obs-telemetry-grid)" />
-      </svg>
+      {/* 3. Breathing deep nebulas (GPU transform + opacity) */}
+      <div ref={nebulaLayerRef} className="absolute inset-[-32px] will-change-transform">
+        <div
+          className="nebula-a absolute top-[6%] -left-[10%] h-[52vw] max-h-[680px] w-[52vw] max-w-[680px] rounded-full blur-[130px]"
+          style={{ background: 'radial-gradient(circle, #0B1E3D 0%, rgba(11,30,61,0) 70%)' }}
+        />
+        <div
+          className="nebula-b absolute top-[24%] -right-[8%] h-[48vw] max-h-[640px] w-[48vw] max-w-[640px] rounded-full blur-[130px]"
+          style={{ background: 'radial-gradient(circle, #171C3F 0%, rgba(23,28,63,0) 72%)' }}
+        />
+        <div
+          className="nebula-c absolute -bottom-[14%] left-[26%] h-[44vw] max-h-[560px] w-[56vw] max-w-[780px] rounded-full blur-[130px]"
+          style={{ background: 'radial-gradient(circle, #0C334A 0%, rgba(12,51,74,0) 72%)' }}
+        />
+      </div>
 
-      {/* Spectral starfield (3 depth layers + diffraction crosses) */}
-      <svg
-        className="absolute inset-0 h-full w-full"
-        viewBox="0 0 1920 1080"
-        preserveAspectRatio="xMidYMid slice"
-      >
-        {STARS.map((star, idx) =>
-          star.cross ? (
-            <g key={idx} opacity={star.opacity}>
-              <line
-                x1={star.x - 10}
-                y1={star.y}
-                x2={star.x + 10}
-                y2={star.y}
-                stroke={star.color}
-                strokeWidth="0.55"
-                strokeOpacity="0.55"
-              />
-              <line
-                x1={star.x}
-                y1={star.y - 10}
-                x2={star.x}
-                y2={star.y + 10}
-                stroke={star.color}
-                strokeWidth="0.55"
-                strokeOpacity="0.55"
-              />
-              <circle cx={star.x} cy={star.y} r={star.r * 2.5} fill={star.color} opacity="0.14" />
-              <circle cx={star.x} cy={star.y} r={star.r} fill={star.color} />
-            </g>
-          ) : (
+      {/* Faint observatory telemetry grid */}
+      <div
+        className="absolute inset-0 opacity-[0.024]"
+        style={{
+          backgroundImage:
+            'linear-gradient(to right, rgba(186,230,253,0.9) 1px, transparent 1px), linear-gradient(to bottom, rgba(186,230,253,0.9) 1px, transparent 1px)',
+          backgroundSize: '88px 88px',
+          maskImage: 'radial-gradient(ellipse at 50% 35%, #000 18%, transparent 78%)',
+          WebkitMaskImage: 'radial-gradient(ellipse at 50% 35%, #000 18%, transparent 78%)',
+        }}
+      />
+
+      {/* 4. 3-layer starfield (~202 stars) */}
+      <div ref={starLayerRef} className="absolute inset-[-18px] will-change-transform">
+        {/* Layer 1: distant dust with ultra-slow drift */}
+        <svg
+          className="stars-dust-layer absolute inset-0 h-full w-full"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="xMidYMid slice"
+        >
+          {dustStars.map((star) => (
             <circle
-              key={idx}
-              cx={star.x}
-              cy={star.y}
-              r={star.r}
+              key={star.id}
+              cx={star.cx}
+              cy={star.cy}
+              r={star.r * 0.14}
               fill={star.color}
-              opacity={star.opacity}
+              opacity={star.minOpacity + 0.08}
             />
-          ),
-        )}
-      </svg>
+          ))}
+        </svg>
+
+        {/* Layer 2: medium spectral twinkling stars */}
+        <svg
+          className="absolute inset-0 h-full w-full"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="xMidYMid slice"
+        >
+          {midStars.map((star) => (
+            <circle
+              key={star.id}
+              cx={star.cx}
+              cy={star.cy}
+              r={star.r * 0.14}
+              fill={star.color}
+              className="star-twinkle"
+              style={
+                {
+                  '--star-min': String(star.minOpacity),
+                  '--star-max': String(star.maxOpacity),
+                  '--twinkle-dur': `${star.duration.toFixed(1)}s`,
+                  '--twinkle-delay': `${star.delay.toFixed(1)}s`,
+                  transformOrigin: `${star.cx}px ${star.cy}px`,
+                } as React.CSSProperties
+              }
+            />
+          ))}
+        </svg>
+
+        {/* Layer 3: bright landmark stars with subtle 4-ray diffraction cross */}
+        <svg
+          className="absolute inset-0 h-full w-full"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="xMidYMid slice"
+        >
+          {BRIGHT_STARS.map((star) => (
+            <g key={star.id} opacity="0.86">
+              <line
+                x1={star.cx - 0.9}
+                y1={star.cy}
+                x2={star.cx + 0.9}
+                y2={star.cy}
+                stroke={star.color}
+                strokeWidth="0.06"
+                opacity="0.55"
+              />
+              <line
+                x1={star.cx}
+                y1={star.cy - 0.9}
+                x2={star.cx}
+                y2={star.cy + 0.9}
+                stroke={star.color}
+                strokeWidth="0.06"
+                opacity="0.55"
+              />
+              <circle cx={star.cx} cy={star.cy} r={star.r * 0.16} fill={star.color} />
+            </g>
+          ))}
+        </svg>
+      </div>
+
+      {/* Delicate single shooting star every ~16s */}
+      <div
+        className="shooting-star absolute top-[14%] left-[12%] h-[1.5px] w-28 rounded-full opacity-0"
+        style={{
+          background:
+            'linear-gradient(90deg, rgba(125,211,252,0) 0%, rgba(186,230,253,0.75) 75%, #F8FAFC 100%)',
+          boxShadow: '0 0 8px rgba(125,211,252,0.55)',
+        }}
+      />
     </div>
   );
 };

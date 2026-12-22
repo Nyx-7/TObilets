@@ -1,31 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="16" fill="#02040A"/>
   <defs>
-    <radialGradient id="limb" cx="50%" cy="18%" r="72%">
-      <stop offset="0%" stop-color="#1D4ED8" stop-opacity="0.34" />
-      <stop offset="48%" stop-color="#0B162E" stop-opacity="0.18" />
-      <stop offset="100%" stop-color="#03050A" stop-opacity="0" />
+    <linearGradient id="orbGrad" x1="10" y1="50" x2="54" y2="14" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#BAE6FD"/>
+      <stop offset="55%" stop-color="#7DD3FC"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+    <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="45%" stop-color="#7DD3FC" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="bolt" x1="190" y1="120" x2="320" y2="395" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#BAE6FD" />
-      <stop offset="100%" stop-color="#38BDF8" />
-    </linearGradient>
-    <linearGradient id="ring" x1="90" y1="90" x2="422" y2="422" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#7DD3FC" stop-opacity="0.72" />
-      <stop offset="50%" stop-color="#38BDF8" stop-opacity="0.18" />
-      <stop offset="100%" stop-color="#F8FAFC" stop-opacity="0.32" />
-    </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="#03050A" />
-  <rect width="512" height="512" rx="112" fill="url(#limb)" />
-  <circle cx="256" cy="256" r="172" stroke="url(#ring)" stroke-width="5" />
-  <circle cx="256" cy="256" r="136" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="2" stroke-dasharray="6 10" />
-  <circle cx="378" cy="134" r="9" fill="#E0F2FE" />
-  <path
-    d="M279 138L178 274h76l-21 100 101-136h-76l21-100Z"
-    fill="url(#bolt)"
-    stroke="#E0F2FE"
-    stroke-opacity="0.45"
-    stroke-width="4"
-    stroke-linejoin="round"
-  />
+  <ellipse cx="32" cy="32" rx="22" ry="10.5" transform="rotate(-38 32 32)" stroke="url(#orbGrad)" stroke-width="3.2" stroke-linecap="round"/>
+  <circle cx="32" cy="32" r="10" fill="url(#coreGlow)"/>
+  <path d="M32 22.5 L34.2 29.8 L41.5 32 L34.2 34.2 L32 41.5 L29.8 34.2 L22.5 32 L29.8 29.8 Z" fill="#F8FAFC"/>
+  <circle cx="43.5" cy="18.2" r="3.4" fill="#38BDF8" stroke="#02040A" stroke-width="1.6"/>
 </svg>

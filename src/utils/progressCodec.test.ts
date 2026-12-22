@@ -5,17 +5,35 @@ import {
   decodeProgressCode,
   encodeProgressCode,
   generateSyncId,
+  hashDisciplinesPayload,
   isValidSyncId,
+  mergeAllDisciplines,
   mergeProgress,
   migrateLegacyLearnedIds,
   nextQuestionStatus,
+  normalizeCloudPayload,
+  normalizeSyncId,
 } from './progressCodec.ts';
+import {
+  hasForbiddenKeys,
+  isValidSyncIdFormat,
+  validateAndBuildV2Payload,
+} from '../../api/sync.ts';
+import { buildRoutePath, isStudyRoute, parseRoute } from './router.ts';
 
-test('generateSyncId produces valid ambiguity-free IDs', () => {
-  const id = generateSyncId('TO', 4, () => 0.42);
-  assert.match(id, /^TO-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$/);
+test('generateSyncId produces valid 8-char grouped CSPRNG IDs and validates legacy IDs', () => {
+  const id = generateSyncId('TO', (buf) => {
+    for (let i = 0; i < buf.length; i += 1) {
+      buf[i] = (i * 7 + 3) % 256;
+    }
+    return buf;
+  });
+  assert.match(id, /^TO-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$/);
   assert.equal(isValidSyncId(id), true);
+  assert.equal(isValidSyncIdFormat(id), true);
+  assert.equal(normalizeSyncId('to7k4m9p2x'), 'TO-7K4M-9P2X');
   assert.equal(isValidSyncId('to-7k4m'), true);
+  assert.equal(isValidSyncIdFormat('TO-7K4M'), true);
   assert.equal(isValidSyncId('TO-0O1I'), false);
   assert.equal(isValidSyncId('bad'), false);
 });
@@ -44,6 +62,121 @@ test('mergeProgress keeps stronger status and unions flashcards', () => {
     q03: 'learning',
   });
   assert.deepEqual(merged.masteredFlashcardIds, ['fc01', 'fc02']);
+});
+
+test('normalizeCloudPayload migrates legacy v1 payloads to v2 multi-discipline schema', () => {
+  const v2 = normalizeCloudPayload({
+    questionStatuses: { q01: 'mastered', q9999: 'mastered' },
+    masteredFlashcardIds: ['fc01', 'fc01', 'bad space'],
+    updatedAt: '2026-12-20T10:00:00.000Z',
+  });
+  assert.ok(v2);
+  assert.equal(v2.schemaVersion, 2);
+  assert.equal(v2.rev, 1);
+  assert.deepEqual(v2.disciplines['mdk-01-01'], {
+    questionStatuses: { q01: 'mastered' },
+    masteredFlashcardIds: ['fc01'],
+  });
+});
+
+test('hashDisciplinesPayload is deterministic and order-independent', () => {
+  const a = hashDisciplinesPayload({
+    'mdk-01-01': {
+      questionStatuses: { q02: 'learning', q01: 'mastered' },
+      masteredFlashcardIds: ['fc02', 'fc01'],
+    },
+    'mdk-01-02': { questionStatuses: {}, masteredFlashcardIds: [] },
+  });
+  const b = hashDisciplinesPayload({
+    'mdk-01-01': {
+      questionStatuses: { q01: 'mastered', q02: 'learning' },
+      masteredFlashcardIds: ['fc01', 'fc02', 'fc01'],
+    },
+  });
+  assert.equal(a, b);
+});
+
+test('mergeAllDisciplines merges multiple disciplines cleanly', () => {
+  const merged = mergeAllDisciplines(
+    {
+      'mdk-01-01': { questionStatuses: { q01: 'learning' }, masteredFlashcardIds: ['fc01'] },
+    },
+    {
+      'mdk-01-01': { questionStatuses: { q01: 'mastered' }, masteredFlashcardIds: ['fc02'] },
+      'mdk-01-02': { questionStatuses: { q03: 'learning' }, masteredFlashcardIds: [] },
+    },
+  );
+  assert.deepEqual(merged['mdk-01-01'], {
+    questionStatuses: { q01: 'mastered' },
+    masteredFlashcardIds: ['fc01', 'fc02'],
+  });
+  assert.deepEqual(merged['mdk-01-02'], {
+    questionStatuses: { q03: 'learning' },
+    masteredFlashcardIds: [],
+  });
+});
+
+test('API security guards reject prototype pollution and enforce v2 allowlist schema', () => {
+  const polluted = JSON.parse('{"__proto__":{"admin":true}}');
+  assert.equal(hasForbiddenKeys(polluted), true);
+  assert.equal(validateAndBuildV2Payload(polluted), null);
+
+  const nestedPolluted = JSON.parse('{"schemaVersion":2,"disciplines":{"mdk-01-01":{"constructor":{}}}}');
+  assert.equal(hasForbiddenKeys(nestedPolluted), true);
+  assert.equal(validateAndBuildV2Payload(nestedPolluted), null);
+
+  assert.equal(validateAndBuildV2Payload({ questionStatuses: { q01: 'mastered' } }, { allowLegacy: false }), null);
+
+  const valid = validateAndBuildV2Payload({
+    schemaVersion: 2,
+    rev: 3,
+    updatedAt: 1700000000000,
+    extraUntrusted: 'drop-me',
+    disciplines: {
+      'mdk-01-01': {
+        questionStatuses: { q01: 'mastered', evil: 'mastered', q02: 'invalid' },
+        masteredFlashcardIds: ['fc01', 'fc01', 'bad/id'],
+      },
+      'BAD ID!': {
+        questionStatuses: { q01: 'mastered' },
+        masteredFlashcardIds: [],
+      },
+    },
+  });
+  assert.deepEqual(valid, {
+    schemaVersion: 2,
+    rev: 3,
+    updatedAt: 1700000000000,
+    disciplines: {
+      'mdk-01-01': {
+        questionStatuses: { q01: 'mastered' },
+        masteredFlashcardIds: ['fc01'],
+      },
+    },
+  });
+});
+
+test('router parses and builds History API routes safely', () => {
+  assert.deepEqual(parseRoute('/'), {
+    page: 'home',
+    disciplineId: null,
+    section: null,
+    itemId: null,
+  });
+  const ticketRoute = parseRoute('/d/mdk-01-01/tickets/q14');
+  assert.deepEqual(ticketRoute, {
+    page: 'discipline',
+    disciplineId: 'mdk-01-01',
+    section: 'tickets',
+    itemId: 'q14',
+  });
+  assert.equal(buildRoutePath(ticketRoute), '/d/mdk-01-01/tickets/q14');
+  assert.equal(isStudyRoute('/d/mdk-01-01/tickets/q14'), true);
+  assert.equal(isStudyRoute('/'), false);
+
+  // Unknown discipline safely falls back to Home
+  assert.equal(parseRoute('/d/nonexistent/tickets').page, 'home');
+  assert.equal(parseRoute('/d/mdk-01-02/tickets').page, 'home');
 });
 
 test('encodeProgressCode / decodeProgressCode round-trips 48 questions + 15 flashcards compactly', () => {
