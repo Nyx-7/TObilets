@@ -8,9 +8,13 @@ interface BeforeInstallPromptEvent extends Event {
 
 interface InstallPwaButtonProps {
   compactOnly?: boolean;
+  variant?: 'header' | 'link';
 }
 
-export const InstallPwaButton: React.FC<InstallPwaButtonProps> = ({ compactOnly = false }) => {
+export const InstallPwaButton: React.FC<InstallPwaButtonProps> = ({
+  compactOnly = false,
+  variant = 'header',
+}) => {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState<boolean>(false);
   const [isIOS, setIsIOS] = useState<boolean>(false);
@@ -79,16 +83,26 @@ export const InstallPwaButton: React.FC<InstallPwaButtonProps> = ({ compactOnly 
 
   return (
     <>
-      <button
-        type="button"
-        onClick={handleInstall}
-        aria-label="Установить приложение"
-        title="Установить как приложение (PWA)"
-        className="inline-flex h-9 min-w-[36px] items-center justify-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 text-xs font-medium text-[#D4D4D8] transition-colors hover:border-white/25 hover:bg-white/[0.08] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.97]"
-      >
-        <Download className="h-3.5 w-3.5 text-[#A1A1AA]" aria-hidden="true" />
-        {!compactOnly && <span className="hidden xl:inline">Установить</span>}
-      </button>
+      {variant === 'link' ? (
+        <button
+          type="button"
+          onClick={handleInstall}
+          className="text-xs text-[#A1A1AA] transition-colors hover:text-[#FAFAFA]"
+        >
+          Установить
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={handleInstall}
+          aria-label="Установить приложение"
+          title="Установить как приложение (PWA)"
+          className="inline-flex h-9 min-w-[36px] items-center justify-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 text-xs font-medium text-[#D4D4D8] transition-colors hover:border-white/25 hover:bg-white/[0.08] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.97]"
+        >
+          <Download className="h-3.5 w-3.5 text-[#A1A1AA]" aria-hidden="true" />
+          {!compactOnly && <span className="hidden xl:inline">Установить</span>}
+        </button>
+      )}
 
       {showIOSGuide && (
         <div

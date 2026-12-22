@@ -17,6 +17,7 @@ import { SearchOverlay } from './components/SearchOverlay';
 import { RandomQuizModal } from './components/RandomQuizModal';
 import { SyncModal } from './components/SyncModal';
 import { CookieConsentBanner } from './components/CookieConsentBanner';
+import { WelcomeModal } from './components/WelcomeModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { UpdateToast } from './components/UpdateToast';
 import { BackToTop } from './components/BackToTop';
@@ -122,6 +123,18 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
   const [quizOpen, setQuizOpen] = useState<boolean>(false);
   const [syncOpen, setSyncOpen] = useState<boolean>(false);
+  const [welcomeOpen, setWelcomeOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has('sync') || params.has('code')) {
+        return false;
+      }
+      return window.localStorage.getItem('folio_welcome_seen') !== '1';
+    } catch {
+      return false;
+    }
+  });
   const [appUpdatedToast, setAppUpdatedToast] = useState<string | null>(() =>
     consumeJustUpdatedFlag() ? 'Приложение обновлено' : null,
   );
@@ -134,6 +147,21 @@ export default function App() {
       return true;
     }
   });
+
+  const handleWelcomeStart = useCallback(() => {
+    setWelcomeOpen(false);
+    try {
+      window.localStorage.setItem('folio_welcome_seen', '1');
+    } catch {
+      // ignore storage errors in private mode
+    }
+    acceptConsent();
+  }, [acceptConsent]);
+
+  const handleWelcomeSessionOnly = useCallback(() => {
+    setWelcomeOpen(false);
+    declineToSession();
+  }, [declineToSession]);
 
   const handleToggleBgAnimation = useCallback((enabled: boolean) => {
     setBgAnimationEnabled(enabled);
@@ -225,7 +253,7 @@ export default function App() {
     };
   }, [activeData, questionStatuses, activeDiscipline]);
 
-  const anyModalOpen = searchOpen || quizOpen || syncOpen;
+  const anyModalOpen = searchOpen || quizOpen || syncOpen || welcomeOpen;
 
   // Global keyboard shortcuts: Ctrl/Cmd+K, '/', and 'F' (Focus Mode in Tickets)
   useEffect(() => {
@@ -439,15 +467,20 @@ export default function App() {
           <HomeView
             disciplines={DISCIPLINES}
             lastStudyRoute={lastStudyRoute}
-            masteredCount={counts.mastered}
-            learningCount={counts.learning}
-            totalQuestions={counts.total}
+            syncId={syncId}
+            syncState={syncState}
             onNavigatePath={navigateByPath}
             onOpenDiscipline={handleOpenDiscipline}
             onOpenSync={() => {
               setSearchOpen(false);
               setQuizOpen(false);
               setSyncOpen(true);
+            }}
+            onOpenWelcome={() => {
+              setSearchOpen(false);
+              setQuizOpen(false);
+              setSyncOpen(false);
+              setWelcomeOpen(true);
             }}
           />
         )}
@@ -543,12 +576,20 @@ export default function App() {
         }}
       />
 
-      <CookieConsentBanner
-        consent={consent}
-        importedNotice={importedNotice}
-        onAccept={acceptConsent}
-        onSessionOnly={declineToSession}
-        onDismissNotice={dismissImportedNotice}
+      {!welcomeOpen && (
+        <CookieConsentBanner
+          consent={consent}
+          importedNotice={importedNotice}
+          onAccept={acceptConsent}
+          onSessionOnly={declineToSession}
+          onDismissNotice={dismissImportedNotice}
+        />
+      )}
+
+      <WelcomeModal
+        isOpen={welcomeOpen}
+        onStartWorking={handleWelcomeStart}
+        onSessionOnly={handleWelcomeSessionOnly}
       />
 
       {activeTab !== 'home' && activeData && (
