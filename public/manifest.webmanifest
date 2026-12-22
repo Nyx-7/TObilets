@@ -1,15 +1,15 @@
 {
   "id": "/",
-  "name": "База - База знаний и лекций",
-  "short_name": "База",
+  "name": "Фолио - Учебные материалы и конспекты",
+  "short_name": "Фолио",
   "description": "Теория, конспекты лекций, практические и лабораторные работы с быстрым поиском, синхронизацией и офлайн-доступом.",
   "lang": "ru",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#050507",
-  "theme_color": "#050507",
+  "background_color": "#040407",
+  "theme_color": "#040407",
   "icons": [
     {
       "src": "/pwa-192x192.png",

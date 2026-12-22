@@ -11,14 +11,18 @@ import {
   Truck,
   Zap,
 } from 'lucide-react';
+import { APP_NAME } from '../config/brand';
 import type { ExamData, Flashcard, FlashcardCategory, FontSizeOption } from '../types/exam';
 import { FLASHCARD_CATEGORIES, FLASHCARDS } from '../data/flashcards';
-import { getCheatSheetTopic } from '../utils/examHelpers';
+import { cleanTopicSubtitle, getCheatSheetTopic } from '../utils/examHelpers';
 import { ContentRenderer } from './ContentRenderer';
 import { FontSizeControl } from './FontSizeControl';
 
 interface PriorityViewProps {
   data: ExamData;
+  disciplineCode: string;
+  onGoHome: () => void;
+  onGoDisciplineRoot: () => void;
   masteredSet: Set<string>;
   onSetFlashcardMastered: (id: string, mastered: boolean) => void;
   onOpenTopic: (topicId: string) => void;
@@ -74,6 +78,9 @@ const TOPIC_SHORT_LABELS: Record<string, string> = {
 
 export const PriorityView: React.FC<PriorityViewProps> = ({
   data,
+  disciplineCode,
+  onGoHome,
+  onGoDisciplineRoot,
   masteredSet,
   onSetFlashcardMastered,
   onOpenTopic,
@@ -145,9 +152,32 @@ export const PriorityView: React.FC<PriorityViewProps> = ({
   return (
     <section
       aria-label="Дополнительные вопросы и приоритетная подготовка"
-      className="animate-page-in w-full px-4 pt-6 pb-28 sm:px-6 lg:px-8 lg:pb-16 xl:px-12 2xl:px-16"
+      className="animate-page-in mx-auto w-full max-w-[1440px] px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pb-16 xl:px-10"
     >
       <header className="mb-7">
+        <nav
+          aria-label="Хлебные крошки"
+          className="mb-3 flex flex-wrap items-center gap-1.5 text-xs text-[#A1A1AA]"
+        >
+          <button
+            type="button"
+            onClick={onGoHome}
+            className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+          >
+            {APP_NAME}
+          </button>
+          <span className="text-white/20">/</span>
+          <button
+            type="button"
+            onClick={onGoDisciplineRoot}
+            className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+          >
+            {disciplineCode}
+          </button>
+          <span className="text-white/20">/</span>
+          <span className="text-[#E4E4E7]">Доп. вопросы</span>
+        </nav>
+
         <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#EAB308]">
           <Star className="h-3.5 w-3.5 fill-[#EAB308]" aria-hidden="true" />
           <span>Приоритет экзамена</span>
@@ -367,7 +397,9 @@ export const PriorityView: React.FC<PriorityViewProps> = ({
               <h2 className="font-display mt-1.5 text-xl font-semibold tracking-[-0.015em] text-[#FAFAFA] sm:text-2xl text-balance">
                 {cheatSheetTopic.title}
               </h2>
-              <p className="mt-1.5 text-sm text-[#A1A1AA]">{cheatSheetTopic.subtitle}</p>
+              <p className="mt-1.5 text-sm text-[#A1A1AA]">
+                {cleanTopicSubtitle(cheatSheetTopic.subtitle)}
+              </p>
             </div>
             <FontSizeControl
               fontSize={fontSize}

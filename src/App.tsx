@@ -125,6 +125,23 @@ export default function App() {
   const [appUpdatedToast, setAppUpdatedToast] = useState<string | null>(() =>
     consumeJustUpdatedFlag() ? 'Приложение обновлено' : null,
   );
+  const [bgAnimationEnabled, setBgAnimationEnabled] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem('app_bg_animation');
+      return saved === 'false' || saved === '0' ? false : true;
+    } catch {
+      return true;
+    }
+  });
+
+  const handleToggleBgAnimation = useCallback((enabled: boolean) => {
+    setBgAnimationEnabled(enabled);
+    try {
+      window.localStorage.setItem('app_bg_animation', enabled ? 'true' : 'false');
+    } catch {
+      // ignore storage errors in private mode
+    }
+  }, []);
 
   useEffect(() => {
     if (!appUpdatedToast) return;
@@ -243,7 +260,7 @@ export default function App() {
         !event.altKey &&
         !isEditable &&
         !anyModalOpen &&
-        activeTab === 'questions'
+        (activeTab === 'questions' || activeTab === 'topics')
       ) {
         event.preventDefault();
         toggleFocusMode();
@@ -300,15 +317,29 @@ export default function App() {
 
   const handleSelectTopic = useCallback(
     (topicId: string | null) => {
-      navigate({
-        page: 'discipline',
-        disciplineId: activeDisciplineId,
-        section: 'topics',
-        itemId: topicId,
-      });
+      navigate(
+        {
+          page: 'discipline',
+          disciplineId: activeDisciplineId,
+          section: 'topics',
+          itemId: topicId,
+        },
+        { replace: !route.itemId && Boolean(topicId) },
+      );
     },
-    [navigate, activeDisciplineId],
+    [navigate, activeDisciplineId, route.itemId],
   );
+
+  const handleGoDisciplineRoot = useCallback(() => {
+    setHighlightQuery('');
+    navigate({
+      page: 'discipline',
+      disciplineId: activeDisciplineId,
+      section: 'topics',
+      itemId: null,
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [navigate, activeDisciplineId]);
 
   const handleOpenQuestion = useCallback(
     (questionId: string, query?: string) => {
@@ -367,9 +398,11 @@ export default function App() {
     </div>
   );
 
+  const impulseKey = `${route.page}:${route.disciplineId ?? ''}:${route.section ?? ''}:${route.itemId ?? ''}`;
+
   return (
     <>
-      <SpaceBackground />
+      <SpaceBackground animationEnabled={bgAnimationEnabled} impulseKey={impulseKey} />
       <div className="relative z-10 flex min-h-screen flex-col bg-transparent">
       <Header
         activeTab={activeTab}
@@ -380,6 +413,11 @@ export default function App() {
         syncId={syncId}
         syncState={syncState}
         hasPendingUpdate={Boolean(pendingRemoteUpdate)}
+        fontSize={fontSize}
+        onDecreaseFont={decreaseFontSize}
+        onIncreaseFont={increaseFontSize}
+        bgAnimationEnabled={bgAnimationEnabled}
+        onToggleBgAnimation={handleToggleBgAnimation}
         onOpenSearch={(el) => {
           searchTriggerRef.current = el;
           setQuizOpen(false);
@@ -399,6 +437,9 @@ export default function App() {
           <HomeView
             disciplines={DISCIPLINES}
             lastStudyRoute={lastStudyRoute}
+            masteredCount={counts.mastered}
+            learningCount={counts.learning}
+            totalQuestions={counts.total}
             onNavigatePath={navigateByPath}
             onOpenDiscipline={handleOpenDiscipline}
             onOpenSync={() => {
@@ -416,6 +457,7 @@ export default function App() {
               disciplineCode={activeDiscipline.code}
               selectedQuestionId={route.itemId}
               onGoHome={() => handleTabChange('home')}
+              onGoDisciplineRoot={handleGoDisciplineRoot}
               onSelectQuestion={handleSelectQuestion}
               questionStatuses={questionStatuses}
               onSetStatus={setQuestionStatus}
@@ -442,12 +484,16 @@ export default function App() {
               data={activeData}
               disciplineCode={activeDiscipline.code}
               selectedTopicId={route.itemId}
+              questionStatuses={questionStatuses}
               onGoHome={() => handleTabChange('home')}
+              onGoDisciplineRoot={handleGoDisciplineRoot}
               onSelectTopic={handleSelectTopic}
               onOpenQuestion={handleOpenQuestion}
               fontSize={fontSize}
               onDecreaseFont={decreaseFontSize}
               onIncreaseFont={increaseFontSize}
+              focusMode={focusMode}
+              onToggleFocusMode={toggleFocusMode}
               highlightQuery={highlightQuery}
               onClearHighlight={clearHighlight}
             />
@@ -459,6 +505,9 @@ export default function App() {
           (activeData ? (
             <PriorityView
               data={activeData}
+              disciplineCode={activeDiscipline.code}
+              onGoHome={() => handleTabChange('home')}
+              onGoDisciplineRoot={handleGoDisciplineRoot}
               masteredSet={masteredFlashcardSet}
               onSetFlashcardMastered={setFlashcardMastered}
               onOpenTopic={(topicId) => handleOpenTopic(topicId)}

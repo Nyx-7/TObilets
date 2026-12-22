@@ -292,3 +292,40 @@ export function computeCompletionPercent(masteredCount: number, totalCount: numb
   }
   return Math.round((Math.min(masteredCount, totalCount) / totalCount) * 100);
 }
+
+const RAW_PHOTO_TAIL_RE =
+  /\s*\([^)]*(?:IMG\d+|\d{4,})\.(?:jpe?g|png|webp|heic)\)/gi;
+const RAW_SOURCE_PREFIX_RE = /^[^|]+\|\s*Источник:\s*/i;
+
+/**
+ * Strips raw camera filenames (e.g. (62606.jpg), (IMG20261222174814.jpg)) and
+ * redundant discipline prefix from topic subtitles at render time without
+ * mutating the underlying dataset.
+ */
+export function cleanTopicSubtitle(subtitle: string): string {
+  const withoutPrefix = subtitle.replace(RAW_SOURCE_PREFIX_RE, '');
+  const withoutPhotos = withoutPrefix.replace(RAW_PHOTO_TAIL_RE, '');
+  return withoutPhotos
+    .replace(/,\s*конспект тетради\s*$/i, ', конспект тетради')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/[,;\s]+$/, '')
+    .trim();
+}
+
+/**
+ * Builds a deterministic, gapless 1..N numbering map matching category display order.
+ */
+export function buildSequentialTopicNumbers(
+  groups: Array<{ category: string; topics: ExamTopic[] }>,
+): Map<string, number> {
+  const map = new Map<string, number>();
+  let idx = 1;
+  for (const group of groups) {
+    for (const topic of group.topics) {
+      map.set(topic.id, idx);
+      idx += 1;
+    }
+  }
+  return map;
+}
+

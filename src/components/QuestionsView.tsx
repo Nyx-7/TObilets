@@ -11,6 +11,7 @@ import {
   Star,
   X,
 } from 'lucide-react';
+import { APP_NAME } from '../config/brand';
 import type {
   ExamData,
   ExamQuestion,
@@ -21,6 +22,7 @@ import type {
 } from '../types/exam';
 import {
   classifyTopicTag,
+  cleanTopicSubtitle,
   countQuestionStatuses,
   extractTopicToc,
   filterQuestions,
@@ -37,6 +39,7 @@ interface QuestionsViewProps {
   disciplineCode: string;
   selectedQuestionId: string | null;
   onGoHome: () => void;
+  onGoDisciplineRoot: () => void;
   onSelectQuestion: (id: string | null) => void;
   questionStatuses: Record<string, QuestionStatus>;
   onSetStatus: (id: string, status: QuestionStatus) => void;
@@ -72,6 +75,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   disciplineCode,
   selectedQuestionId,
   onGoHome,
+  onGoDisciplineRoot,
   onSelectQuestion,
   questionStatuses,
   onSetStatus,
@@ -268,7 +272,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   return (
     <section
       aria-label="Экзаменационные билеты"
-      className="animate-page-in flex w-full flex-1 flex-col lg:flex-row"
+      className="animate-page-in mx-auto flex w-full max-w-[1920px] flex-1 flex-col lg:flex-row"
     >
       {/* Reading progress hairline below header (matches TopicsView) */}
       <div
@@ -502,10 +506,10 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
         }
         className={`${
           mobileDetailOpen ? 'block' : 'hidden lg:block'
-        } min-w-0 flex-1 pb-28 lg:pb-16`}
+        } min-w-0 flex-1 pb-24 lg:pb-16`}
       >
         {/* Mobile sticky reader bar (flush directly under 56px header) */}
-        <div className="obs-glass-strong sticky top-[56px] z-20 flex items-center justify-between gap-2 border-b border-white/[0.08] px-3 py-1.5 lg:hidden">
+        <div className="obs-header-glass sticky top-[56px] z-20 flex items-center justify-between gap-2 border-b border-white/[0.08] px-3 py-1.5 lg:hidden">
           <button
             type="button"
             onClick={() => setMobileDetailOpen(false)}
@@ -564,18 +568,42 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             </div>
           ) : (
             <>
-              {/* Desktop Breadcrumbs */}
-              <div className="mb-4 hidden items-center gap-1.5 text-xs text-[#A1A1AA] lg:flex">
-                <button type="button" onClick={onGoHome} className="hover:text-[#FAFAFA]">
-                  База
+              {/* Clickable Breadcrumbs */}
+              <nav
+                aria-label="Хлебные крошки"
+                className="mb-4 flex flex-wrap items-center gap-1.5 text-xs text-[#A1A1AA]"
+              >
+                <button
+                  type="button"
+                  onClick={onGoHome}
+                  className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+                >
+                  {APP_NAME}
                 </button>
                 <span className="text-white/20">/</span>
-                <span>{disciplineCode}</span>
+                <button
+                  type="button"
+                  onClick={onGoDisciplineRoot}
+                  className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+                >
+                  {disciplineCode}
+                </button>
                 <span className="text-white/20">/</span>
-                <span className="font-mono text-[#FAFAFA]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileDetailOpen(false);
+                    onSelectQuestion(null);
+                  }}
+                  className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4 lg:cursor-default lg:no-underline lg:hover:text-[#A1A1AA]"
+                >
+                  Билеты
+                </button>
+                <span className="text-white/20">/</span>
+                <span className="font-mono text-[#E4E4E7] tabular-nums">
                   Билет #{formatQuestionNumber(selectedQuestion.number)}
                 </span>
-              </div>
+              </nav>
 
               {highlightQuery && (
                 <div className="mb-5 flex items-center justify-between gap-2 rounded-md border border-white/[0.14] bg-white/[0.05] px-3 py-2 text-xs text-[#D4D4D8]">
@@ -778,7 +806,9 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                               </span>
                             ))}
                           </div>
-                          <p className="mt-1 text-xs text-[#A1A1AA]">{topic.subtitle}</p>
+                          <p className="mt-1 text-xs text-[#A1A1AA]">
+                            {cleanTopicSubtitle(topic.subtitle)}
+                          </p>
                         </div>
 
                         <button

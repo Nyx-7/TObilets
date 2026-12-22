@@ -1,14 +1,17 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Cloud,
   CloudOff,
   FileText,
   Search,
+  SlidersHorizontal,
+  Sparkles,
   Star,
 } from 'lucide-react';
-import type { ActiveTab, SyncState } from '../types/exam';
+import type { ActiveTab, FontSizeOption, SyncState } from '../types/exam';
 import { BrandLogo } from './BrandLogo';
+import { FontSizeControl } from './FontSizeControl';
 import { InstallPwaButton } from './InstallPwaButton';
 
 interface HeaderProps {
@@ -20,6 +23,11 @@ interface HeaderProps {
   syncId: string | null;
   syncState: SyncState;
   hasPendingUpdate: boolean;
+  fontSize: FontSizeOption;
+  onDecreaseFont: () => void;
+  onIncreaseFont: () => void;
+  bgAnimationEnabled: boolean;
+  onToggleBgAnimation: (enabled: boolean) => void;
   onOpenSearch: (triggerEl: HTMLButtonElement | null) => void;
   onOpenSync: (triggerEl: HTMLButtonElement | null) => void;
 }
@@ -43,14 +51,41 @@ export const Header: React.FC<HeaderProps> = ({
   syncId,
   syncState,
   hasPendingUpdate,
+  fontSize,
+  onDecreaseFont,
+  onIncreaseFont,
+  bgAnimationEnabled,
+  onToggleBgAnimation,
   onOpenSearch,
   onOpenSync,
 }) => {
   const searchBtnRef = useRef<HTMLButtonElement>(null);
   const mobileSearchBtnRef = useRef<HTMLButtonElement>(null);
   const syncBtnRef = useRef<HTMLButtonElement>(null);
+  const settingsWrapRef = useRef<HTMLDivElement>(null);
+  const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
 
   const isHome = activeTab === 'home';
+
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (settingsWrapRef.current && !settingsWrapRef.current.contains(e.target as Node)) {
+        setSettingsOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSettingsOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [settingsOpen]);
 
   const syncDotClass =
     syncState === 'error'
@@ -68,11 +103,11 @@ export const Header: React.FC<HeaderProps> = ({
     : 'Синхр.';
 
   return (
-    <header className="obs-glass sticky top-0 z-40 h-[56px] w-full border-b border-white/[0.08]">
+    <header className="obs-header-glass sticky top-0 z-40 h-[56px] w-full border-b border-white/[0.08]">
       <div
         className={`flex h-full w-full items-center gap-2 px-3 sm:px-5 lg:px-6 xl:px-8 2xl:px-10 ${
           isHome
-            ? 'justify-between'
+            ? 'mx-auto max-w-[1160px] justify-between lg:px-8'
             : 'justify-between lg:flex lg:gap-4 min-[1680px]:grid min-[1680px]:grid-cols-[1fr_minmax(320px,460px)_1fr]'
         }`}
       >
@@ -154,7 +189,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         )}
 
-        {/* Right: compact mobile search + sync + install */}
+        {/* Right: compact mobile search + settings popover + sync + install */}
         <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2">
           {!isHome && (
             <button
@@ -168,6 +203,86 @@ export const Header: React.FC<HeaderProps> = ({
               <Search className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
+
+          {/* Reading & Background Animation Settings Popover */}
+          <div ref={settingsWrapRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setSettingsOpen((prev) => !prev)}
+              aria-expanded={settingsOpen}
+              aria-haspopup="dialog"
+              aria-label="Настройки чтения и фона"
+              title="Настройки чтения и фона"
+              className={`inline-flex h-9 w-9 items-center justify-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] ${
+                settingsOpen
+                  ? 'border-white/[0.24] bg-white/[0.10] text-[#FAFAFA]'
+                  : 'border-white/[0.11] bg-white/[0.03] text-[#A1A1AA] hover:border-white/[0.20] hover:bg-white/[0.06] hover:text-[#FAFAFA]'
+              }`}
+            >
+              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+            </button>
+
+            {settingsOpen && (
+              <div
+                role="dialog"
+                aria-label="Настройки чтения и фона"
+                className="obs-glass-strong animate-surface-in absolute top-[calc(100%+8px)] right-0 z-50 w-[264px] rounded-xl border border-white/[0.12] p-3.5"
+              >
+                <p className="mb-3 font-mono text-[11px] font-medium tracking-wider text-[#A1A1AA] uppercase">
+                  Настройки
+                </p>
+
+                <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
+                  <span className="text-xs font-medium text-[#E4E4E7]">Размер текста</span>
+                  <FontSizeControl
+                    fontSize={fontSize}
+                    onDecrease={onDecreaseFont}
+                    onIncrease={onIncreaseFont}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-3 pt-3">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#E4E4E7]">
+                    <Sparkles className="h-3.5 w-3.5 text-[#A1A1AA]" aria-hidden="true" />
+                    <span>Анимация фона</span>
+                  </span>
+                  <div
+                    role="group"
+                    aria-label="Анимация фона"
+                    className="inline-flex shrink-0 items-center rounded-md border border-white/[0.11] bg-white/[0.03] p-0.5"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onToggleBgAnimation(true)}
+                      aria-pressed={bgAnimationEnabled}
+                      className={`h-7 rounded px-2.5 text-[11px] font-medium transition-colors ${
+                        bgAnimationEnabled
+                          ? 'bg-[#FAFAFA] text-[#09090B]'
+                          : 'text-[#A1A1AA] hover:text-[#FAFAFA]'
+                      }`}
+                    >
+                      Вкл
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onToggleBgAnimation(false)}
+                      aria-pressed={!bgAnimationEnabled}
+                      className={`h-7 rounded px-2.5 text-[11px] font-medium transition-colors ${
+                        !bgAnimationEnabled
+                          ? 'bg-[#FAFAFA] text-[#09090B]'
+                          : 'text-[#A1A1AA] hover:text-[#FAFAFA]'
+                      }`}
+                    >
+                      Выкл
+                    </button>
+                  </div>
+                </div>
+                <p className="mt-2 text-[11px] leading-snug text-[#71717A]">
+                  Работает независимо от системных эффектов Windows.
+                </p>
+              </div>
+            )}
+          </div>
 
           {/* Cloud sync button */}
           <button
@@ -193,7 +308,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <Cloud className="h-4 w-4 text-[#A1A1AA]" aria-hidden="true" />
               )}
               <span
-                className={`absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full ring-2 ring-[#050507] ${syncDotClass}`}
+                className={`absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full ring-2 ring-[#040407] ${syncDotClass}`}
                 aria-hidden="true"
               />
             </span>

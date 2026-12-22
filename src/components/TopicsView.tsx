@@ -1,21 +1,34 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
   ChevronDown,
   ChevronRight,
-  ExternalLink,
   List,
+  Maximize2,
+  Minimize2,
+  RotateCcw,
   Search,
   Star,
   X,
 } from 'lucide-react';
-import type { ExamData, FontSizeOption, TopicTypeFilter } from '../types/exam';
+import { APP_NAME } from '../config/brand';
+import type {
+  ExamData,
+  ExamTopic,
+  FontSizeOption,
+  QuestionStatus,
+  TopicTypeFilter,
+} from '../types/exam';
 import {
+  buildSequentialTopicNumbers,
   buildTopicToQuestionsMap,
   classifyTopicTag,
+  cleanTopicSubtitle,
   extractTopicToc,
   filterTopics,
   formatQuestionNumber,
+  getQuestionStatus,
   getTagBadgeClass,
   groupTopicsByCategory,
 } from '../utils/examHelpers';
@@ -26,12 +39,16 @@ interface TopicsViewProps {
   data: ExamData;
   disciplineCode: string;
   selectedTopicId: string | null;
+  questionStatuses: Record<string, QuestionStatus>;
   onGoHome: () => void;
+  onGoDisciplineRoot: () => void;
   onSelectTopic: (topicId: string | null) => void;
   onOpenQuestion: (questionId: string, highlightQuery?: string) => void;
   fontSize: FontSizeOption;
   onDecreaseFont: () => void;
   onIncreaseFont: () => void;
+  focusMode: boolean;
+  onToggleFocusMode: () => void;
   highlightQuery?: string;
   onClearHighlight: () => void;
 }
@@ -41,43 +58,56 @@ const TYPE_FILTERS: Array<{ id: TopicTypeFilter; label: string }> = [
   { id: 'lecture', label: 'Лекции' },
   { id: 'practice', label: 'ПР' },
   { id: 'lab', label: 'ЛР' },
-  { id: 'priority', label: 'Приоритет' },
   { id: 'notes', label: 'Шпаргалки' },
 ];
-
-function handleSpotlightMove(event: React.MouseEvent<HTMLElement>): void {
-  const rect = event.currentTarget.getBoundingClientRect();
-  event.currentTarget.style.setProperty('--mouse-x', `${event.clientX - rect.left}px`);
-  event.currentTarget.style.setProperty('--mouse-y', `${event.clientY - rect.top}px`);
-}
 
 export const TopicsView: React.FC<TopicsViewProps> = ({
   data,
   disciplineCode,
   selectedTopicId,
+  questionStatuses,
   onGoHome,
+  onGoDisciplineRoot,
   onSelectTopic,
   onOpenQuestion,
   fontSize,
   onDecreaseFont,
   onIncreaseFont,
+  focusMode,
+  onToggleFocusMode,
   highlightQuery,
   onClearHighlight,
 }) => {
-  const [category, setCategory] = useState<string>('all');
   const [typeFilter, setTypeFilter] = useState<TopicTypeFilter>('all');
   const [localQuery, setLocalQuery] = useState<string>('');
+  const [collapsedCats, setCollapsedCats] = useState<Record<string, boolean>>({});
   const [mobileTocOpen, setMobileTocOpen] = useState<boolean>(false);
   const [readProgress, setReadProgress] = useState<number>(0);
-  const [collapsedCats, setCollapsedCats] = useState<Record<string, boolean>>({});
+  const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
+  const [mobileDetailOpen, setMobileDetailOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined'
+      ? Boolean(selectedTopicId && window.location.pathname.includes('/topics/'))
+      : false,
+  );
 
   const backlinksMap = useMemo(
     () => buildTopicToQuestionsMap(data.questions),
     [data.questions],
   );
 
+  // Gapless sequential numbering strictly following category display order (01..36)
+  const allGroupedTopics = useMemo(
+    () => groupTopicsByCategory(data.topics, data.categories),
+    [data.topics, data.categories],
+  );
+
+  const sequentialNumbers = useMemo(
+    () => buildSequentialTopicNumbers(allGroupedTopics),
+    [allGroupedTopics],
+  );
+
   const filteredTopics = useMemo(() => {
-    const base = filterTopics(data.topics, { category, typeFilter });
+    const base = filterTopics(data.topics, { category: 'all', typeFilter });
     const q = localQuery.trim().toLowerCase();
     if (!q) return base;
     return base.filter(
@@ -86,28 +116,95 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
         t.subtitle.toLowerCase().includes(q) ||
         t.tags.some((tag) => tag.toLowerCase().includes(q)),
     );
-  }, [data.topics, category, typeFilter, localQuery]);
+  }, [data.topics, typeFilter, localQuery]);
 
   const groupedTopics = useMemo(
     () => groupTopicsByCategory(filteredTopics, data.categories),
     [filteredTopics, data.categories],
   );
 
-  const allGroupedTopics = useMemo(
-    () => groupTopicsByCategory(data.topics, data.categories),
-    [data.topics, data.categories],
-  );
+  // Ordered flat list matching visual category tree for Prev/Next pagination
+  const orderedFilteredTopics: ExamTopic[] = useMemo(() => {
+    const flat: ExamTopic[] = [];
+    for (const group of groupedTopics) {
+      for (const topic of group.topics) {
+        flat.push(topic);
+      }
+    }
+    return flat;
+  }, [groupedTopics]);
 
-  const activeTopic = useMemo(
-    () => (selectedTopicId ? data.topics.find((t) => t.id === selectedTopicId) ?? null : null),
-    [data.topics, selectedTopicId],
-  );
+  const orderedAllTopics: ExamTopic[] = useMemo(() => {
+    const flat: ExamTopic[] = [];
+    for (const group of allGroupedTopics) {
+      for (const topic of group.topics) {
+        flat.push(topic);
+      }
+    }
+    return flat;
+  }, [allGroupedTopics]);
+
+  const lastSelectedRef = useRef<string | null>(selectedTopicId);
+  useEffect(() => {
+    if (selectedTopicId && selectedTopicId !== lastSelectedRef.current) {
+      if (window.innerWidth < 1024) {
+        setMobileDetailOpen(true);
+      }
+      lastSelectedRef.current = selectedTopicId;
+    } else if (!selectedTopicId) {
+      setMobileDetailOpen(false);
+      lastSelectedRef.current = null;
+    }
+  }, [selectedTopicId]);
+
+  // Always keep a topic open on desktop (lg+) matching Tickets workspace
+  useEffect(() => {
+    if (orderedAllTopics.length === 0) return;
+    if (!selectedTopicId && typeof window !== 'undefined' && window.innerWidth >= 1024) {
+      onSelectTopic(orderedAllTopics[0].id);
+    }
+  }, [orderedAllTopics, selectedTopicId, onSelectTopic]);
+
+  const activeTopic: ExamTopic | null = useMemo(() => {
+    if (selectedTopicId) {
+      return data.topics.find((t) => t.id === selectedTopicId) ?? orderedAllTopics[0] ?? null;
+    }
+    return orderedAllTopics[0] ?? null;
+  }, [selectedTopicId, data.topics, orderedAllTopics]);
+
+  const activeIndex = useMemo(() => {
+    if (!activeTopic) return -1;
+    const inFiltered = orderedFilteredTopics.findIndex((t) => t.id === activeTopic.id);
+    if (inFiltered >= 0) return inFiltered;
+    return orderedAllTopics.findIndex((t) => t.id === activeTopic.id);
+  }, [activeTopic, orderedFilteredTopics, orderedAllTopics]);
+
+  const navList = useMemo(() => {
+    if (activeTopic && orderedFilteredTopics.some((t) => t.id === activeTopic.id)) {
+      return orderedFilteredTopics;
+    }
+    return orderedAllTopics;
+  }, [activeTopic, orderedFilteredTopics, orderedAllTopics]);
+
+  const prevTopic = activeIndex > 0 ? navList[activeIndex - 1] : null;
+  const nextTopic =
+    activeIndex >= 0 && activeIndex < navList.length - 1 ? navList[activeIndex + 1] : null;
 
   const tocItems = useMemo(
     () => (activeTopic ? extractTopicToc(activeTopic.blocks, `topic-${activeTopic.id}`) : []),
     [activeTopic],
   );
 
+  // Reset scroll + TOC state on topic change
+  useEffect(() => {
+    setMobileTocOpen(false);
+    setActiveHeadingId(tocItems[0]?.id ?? null);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [activeTopic?.id]);
+
+  // Track reading progress + active TOC heading on scroll
   useEffect(() => {
     if (!activeTopic) {
       setReadProgress(0);
@@ -116,16 +213,31 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
     const onScroll = () => {
       const max = document.documentElement.scrollHeight - window.innerHeight;
       setReadProgress(max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0);
+
+      if (tocItems.length > 0) {
+        let current = tocItems[0].id;
+        for (const item of tocItems) {
+          const el = document.getElementById(item.id);
+          if (el) {
+            const rect = el.getBoundingClientRect();
+            if (rect.top <= 128) {
+              current = item.id;
+            }
+          }
+        }
+        setActiveHeadingId(current);
+      }
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
-  }, [activeTopic]);
+  }, [activeTopic, tocItems]);
 
   const scrollToHeading = (id: string) => {
     const el = document.getElementById(id);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setActiveHeadingId(id);
       setMobileTocOpen(false);
     }
   };
@@ -134,267 +246,537 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
     setCollapsedCats((prev) => ({ ...prev, [cat]: !prev[cat] }));
   };
 
-  // Knowledge Base reading workspace (3 columns on 2K >= 1800px)
-  if (activeTopic) {
-    const backlinks = backlinksMap.get(activeTopic.id) ?? [];
+  const handleOpenTopic = (topicId: string) => {
+    onSelectTopic(topicId);
+    if (highlightQuery) onClearHighlight();
+    if (window.innerWidth < 1024) {
+      setMobileDetailOpen(true);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
 
-    return (
-      <section
-        aria-label={`Тема: ${activeTopic.title}`}
-        className="animate-page-in flex w-full flex-1 flex-col lg:flex-row"
+  const resetFilters = () => {
+    setTypeFilter('all');
+    setLocalQuery('');
+  };
+
+  const hasFilters = typeFilter !== 'all' || localQuery.trim().length > 0;
+  const backlinks = activeTopic ? backlinksMap.get(activeTopic.id) ?? [] : [];
+  const activeSeqNum = activeTopic ? sequentialNumbers.get(activeTopic.id) ?? activeTopic.order : 1;
+  const cleanedSubtitle = activeTopic ? cleanTopicSubtitle(activeTopic.subtitle) : '';
+
+  return (
+    <section
+      aria-label="Теория: темы, лекции, практики и лабораторные работы"
+      className="animate-page-in mx-auto flex w-full max-w-[1920px] flex-1 flex-col lg:flex-row"
+    >
+      {/* Reading progress hairline below 56px header */}
+      <div
+        aria-hidden="true"
+        className={`${mobileDetailOpen ? 'block' : 'hidden lg:block'} fixed top-[56px] right-0 left-0 z-30 h-[2px] bg-white/[0.04]`}
       >
-        {/* Reading progress hairline below header */}
         <div
-          aria-hidden="true"
-          className="fixed top-[56px] right-0 left-0 z-30 h-[2px] bg-white/[0.04]"
-        >
-          <div
-            className="h-full bg-[#FAFAFA] transition-[width] duration-100"
-            style={{ width: `${(readProgress * 100).toFixed(1)}%` }}
-          />
+          className="h-full bg-[#FAFAFA] transition-[width] duration-100"
+          style={{ width: `${(readProgress * 100).toFixed(1)}%` }}
+        />
+      </div>
+
+      {/* Left Glass Navigation Panel (360px on lg/xl, 400px on 2K) */}
+      <aside
+        aria-label="Навигация по темам"
+        className={`${mobileDetailOpen ? 'hidden lg:flex' : 'flex'} ${
+          focusMode ? 'lg:hidden' : 'lg:w-[360px] 2xl:w-[400px]'
+        } shrink-0 flex-col border-white/[0.08] bg-[#0A0A0D]/60 backdrop-blur-md lg:sticky lg:top-14 lg:h-[calc(100vh-56px)] lg:border-r`}
+      >
+        <div className="space-y-2.5 border-b border-white/[0.08] px-3 py-3">
+          {/* Mobile breadcrumbs on list view */}
+          <nav
+            aria-label="Хлебные крошки"
+            className="flex items-center gap-1.5 text-xs text-[#A1A1AA] lg:hidden"
+          >
+            <button
+              type="button"
+              onClick={onGoHome}
+              className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+            >
+              {APP_NAME}
+            </button>
+            <span className="text-white/20">/</span>
+            <button
+              type="button"
+              onClick={onGoDisciplineRoot}
+              className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+            >
+              {disciplineCode}
+            </button>
+            <span className="text-white/20">/</span>
+            <span className="text-[#E4E4E7]">Теория</span>
+          </nav>
+
+          {/* Compact search input */}
+          <div className="flex items-center gap-1.5">
+            <div className="relative min-w-0 flex-1">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#71717A]"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={localQuery}
+                onChange={(e) => setLocalQuery(e.target.value)}
+                placeholder="Фильтр по названию…"
+                aria-label="Поиск темы по названию"
+                className="h-9 w-full rounded-md border border-white/[0.11] bg-white/[0.035] pr-3 pl-9 text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-white/30 focus:outline-none"
+              />
+            </div>
+            {hasFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                aria-label="Сбросить фильтры"
+                title="Сбросить фильтры"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-white/[0.11] bg-white/[0.03] text-[#A1A1AA] hover:bg-white/[0.07] hover:text-[#FAFAFA]"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          {/* Single-row filter chips with smooth horizontal scroll + right fade mask */}
+          <div className="relative">
+            <div
+              role="group"
+              aria-label="Фильтр по типу материала"
+              className="no-scrollbar flex items-center gap-1 overflow-x-auto pr-7"
+            >
+              {TYPE_FILTERS.map((tf) => {
+                const active = typeFilter === tf.id;
+                return (
+                  <button
+                    key={tf.id}
+                    type="button"
+                    onClick={() => setTypeFilter(tf.id)}
+                    aria-pressed={active}
+                    className={`min-h-[32px] shrink-0 rounded-md border px-2.5 text-[11px] font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
+                      active
+                        ? 'border-white/[0.20] bg-white/[0.11] text-[#FAFAFA]'
+                        : 'border-white/[0.07] bg-white/[0.02] text-[#A1A1AA] hover:border-white/[0.15] hover:text-[#FAFAFA]'
+                    }`}
+                  >
+                    {tf.label}
+                  </button>
+                );
+              })}
+            </div>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 right-0 bottom-0 w-7 bg-gradient-to-l from-[#0A0A0D] to-transparent"
+            />
+          </div>
         </div>
 
-        {/* Left collapsible category tree (sticky on xl+) */}
-        <aside
-          aria-label="Навигация по темам"
-          className="space-scroll hidden w-[290px] shrink-0 overflow-y-auto border-r border-white/[0.08] bg-[#0C0C0F]/55 px-3 py-5 backdrop-blur-md xl:sticky xl:top-14 xl:block xl:h-[calc(100vh-56px)] 2xl:w-[330px]"
-        >
+        {/* Collapsible category tree with clean dense rows (01..36, zero gaps) */}
+        <div className="space-scroll flex-1 overflow-y-auto pb-24 lg:pb-6">
+          {groupedTopics.length === 0 ? (
+            <div className="px-5 py-12 text-center">
+              <p className="text-sm font-medium text-[#FAFAFA]">Подходящих тем не найдено</p>
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-white/[0.12] bg-white/[0.06] px-4 text-xs font-medium text-[#FAFAFA] hover:bg-white/[0.11]"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Сбросить фильтры</span>
+              </button>
+            </div>
+          ) : (
+            <div className="divide-y divide-white/[0.06]">
+              {groupedTopics.map((group) => {
+                const isCollapsed = Boolean(collapsedCats[group.category]) && !localQuery.trim();
+                return (
+                  <div key={group.category}>
+                    <button
+                      type="button"
+                      onClick={() => toggleCategoryCollapse(group.category)}
+                      aria-expanded={!isCollapsed}
+                      className="flex min-h-[40px] w-full items-center justify-between gap-2 bg-white/[0.02] px-3.5 py-2 text-left text-[11px] font-medium text-[#A1A1AA] transition-colors hover:bg-white/[0.045] hover:text-[#FAFAFA]"
+                    >
+                      <span className="truncate font-semibold tracking-wide uppercase">
+                        {group.category}
+                      </span>
+                      <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[10px] text-[#71717A] tabular-nums">
+                        <span>{group.topics.length}</span>
+                        {isCollapsed ? (
+                          <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        ) : (
+                          <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                      </span>
+                    </button>
+
+                    {!isCollapsed && (
+                      <ul className="divide-y divide-white/[0.05]">
+                        {group.topics.map((topic) => {
+                          const isActive = activeTopic?.id === topic.id;
+                          const seqNum = sequentialNumbers.get(topic.id) ?? topic.order;
+                          return (
+                            <li key={topic.id}>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenTopic(topic.id)}
+                                className={`relative flex min-h-[48px] w-full items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/30 ${
+                                  isActive
+                                    ? 'bg-white/[0.08] text-[#FAFAFA]'
+                                    : 'text-[#D4D4D8] hover:bg-white/[0.04] hover:text-[#FAFAFA]'
+                                }`}
+                              >
+                                {isActive && (
+                                  <span
+                                    aria-hidden="true"
+                                    className="absolute top-0 bottom-0 left-0 w-[2px] bg-[#FAFAFA]"
+                                  />
+                                )}
+                                <span
+                                  className={`mt-[1px] shrink-0 font-mono text-xs font-medium tabular-nums ${
+                                    isActive ? 'text-[#FAFAFA]' : 'text-[#71717A]'
+                                  }`}
+                                >
+                                  {String(seqNum).padStart(2, '0')}
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                  <span
+                                    className={`line-clamp-2 text-[13px] leading-[1.35] ${
+                                      isActive ? 'font-medium text-[#FAFAFA]' : 'text-[#D4D4D8]'
+                                    }`}
+                                  >
+                                    {topic.title}
+                                  </span>
+                                  <span className="mt-1.5 flex flex-wrap items-center gap-1">
+                                    {topic.tags.slice(0, 2).map((tag) => (
+                                      <span
+                                        key={tag}
+                                        className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${getTagBadgeClass(
+                                          classifyTopicTag(tag),
+                                        )}`}
+                                      >
+                                        {tag}
+                                      </span>
+                                    ))}
+                                    {topic.isPriority && (
+                                      <Star
+                                        className="ml-0.5 h-3 w-3 fill-[#EAB308] text-[#EAB308]"
+                                        aria-label="Приоритетная тема"
+                                      />
+                                    )}
+                                  </span>
+                                </span>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </aside>
+
+      {/* Center Document Reader */}
+      <article
+        aria-label={activeTopic ? `Тема: ${activeTopic.title}` : 'Чтение темы'}
+        className={`${
+          mobileDetailOpen ? 'block' : 'hidden lg:block'
+        } min-w-0 flex-1 pb-24 lg:pb-16`}
+      >
+        {/* Mobile sticky reader bar (flush directly under 56px header) */}
+        <div className="obs-header-glass sticky top-[56px] z-20 flex items-center justify-between gap-2 border-b border-white/[0.08] px-3 py-1.5 lg:hidden">
           <button
             type="button"
             onClick={() => {
+              setMobileDetailOpen(false);
               onSelectTopic(null);
-              if (highlightQuery) onClearHighlight();
             }}
-            className="mb-4 inline-flex min-h-[34px] w-full items-center gap-1.5 rounded-md border border-white/[0.11] bg-white/[0.03] px-3 text-xs font-medium text-[#D4D4D8] transition-colors hover:border-white/[0.20] hover:bg-white/[0.06] hover:text-[#FAFAFA]"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-2 text-sm font-medium text-[#FAFAFA] active:scale-[0.97]"
           >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Все темы ({data.topics.length})</span>
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>К темам</span>
           </button>
 
-          <div className="space-y-3">
-            {allGroupedTopics.map((group) => {
-              const isCollapsed = Boolean(collapsedCats[group.category]);
-              return (
-                <div key={group.category}>
+          <FontSizeControl
+            fontSize={fontSize}
+            onDecrease={onDecreaseFont}
+            onIncrease={onIncreaseFont}
+            compact
+          />
+        </div>
+
+        <div className="mx-auto w-full max-w-4xl px-4 pt-5 sm:px-7 lg:px-10 lg:pt-7">
+          {!activeTopic ? (
+            <div className="py-20 text-center">
+              <p className="text-sm text-[#A1A1AA]">Выберите тему из списка слева.</p>
+            </div>
+          ) : (
+            <>
+              {/* Clickable Breadcrumbs + Reading Controls */}
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <nav
+                  aria-label="Хлебные крошки"
+                  className="flex flex-wrap items-center gap-1.5 text-xs text-[#A1A1AA]"
+                >
                   <button
                     type="button"
-                    onClick={() => toggleCategoryCollapse(group.category)}
-                    className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-[11px] font-medium text-[#A1A1AA] transition-colors hover:bg-white/[0.04] hover:text-[#FAFAFA]"
+                    onClick={onGoHome}
+                    className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
                   >
-                    <span className="truncate">{group.category}</span>
-                    <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] text-[#71717A]">
-                      <span>{group.topics.length}</span>
-                      {isCollapsed ? (
-                        <ChevronRight className="h-3 w-3" aria-hidden="true" />
-                      ) : (
-                        <ChevronDown className="h-3 w-3" aria-hidden="true" />
-                      )}
-                    </span>
-                  </button>
-
-                  {!isCollapsed && (
-                    <ul className="mt-1 space-y-0.5 pl-1">
-                      {group.topics.map((topic) => {
-                        const isActive = topic.id === activeTopic.id;
-                        return (
-                          <li key={topic.id}>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onSelectTopic(topic.id);
-                                window.scrollTo({ top: 0, behavior: 'smooth' });
-                              }}
-                              className={`relative flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-xs leading-snug transition-colors ${
-                                isActive
-                                  ? 'bg-white/[0.08] font-medium text-[#FAFAFA]'
-                                  : 'text-[#A1A1AA] hover:bg-white/[0.04] hover:text-[#FAFAFA]'
-                              }`}
-                            >
-                              {isActive && (
-                                <span
-                                  aria-hidden="true"
-                                  className="absolute top-1 bottom-1 left-0 w-[2px] rounded-full bg-[#FAFAFA]"
-                                />
-                              )}
-                              <span className="mt-[1px] shrink-0 font-mono text-[10px] text-[#71717A] tabular-nums">
-                                {String(topic.order).padStart(2, '0')}
-                              </span>
-                              <span className="line-clamp-2">{topic.title}</span>
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </aside>
-
-        {/* Center document reader */}
-        <article className="min-w-0 flex-1 px-4 pt-5 pb-28 sm:px-7 lg:px-10 lg:pt-7 lg:pb-16">
-          <div className="mx-auto max-w-[920px] 2xl:max-w-[1040px]">
-            {/* Breadcrumbs + Back */}
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-[#A1A1AA]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSelectTopic(null);
-                    if (highlightQuery) onClearHighlight();
-                  }}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-white/[0.11] bg-white/[0.04] px-3 text-xs font-medium text-[#D4D4D8] transition-colors hover:border-white/[0.20] hover:bg-white/[0.08] hover:text-[#FAFAFA] xl:hidden"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Все темы</span>
-                </button>
-                <span className="hidden items-center gap-1.5 sm:inline-flex">
-                  <button type="button" onClick={onGoHome} className="hover:text-[#FAFAFA]">
-                    База
+                    {APP_NAME}
                   </button>
                   <span className="text-white/20">/</span>
-                  <span>{disciplineCode}</span>
+                  <button
+                    type="button"
+                    onClick={onGoDisciplineRoot}
+                    className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+                  >
+                    {disciplineCode}
+                  </button>
                   <span className="text-white/20">/</span>
-                  <span className="font-mono text-[#FAFAFA]">
-                    Тема {String(activeTopic.order).padStart(2, '0')}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileDetailOpen(false);
+                      onSelectTopic(null);
+                    }}
+                    className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4 lg:cursor-default lg:no-underline lg:hover:text-[#A1A1AA]"
+                  >
+                    Теория
+                  </button>
+                  <span className="text-white/20">/</span>
+                  <span className="font-mono text-[#E4E4E7] tabular-nums">
+                    Тема {String(activeSeqNum).padStart(2, '0')}
                   </span>
-                </span>
-              </div>
+                </nav>
 
-              <FontSizeControl
-                fontSize={fontSize}
-                onDecrease={onDecreaseFont}
-                onIncrease={onIncreaseFont}
-              />
-            </div>
-
-            {highlightQuery && (
-              <div className="mb-4 flex items-center justify-between gap-2 rounded-md border border-white/[0.14] bg-white/[0.05] px-3.5 py-2 text-xs text-[#D4D4D8]">
-                <span className="truncate">
-                  Поиск: <strong className="font-semibold text-[#FAFAFA]">«{highlightQuery}»</strong>
-                </span>
-                <button
-                  type="button"
-                  onClick={onClearHighlight}
-                  aria-label="Убрать подсветку поиска"
-                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded hover:bg-white/10"
-                >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            )}
-
-            <header className="border-b border-white/[0.08] pb-5">
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="font-mono font-medium text-[#FAFAFA] tabular-nums">
-                  ТЕМА {String(activeTopic.order).padStart(2, '0')}
-                </span>
-                <span aria-hidden="true" className="text-white/20">/</span>
-                <span className="text-[#A1A1AA]">{activeTopic.category}</span>
-                {activeTopic.isPriority && (
-                  <Star
-                    className="h-3.5 w-3.5 fill-[#EAB308] text-[#EAB308]"
-                    aria-label="Приоритетная тема"
+                <div className="hidden items-center gap-2 lg:flex">
+                  <FontSizeControl
+                    fontSize={fontSize}
+                    onDecrease={onDecreaseFont}
+                    onIncrease={onIncreaseFont}
                   />
-                )}
-              </div>
-
-              <h1 className="font-display mt-3 text-xl leading-snug font-semibold tracking-[-0.02em] text-[#FAFAFA] sm:text-3xl text-balance">
-                <HighlightedText text={activeTopic.title} query={highlightQuery} />
-              </h1>
-              <p className="mt-2 text-sm text-[#A1A1AA]">{activeTopic.subtitle}</p>
-
-              <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
-                {activeTopic.tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className={`rounded-md px-2 py-0.5 text-xs font-medium ${getTagBadgeClass(
-                      classifyTopicTag(tag),
-                    )}`}
+                  <button
+                    type="button"
+                    onClick={onToggleFocusMode}
+                    aria-pressed={focusMode}
+                    aria-label={focusMode ? 'Выйти из режима фокуса' : 'Включить режим фокуса'}
+                    title="Режим фокуса (клавиша F)"
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
+                      focusMode
+                        ? 'border-white/[0.22] bg-white/[0.11] text-[#FAFAFA]'
+                        : 'border-white/[0.11] bg-white/[0.03] text-[#A1A1AA] hover:border-white/[0.20] hover:text-[#FAFAFA]'
+                    }`}
                   >
-                    {tag}
-                  </span>
-                ))}
+                    {focusMode ? (
+                      <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span className="hidden xl:inline">
+                      {focusMode ? 'Показать панели' : 'Фокус'}
+                    </span>
+                    <kbd className="rounded bg-white/[0.06] px-1 font-mono text-[10px] text-[#71717A]">
+                      F
+                    </kbd>
+                  </button>
+                </div>
               </div>
 
-              {backlinks.length > 0 && (
-                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/[0.07] pt-4 xl:hidden">
-                  <span className="text-xs text-[#A1A1AA]">Встречается в билетах:</span>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {backlinks.map((q) => (
-                      <button
-                        key={q.id}
-                        type="button"
-                        onClick={() => onOpenQuestion(q.id, highlightQuery)}
-                        title={q.title}
-                        className="inline-flex min-h-[32px] items-center rounded-md border border-white/[0.12] bg-white/[0.04] px-2 font-mono text-xs font-medium text-[#FAFAFA] tabular-nums transition-colors hover:border-white/[0.22] hover:bg-white/[0.08]"
-                      >
-                        #{formatQuestionNumber(q.number)}
-                      </button>
-                    ))}
-                  </div>
+              {highlightQuery && (
+                <div className="mb-5 flex items-center justify-between gap-2 rounded-md border border-white/[0.14] bg-white/[0.05] px-3.5 py-2 text-xs text-[#D4D4D8]">
+                  <span className="truncate">
+                    Поиск: <strong className="font-semibold text-[#FAFAFA]">«{highlightQuery}»</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onClearHighlight}
+                    aria-label="Убрать подсветку поиска"
+                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded hover:bg-white/10"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
                 </div>
               )}
-            </header>
 
-            {tocItems.length > 1 && (
-              <div className="mt-5 rounded-lg border border-white/[0.08] bg-white/[0.03] xl:hidden">
+              <header className="border-b border-white/[0.08] pb-5">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="font-mono font-semibold text-[#FAFAFA] tabular-nums">
+                    ТЕМА {String(activeSeqNum).padStart(2, '0')}
+                  </span>
+                  <span aria-hidden="true" className="text-white/20">
+                    /
+                  </span>
+                  <span className="text-[#A1A1AA]">{activeTopic.category}</span>
+                  {activeTopic.isPriority && (
+                    <Star
+                      className="h-3.5 w-3.5 fill-[#EAB308] text-[#EAB308]"
+                      aria-label="Приоритетная тема"
+                    />
+                  )}
+                </div>
+
+                <h1 className="font-display mt-3 text-xl leading-snug font-semibold tracking-[-0.02em] text-[#FAFAFA] sm:text-3xl text-balance">
+                  <HighlightedText text={activeTopic.title} query={highlightQuery} />
+                </h1>
+
+                {cleanedSubtitle && (
+                  <p className="mt-2 text-sm text-[#A1A1AA]">{cleanedSubtitle}</p>
+                )}
+
+                <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
+                  {activeTopic.tags.map((tag) => (
+                    <span
+                      key={tag}
+                      className={`rounded-md px-2 py-0.5 text-xs font-medium ${getTagBadgeClass(
+                        classifyTopicTag(tag),
+                      )}`}
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+
+                {/* Inline related tickets below 2xl (2xl uses right rail) */}
+                {backlinks.length > 0 && (
+                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/[0.07] pt-4 2xl:hidden">
+                    <span className="text-xs text-[#A1A1AA]">Связанные билеты:</span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {backlinks.map((q) => {
+                        const st = getQuestionStatus(questionStatuses, q.id);
+                        const dotColor =
+                          st === 'mastered'
+                            ? 'bg-[#34D399]'
+                            : st === 'learning'
+                              ? 'bg-[#EAB308]'
+                              : 'bg-[#71717A]';
+                        return (
+                          <button
+                            key={q.id}
+                            type="button"
+                            onClick={() => onOpenQuestion(q.id, highlightQuery)}
+                            title={q.title}
+                            className="inline-flex min-h-[32px] items-center gap-1.5 rounded-md border border-white/[0.12] bg-white/[0.04] px-2 font-mono text-xs font-medium text-[#FAFAFA] tabular-nums transition-colors hover:border-white/[0.22] hover:bg-white/[0.08]"
+                          >
+                            <span className={`h-1.5 w-1.5 rounded-full ${dotColor}`} aria-hidden="true" />
+                            <span>#{formatQuestionNumber(q.number)}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </header>
+
+              {/* Collapsible TOC below 2xl */}
+              {tocItems.length > 1 && (
+                <div className="mt-5 rounded-lg border border-white/[0.08] bg-white/[0.03] 2xl:hidden">
+                  <button
+                    type="button"
+                    onClick={() => setMobileTocOpen((prev) => !prev)}
+                    aria-expanded={mobileTocOpen}
+                    className="flex min-h-[44px] w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-sm font-medium text-[#FAFAFA]"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <List className="h-4 w-4 text-[#A1A1AA]" aria-hidden="true" />
+                      <span>Содержание ({tocItems.length})</span>
+                    </span>
+                    <ChevronDown
+                      className={`h-4 w-4 text-[#71717A] transition-transform duration-200 ${
+                        mobileTocOpen ? 'rotate-180' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  {mobileTocOpen && (
+                    <nav
+                      aria-label="Оглавление темы"
+                      className="border-t border-white/[0.07] px-3 py-2.5"
+                    >
+                      <ul className="space-y-1">
+                        {tocItems.map((item) => (
+                          <li key={item.id}>
+                            <button
+                              type="button"
+                              onClick={() => scrollToHeading(item.id)}
+                              className={`w-full rounded-md px-2.5 py-2 text-left text-xs leading-snug transition-colors hover:bg-white/[0.05] hover:text-[#FAFAFA] ${
+                                item.level === 2 ? 'pl-5 text-[#A1A1AA]' : 'font-medium text-[#D4D4D8]'
+                              }`}
+                            >
+                              {item.text}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </nav>
+                  )}
+                </div>
+              )}
+
+              <div className="mt-7">
+                <ContentRenderer
+                  blocks={activeTopic.blocks}
+                  idPrefix={`topic-${activeTopic.id}`}
+                  fontSize={fontSize}
+                  highlightQuery={highlightQuery}
+                />
+              </div>
+
+              {/* Prev / Next Topic pagination */}
+              <footer className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-6">
                 <button
                   type="button"
-                  onClick={() => setMobileTocOpen((prev) => !prev)}
-                  aria-expanded={mobileTocOpen}
-                  className="flex min-h-[44px] w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-sm font-medium text-[#FAFAFA]"
+                  disabled={!prevTopic}
+                  onClick={() => prevTopic && handleOpenTopic(prevTopic.id)}
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-md border border-white/[0.11] bg-white/[0.04] px-4 py-2 text-xs font-medium text-[#D4D4D8] transition-colors hover:border-white/[0.20] hover:bg-white/[0.08] hover:text-[#FAFAFA] disabled:cursor-not-allowed disabled:opacity-35 sm:text-sm"
                 >
-                  <span className="inline-flex items-center gap-2">
-                    <List className="h-4 w-4 text-[#A1A1AA]" aria-hidden="true" />
-                    <span>Содержание ({tocItems.length})</span>
-                  </span>
-                  <ChevronDown
-                    className={`h-4 w-4 text-[#71717A] transition-transform duration-200 ${
-                      mobileTocOpen ? 'rotate-180' : ''
-                    }`}
-                    aria-hidden="true"
-                  />
+                  <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Предыдущая тема</span>
                 </button>
-                {mobileTocOpen && (
-                  <nav aria-label="Оглавление темы" className="border-t border-white/[0.07] px-3 py-2.5">
-                    <ul className="space-y-1">
-                      {tocItems.map((item) => (
-                        <li key={item.id}>
-                          <button
-                            type="button"
-                            onClick={() => scrollToHeading(item.id)}
-                            className={`w-full rounded-md px-2.5 py-2 text-left text-xs leading-snug transition-colors hover:bg-white/[0.05] hover:text-[#FAFAFA] ${
-                              item.level === 2 ? 'pl-5 text-[#A1A1AA]' : 'font-medium text-[#D4D4D8]'
-                            }`}
-                          >
-                            {item.text}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </nav>
-                )}
-              </div>
-            )}
 
-            <div className="mt-7">
-              <ContentRenderer
-                blocks={activeTopic.blocks}
-                idPrefix={`topic-${activeTopic.id}`}
-                fontSize={fontSize}
-                highlightQuery={highlightQuery}
-              />
-            </div>
-          </div>
-        </article>
+                <button
+                  type="button"
+                  disabled={!nextTopic}
+                  onClick={() => nextTopic && handleOpenTopic(nextTopic.id)}
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-md bg-[#FAFAFA] px-4 py-2 text-xs font-medium text-[#09090B] transition-colors hover:bg-[#E4E4E7] disabled:cursor-not-allowed disabled:opacity-35 sm:text-sm"
+                >
+                  <span>Следующая тема</span>
+                  <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                </button>
+              </footer>
+            </>
+          )}
+        </div>
+      </article>
 
-        {/* Right Context Rail: TOC + related tickets */}
+      {/* Right Context Rail on 2K (2xl:, 300px) - hidden in Focus Mode */}
+      {activeTopic && !focusMode && (
         <aside
           aria-label="Содержание и связанные билеты"
-          className="space-scroll hidden w-[264px] shrink-0 overflow-y-auto border-l border-white/[0.08] bg-[#0C0C0F]/45 px-5 py-6 backdrop-blur-md lg:sticky lg:top-14 lg:block lg:h-[calc(100vh-56px)] xl:w-[290px] 2xl:w-[320px]"
+          className="space-scroll hidden w-[300px] shrink-0 flex-col overflow-y-auto border-l border-white/[0.08] bg-[#0A0A0D]/50 px-5 py-6 backdrop-blur-md 2xl:sticky 2xl:top-14 2xl:flex 2xl:h-[calc(100vh-56px)]"
         >
+          <button
+            type="button"
+            onClick={onToggleFocusMode}
+            className="mb-5 inline-flex min-h-[36px] w-full items-center justify-between gap-2 rounded-md border border-white/[0.11] bg-white/[0.03] px-3 text-xs font-medium text-[#D4D4D8] transition-colors hover:border-white/[0.20] hover:bg-white/[0.07] hover:text-[#FAFAFA]"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Maximize2 className="h-3.5 w-3.5 text-[#A1A1AA]" aria-hidden="true" />
+              <span>Режим фокуса</span>
+            </span>
+            <kbd className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-[#71717A]">
+              F
+            </kbd>
+          </button>
+
           {tocItems.length > 1 && (
             <div>
               <div className="mb-3 flex items-center justify-between gap-2">
@@ -406,23 +788,30 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                   {Math.round(readProgress * 100)}%
                 </span>
               </div>
-              <nav>
+              <nav aria-label="Содержание темы">
                 <ul className="space-y-0.5 border-l border-white/[0.08]">
-                  {tocItems.map((item) => (
-                    <li key={item.id}>
-                      <button
-                        type="button"
-                        onClick={() => scrollToHeading(item.id)}
-                        className={`w-full py-1.5 text-left text-xs leading-snug transition-colors hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
-                          item.level === 2
-                            ? 'pl-5 text-[#71717A]'
-                            : 'pl-3 font-medium text-[#D4D4D8]'
-                        }`}
-                      >
-                        {item.text}
-                      </button>
-                    </li>
-                  ))}
+                  {tocItems.map((item) => {
+                    const isActive = activeHeadingId === item.id;
+                    return (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          onClick={() => scrollToHeading(item.id)}
+                          className={`-ml-px w-full border-l py-1.5 text-left text-xs leading-snug transition-colors hover:text-[#FAFAFA] ${
+                            isActive
+                              ? 'border-[#FAFAFA] font-medium text-[#FAFAFA]'
+                              : 'border-transparent'
+                          } ${
+                            item.level === 2
+                              ? `pl-5 ${isActive ? '' : 'text-[#71717A]'}`
+                              : `pl-3 ${isActive ? '' : 'font-medium text-[#D4D4D8]'}`
+                          }`}
+                        >
+                          {item.text}
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               </nav>
             </div>
@@ -433,217 +822,32 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
               <p className="font-mono text-[11px] font-medium tracking-wider text-[#A1A1AA] uppercase">
                 Связанные билеты ({backlinks.length})
               </p>
-              <ul className="mt-2.5 space-y-1">
-                {backlinks.map((q) => (
-                  <li key={q.id}>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {backlinks.map((q) => {
+                  const st = getQuestionStatus(questionStatuses, q.id);
+                  const dotColor =
+                    st === 'mastered'
+                      ? 'bg-[#34D399]'
+                      : st === 'learning'
+                        ? 'bg-[#EAB308]'
+                        : 'bg-[#71717A]';
+                  return (
                     <button
+                      key={q.id}
                       type="button"
                       onClick={() => onOpenQuestion(q.id, highlightQuery)}
-                      className="flex w-full items-start justify-between gap-2 rounded-md px-2 py-2 text-left text-xs leading-snug text-[#D4D4D8] transition-colors hover:bg-white/[0.05] hover:text-[#FAFAFA]"
+                      title={q.title}
+                      className="inline-flex min-h-[32px] items-center gap-1.5 rounded-md border border-white/[0.12] bg-white/[0.04] px-2.5 font-mono text-xs font-medium text-[#FAFAFA] tabular-nums transition-colors hover:border-white/[0.24] hover:bg-white/[0.09]"
                     >
-                      <span className="line-clamp-2">
-                        <span className="mr-1.5 font-mono text-[#A1A1AA] tabular-nums">
-                          #{formatQuestionNumber(q.number)}
-                        </span>
-                        {q.title}
-                      </span>
-                      <ExternalLink className="mt-0.5 h-3 w-3 shrink-0 text-[#71717A]" aria-hidden="true" />
+                      <span className={`h-1.5 w-1.5 rounded-full ${dotColor}`} aria-hidden="true" />
+                      <span>#{formatQuestionNumber(q.number)}</span>
                     </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </aside>
-      </section>
-    );
-  }
-
-  return (
-    <section
-      aria-label="Теория: темы, лекции, практики и лабораторные работы"
-      className="animate-page-in w-full px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pb-16 xl:px-10 2xl:px-12"
-    >
-      {/* Breadcrumb + Heading */}
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <div className="mb-1 flex items-center gap-1.5 text-xs text-[#A1A1AA]">
-            <button type="button" onClick={onGoHome} className="hover:text-[#FAFAFA]">
-              База
-            </button>
-            <span className="text-white/20">/</span>
-            <span>{disciplineCode}</span>
-            <span className="text-white/20">/</span>
-            <span className="text-[#D4D4D8]">Теория</span>
-          </div>
-          <h1 className="font-display text-xl font-semibold tracking-[-0.02em] text-[#FAFAFA] sm:text-2xl">
-            Темы, лекции, практики и лабораторные
-          </h1>
-        </div>
-        <span className="font-mono text-xs tabular-nums text-[#71717A]">
-          Показано: {filteredTopics.length} из {data.topics.length}
-        </span>
-      </div>
-
-      {/* Compact single-row filter bar with local search */}
-      <div className="mb-8 flex flex-col gap-3 border-b border-white/[0.08] pb-4 xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
-          <div className="relative sm:w-56">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#71717A]"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={localQuery}
-              onChange={(e) => setLocalQuery(e.target.value)}
-              placeholder="Фильтр по названию…"
-              aria-label="Поиск темы по названию"
-              className="h-10 w-full rounded-md border border-white/[0.11] bg-[#0C0C0F]/80 pr-3 pl-9 text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-white/30 focus:outline-none"
-            />
-          </div>
-
-          <select
-            aria-label="Фильтр тем по категориям"
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            className="obs-select h-10 rounded-md px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 sm:min-w-[230px]"
-          >
-            <option value="all">Все категории ({data.topics.length})</option>
-            {data.categories.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </select>
-
-          <div
-            className="no-scrollbar flex items-center overflow-x-auto rounded-md border border-white/[0.08] bg-white/[0.025] p-0.5"
-            role="group"
-            aria-label="Фильтр по типу материала"
-          >
-            {TYPE_FILTERS.map((tf) => {
-              const active = typeFilter === tf.id;
-              return (
-                <button
-                  key={tf.id}
-                  type="button"
-                  onClick={() => setTypeFilter(tf.id)}
-                  aria-pressed={active}
-                  className={`min-h-[34px] shrink-0 rounded px-3 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
-                    active
-                      ? tf.id === 'priority'
-                        ? 'bg-[#EAB308]/18 text-[#FDE047]'
-                        : 'bg-white/[0.11] text-[#FAFAFA]'
-                      : 'text-[#A1A1AA] hover:text-[#FAFAFA]'
-                  }`}
-                >
-                  {tf.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* Category-grouped sections (1 -> 2 -> 3 -> 4 columns on 2K) */}
-      {groupedTopics.length === 0 ? (
-        <div className="obs-surface rounded-lg p-12 text-center">
-          <p className="text-sm font-medium text-[#FAFAFA]">Подходящих тем не найдено</p>
-          <button
-            type="button"
-            onClick={() => {
-              setCategory('all');
-              setTypeFilter('all');
-              setLocalQuery('');
-            }}
-            className="mt-4 inline-flex min-h-[40px] items-center rounded-md border border-white/[0.12] bg-white/[0.06] px-4 text-xs font-medium text-[#FAFAFA] hover:bg-white/[0.11]"
-          >
-            Сбросить фильтры
-          </button>
-        </div>
-      ) : (
-        <div className="space-y-10">
-          {groupedTopics.map((group) => (
-            <div key={group.category}>
-              <div className="mb-4 flex items-baseline justify-between gap-2 border-b border-white/[0.08] pb-2">
-                <h2 className="font-display text-lg font-semibold tracking-[-0.015em] text-[#FAFAFA]">
-                  {group.category}
-                </h2>
-                <span className="font-mono text-xs tabular-nums text-[#71717A]">
-                  {group.topics.length}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 min-[2200px]:grid-cols-6 2xl:gap-5">
-                {group.topics.map((topic) => {
-                  const linked = backlinksMap.get(topic.id) ?? [];
-                  return (
-                    <div
-                      key={topic.id}
-                      onMouseMove={handleSpotlightMove}
-                      className="obs-surface obs-surface-interactive spotlight-card flex h-full flex-col rounded-lg p-4 sm:p-5"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onSelectTopic(topic.id);
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        }}
-                        className="flex flex-1 flex-col rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
-                      >
-                        <div className="flex w-full items-center justify-between gap-2 text-xs">
-                          <span className="font-mono font-medium text-[#A1A1AA] tabular-nums">
-                            {String(topic.order).padStart(2, '0')}
-                          </span>
-                          {topic.isPriority && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#EAB308]">
-                              <Star className="h-3 w-3 fill-[#EAB308]" aria-hidden="true" />
-                              <span>Приоритет</span>
-                            </span>
-                          )}
-                        </div>
-
-                        <h3 className="font-display mt-2 text-[15px] leading-snug font-semibold text-[#FAFAFA]">
-                          {topic.title}
-                        </h3>
-                        <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[#A1A1AA]">
-                          {topic.subtitle}
-                        </p>
-                      </button>
-
-                      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-3">
-                        <div className="flex flex-wrap items-center gap-1">
-                          {topic.tags.slice(0, 2).map((tag) => (
-                            <span
-                              key={tag}
-                              className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium ${getTagBadgeClass(
-                                classifyTopicTag(tag),
-                              )}`}
-                            >
-                              {tag}
-                            </span>
-                          ))}
-                        </div>
-
-                        {linked.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => onOpenQuestion(linked[0].id)}
-                            title={`Открыть билет #${formatQuestionNumber(linked[0].number)}`}
-                            className="font-mono text-[11px] font-medium text-[#A1A1AA] tabular-nums transition-colors hover:text-[#FAFAFA]"
-                          >
-                            Билетов: {linked.length}
-                          </button>
-                        )}
-                      </div>
-                    </div>
                   );
                 })}
               </div>
             </div>
-          ))}
-        </div>
+          )}
+        </aside>
       )}
     </section>
   );

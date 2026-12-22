@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { ExamQuestion, ExamTopic, QuestionStatus } from '../types/exam';
 import {
+  buildSequentialTopicNumbers,
   buildTopicToQuestionsMap,
   classifyTopicTag,
+  cleanTopicSubtitle,
   computeCompletionPercent,
   countQuestionStatuses,
   extractTopicToc,
@@ -187,3 +189,27 @@ test('computeCompletionPercent handles zero and bounds', () => {
   assert.equal(computeCompletionPercent(12, 48), 25);
   assert.equal(computeCompletionPercent(60, 48), 100);
 });
+
+test('cleanTopicSubtitle removes raw photo filenames and redundant prefix', () => {
+  assert.equal(
+    cleanTopicSubtitle('МДК 01.01 | Источник: Лекция №5 (08.09.26), конспект тетради (62606.jpg)'),
+    'Лекция №5 (08.09.26), конспект тетради',
+  );
+  assert.equal(
+    cleanTopicSubtitle('МДК 01.01 | Источник: Тетрадь лабораторных работ (IMG20261222174814.jpg)'),
+    'Тетрадь лабораторных работ',
+  );
+});
+
+test('buildSequentialTopicNumbers assigns gapless 1..N numbers across category groups', () => {
+  const grouped = groupTopicsByCategory(sampleTopics, [
+    'Аппараты до 1 кВ и дуга',
+    'Изоляция и трансформаторы',
+    'Охрана труда',
+  ]);
+  const seq = buildSequentialTopicNumbers(grouped);
+  assert.equal(seq.get('t02'), 1);
+  assert.equal(seq.get('t18b'), 2);
+  assert.equal(seq.get('t31'), 3);
+});
+
