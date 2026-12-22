@@ -1,0 +1,33 @@
+{
+  "id": "/",
+  "name": "МДК 01.01 — ТО электрооборудования",
+  "short_name": "ТО Билеты",
+  "description": "Космический конспект и тренажёр для подготовки к экзамену по МДК 01.01: все билеты, темы, практики и приоритетные вопросы с офлайн-доступом.",
+  "lang": "ru",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#03050A",
+  "theme_color": "#03050A",
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

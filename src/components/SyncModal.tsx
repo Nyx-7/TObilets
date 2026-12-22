@@ -1,0 +1,556 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import QRCode from 'qrcode';
+import {
+  AlertTriangle,
+  Check,
+  Cloud,
+  Copy,
+  Link2,
+  QrCode,
+  RefreshCw,
+  ShieldCheck,
+  Unlink,
+  X,
+} from 'lucide-react';
+import type { ConsentState, QuestionStatus, SyncState } from '../types/exam';
+import { encodeProgressCode, normalizeSyncId } from '../utils/progressCodec';
+
+interface SyncModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  triggerRef: React.RefObject<HTMLElement | null>;
+  consent: ConsentState;
+  onAcceptConsent: () => void;
+  syncId: string | null;
+  syncState: SyncState;
+  syncError: string | null;
+  lastSyncedAt: string | null;
+  onCreateCloudSync: () => Promise<{ ok: boolean; id: string | null }>;
+  onConnectCloudSync: (
+    id: string,
+    mode: 'merge' | 'replace',
+  ) => Promise<{ ok: boolean; found: boolean; unconfigured?: boolean; error?: string }>;
+  onRetrySync: () => Promise<boolean>;
+  onDisconnectCloudSync: () => void;
+  questionIds: string[];
+  questionStatuses: Record<string, QuestionStatus>;
+  flashcardIds: string[];
+  masteredFlashcardIds: string[];
+  onApplyOfflineCode: (code: string, mode: 'merge' | 'replace') => { ok: boolean; error?: string };
+}
+
+type SyncTab = 'cloud' | 'offline';
+
+function formatSyncTime(iso: string | null): string | null {
+  if (!iso) return null;
+  try {
+    return new Date(iso).toLocaleString('ru-RU', {
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return null;
+  }
+}
+
+export const SyncModal: React.FC<SyncModalProps> = ({
+  isOpen,
+  onClose,
+  triggerRef,
+  consent,
+  onAcceptConsent,
+  syncId,
+  syncState,
+  syncError,
+  lastSyncedAt,
+  onCreateCloudSync,
+  onConnectCloudSync,
+  onRetrySync,
+  onDisconnectCloudSync,
+  questionIds,
+  questionStatuses,
+  flashcardIds,
+  masteredFlashcardIds,
+  onApplyOfflineCode,
+}) => {
+  const [tab, setTab] = useState<SyncTab>('cloud');
+  const [inputId, setInputId] = useState<string>('');
+  const [inputCode, setInputCode] = useState<string>('');
+  const [feedback, setFeedback] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [qrSvgCloud, setQrSvgCloud] = useState<string>('');
+  const [qrSvgOffline, setQrSvgOffline] = useState<string>('');
+  const wasOpenRef = useRef(false);
+
+  const origin =
+    typeof window !== 'undefined' ? window.location.origin : 'https://tobilets.vercel.app';
+
+  const offlineCode = useMemo(
+    () => encodeProgressCode(questionIds, questionStatuses, flashcardIds, masteredFlashcardIds),
+    [questionIds, questionStatuses, flashcardIds, masteredFlashcardIds],
+  );
+  const offlineLink = `${origin}/?code=${encodeURIComponent(offlineCode)}`;
+  const cloudLink = syncId ? `${origin}/?sync=${encodeURIComponent(syncId)}` : '';
+
+  useEffect(() => {
+    if (!isOpen && wasOpenRef.current) {
+      triggerRef.current?.focus();
+    }
+    if (isOpen && !wasOpenRef.current) {
+      setFeedback(null);
+      if (syncState === 'unconfigured') {
+        setTab('offline');
+      }
+    }
+    wasOpenRef.current = isOpen;
+  }, [isOpen, syncState, triggerRef]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    QRCode.toString(offlineLink, {
+      type: 'svg',
+      margin: 1,
+      width: 176,
+      color: { dark: '#03050A', light: '#F8FAFC' },
+    })
+      .then((svg) => {
+        if (active) setQrSvgOffline(svg);
+      })
+      .catch(() => {});
+
+    if (cloudLink) {
+      QRCode.toString(cloudLink, {
+        type: 'svg',
+        margin: 1,
+        width: 176,
+        color: { dark: '#03050A', light: '#F8FAFC' },
+      })
+        .then((svg) => {
+          if (active) setQrSvgCloud(svg);
+        })
+        .catch(() => {});
+    } else {
+      setQrSvgCloud('');
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [isOpen, offlineLink, cloudLink]);
+
+  if (!isOpen) {
+    return null;
+  }
+
+  const copyText = async (key: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey(null), 1600);
+    } catch {
+      setFeedback({ tone: 'err', text: 'Не удалось скопировать — выделите текст вручную.' });
+    }
+  };
+
+  const handleCreate = async () => {
+    setFeedback(null);
+    const res = await onCreateCloudSync();
+    if (res.ok && res.id) {
+      setFeedback({ tone: 'ok', text: `Облачный ID ${res.id} создан и прогресс сохранён.` });
+    }
+  };
+
+  const handleConnect = async (mode: 'merge' | 'replace') => {
+    setFeedback(null);
+    const res = await onConnectCloudSync(inputId, mode);
+    if (res.ok) {
+      setFeedback({
+        tone: 'ok',
+        text: `Подключён ID ${normalizeSyncId(inputId)}. Авто-синхронизация включена.`,
+      });
+      setInputId('');
+    } else if (res.unconfigured) {
+      setTab('offline');
+    } else if (res.error) {
+      setFeedback({ tone: 'err', text: res.error });
+    }
+  };
+
+  const handleApplyOffline = (mode: 'merge' | 'replace') => {
+    setFeedback(null);
+    const raw = inputCode.trim();
+    const extracted = raw.includes('code=')
+      ? new URLSearchParams(raw.split('?')[1] ?? '').get('code') ?? raw
+      : raw;
+    const res = onApplyOfflineCode(extracted, mode);
+    if (res.ok) {
+      setFeedback({ tone: 'ok', text: 'Прогресс успешно перенесён по коду.' });
+      setInputCode('');
+    } else if (res.error) {
+      setFeedback({ tone: 'err', text: res.error });
+    }
+  };
+
+  const formattedTime = formatSyncTime(lastSyncedAt);
+
+  return (
+    <div
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-[#03050A]/80 p-3 backdrop-blur-md sm:p-5"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Синхронизация и перенос прогресса"
+    >
+      <div
+        className="obs-glass-strong animate-surface-in flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-white/[0.12] shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <header className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-4">
+          <div>
+            <h2 className="font-display text-base font-semibold text-[#F8FAFC]">
+              Синхронизация прогресса
+            </h2>
+            <p className="mt-0.5 text-xs text-[#94A3B8]">
+              Переносите статусы билетов между телефоном и ПК без аккаунтов.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Закрыть окно синхронизации"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#94A3B8] hover:bg-white/[0.07] hover:text-[#F8FAFC]"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </header>
+
+        {/* Sub-tabs */}
+        <div className="border-b border-white/[0.07] px-5 pt-3">
+          <div role="tablist" className="flex gap-5">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'cloud'}
+              onClick={() => {
+                setTab('cloud');
+                setFeedback(null);
+              }}
+              className={`relative inline-flex items-center gap-1.5 pb-2.5 text-xs font-medium transition-colors ${
+                tab === 'cloud' ? 'text-sky-300' : 'text-[#94A3B8] hover:text-[#E6ECF5]'
+              }`}
+            >
+              <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Облачный ID</span>
+              {tab === 'cloud' && (
+                <span aria-hidden="true" className="absolute right-0 bottom-0 left-0 h-0.5 bg-sky-400" />
+              )}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'offline'}
+              onClick={() => {
+                setTab('offline');
+                setFeedback(null);
+              }}
+              className={`relative inline-flex items-center gap-1.5 pb-2.5 text-xs font-medium transition-colors ${
+                tab === 'offline' ? 'text-sky-300' : 'text-[#94A3B8] hover:text-[#E6ECF5]'
+              }`}
+            >
+              <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Офлайн-код / QR</span>
+              {tab === 'offline' && (
+                <span aria-hidden="true" className="absolute right-0 bottom-0 left-0 h-0.5 bg-sky-400" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        <div className="space-scroll flex-1 overflow-y-auto px-5 py-5 space-y-5">
+          {feedback && (
+            <div
+              role="status"
+              className={`flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+                feedback.tone === 'ok'
+                  ? 'border-emerald-400/30 bg-emerald-500/12 text-emerald-200'
+                  : 'border-amber-400/35 bg-amber-500/12 text-amber-200'
+              }`}
+            >
+              {feedback.tone === 'ok' ? (
+                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              ) : (
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              )}
+              <span>{feedback.text}</span>
+            </div>
+          )}
+
+          {tab === 'cloud' && (
+            <>
+              {consent !== 'accepted' ? (
+                <div className="rounded-xl border border-white/[0.1] bg-white/[0.03] p-4">
+                  <div className="flex items-start gap-2.5 text-xs leading-relaxed text-[#E6ECF5]">
+                    <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-sky-300" aria-hidden="true" />
+                    <div>
+                      <p className="font-medium text-[#F8FAFC]">
+                        Сначала разрешите сохранение прогресса
+                      </p>
+                      <p className="mt-1 text-[#94A3B8]">
+                        Чтобы привязать облачный ID к этому устройству и автоматически сохранять прогресс, включите локальное сохранение.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onAcceptConsent}
+                    className="mt-3.5 inline-flex min-h-[42px] w-full items-center justify-center rounded-xl border border-sky-400/35 bg-sky-400/14 px-4 text-xs font-medium text-sky-200 hover:bg-sky-400/22"
+                  >
+                    Разрешить сохранение
+                  </button>
+                </div>
+              ) : (
+                <>
+                  {/* Cloud status / error banner with explicit retry */}
+                  {syncState === 'error' && syncError && (
+                    <div className="flex flex-col gap-2.5 rounded-xl border border-amber-400/35 bg-amber-500/10 p-3.5 text-xs text-amber-200 sm:flex-row sm:items-center sm:justify-between">
+                      <span className="leading-relaxed">{syncError}</span>
+                      <button
+                        type="button"
+                        onClick={() => void onRetrySync()}
+                        className="inline-flex min-h-[36px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-400/15 px-3 font-medium text-amber-100 hover:bg-amber-400/25"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Повторить</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {syncState === 'unconfigured' && (
+                    <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-3.5 text-xs leading-relaxed text-amber-200">
+                      <p className="font-medium text-amber-100">Облачный Redis не подключён</p>
+                      <p className="mt-1">
+                        На Vercel подключите Upstash Redis (Storage → Create Database → Upstash Redis → Redeploy). Пока сервер не настроен, используйте вкладку{' '}
+                        <button
+                          type="button"
+                          onClick={() => setTab('offline')}
+                          className="underline hover:text-white"
+                        >
+                          «Офлайн-код / QR»
+                        </button>
+                        .
+                      </p>
+                    </div>
+                  )}
+
+                  {syncId ? (
+                    <div className="space-y-4">
+                      <div className="rounded-xl border border-emerald-400/25 bg-emerald-500/[0.07] p-4">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="inline-flex items-center gap-1.5 text-emerald-300">
+                            <span className="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
+                            <span>
+                              {syncState === 'saving'
+                                ? 'Сохраняем в облаке…'
+                                : syncState === 'saved'
+                                  ? 'Сохранено в облаке'
+                                  : 'Облачный ID активен'}
+                            </span>
+                          </span>
+                          {formattedTime && (
+                            <span className="font-mono text-[11px] text-[#94A3B8]">
+                              {formattedTime}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="mt-3 flex items-center justify-between gap-2">
+                          <span className="font-mono text-2xl font-semibold tracking-wider text-[#F8FAFC]">
+                            {syncId}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => void copyText('id', syncId)}
+                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.06] px-3 text-xs font-medium text-[#E6ECF5] hover:bg-white/[0.1]"
+                          >
+                            {copiedKey === 'id' ? (
+                              <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                            ) : (
+                              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                            <span>{copiedKey === 'id' ? 'Скопировано' : 'Копировать'}</span>
+                          </button>
+                        </div>
+
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void copyText('cloudLink', cloudLink)}
+                            className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-3 text-xs font-medium text-[#E6ECF5] hover:bg-white/[0.08]"
+                          >
+                            {copiedKey === 'cloudLink' ? (
+                              <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                            ) : (
+                              <Link2 className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+                            )}
+                            <span>{copiedKey === 'cloudLink' ? 'Ссылка скопирована' : 'Ссылка восстановления'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={onDisconnectCloudSync}
+                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.03] px-3 text-xs text-[#94A3B8] hover:text-amber-200"
+                          >
+                            <Unlink className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Отключить</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {qrSvgCloud && (
+                        <div className="flex flex-col items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
+                          <div
+                            className="overflow-hidden rounded-xl bg-[#F8FAFC] p-2"
+                            dangerouslySetInnerHTML={{ __html: qrSvgCloud }}
+                          />
+                          <p className="text-center text-xs text-[#94A3B8]">
+                            Наведите камеру телефона, чтобы подключить тот же ID.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-4">
+                      <p className="text-sm font-medium text-[#F8FAFC]">Создать облачный ID</p>
+                      <p className="mt-1 text-xs leading-relaxed text-[#94A3B8]">
+                        Вы получите короткий код (например, <span className="font-mono text-[#E6ECF5]">TO-7K4M</span>). Все изменения будут синхронизироваться автоматически.
+                      </p>
+                      <button
+                        type="button"
+                        disabled={syncState === 'saving'}
+                        onClick={() => void handleCreate()}
+                        className="mt-3.5 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-sky-400/35 bg-sky-400/14 px-4 text-xs font-medium text-sky-200 hover:bg-sky-400/22 disabled:opacity-50"
+                      >
+                        <Cloud className="h-4 w-4" aria-hidden="true" />
+                        <span>{syncState === 'saving' ? 'Создаём ID…' : 'Создать мой ID'}</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Restore by ID */}
+                  <div className="border-t border-white/[0.07] pt-4">
+                    <label htmlFor="sync-id-input" className="block text-xs font-medium text-[#F8FAFC]">
+                      Восстановить прогресс по ID
+                    </label>
+                    <div className="mt-2 flex gap-2">
+                      <input
+                        id="sync-id-input"
+                        type="text"
+                        value={inputId}
+                        onChange={(e) => setInputId(e.target.value.toUpperCase())}
+                        placeholder="TO-7K4M"
+                        className="h-11 min-w-0 flex-1 rounded-xl border border-white/[0.1] bg-[#040710] px-3 font-mono text-sm tracking-wider text-[#F8FAFC] placeholder:text-[#94A3B8]/60 focus:border-sky-400/45 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={!inputId.trim() || syncState === 'loading'}
+                        onClick={() => void handleConnect('merge')}
+                        className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border border-white/[0.12] bg-white/[0.06] px-4 text-xs font-medium text-[#F8FAFC] hover:bg-white/[0.1] disabled:opacity-40"
+                      >
+                        {syncState === 'loading' ? 'Загрузка…' : 'Подключить'}
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </>
+          )}
+
+          {tab === 'offline' && (
+            <div className="space-y-5">
+              <div className="flex flex-col items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
+                {qrSvgOffline && (
+                  <div
+                    className="overflow-hidden rounded-xl bg-[#F8FAFC] p-2"
+                    dangerouslySetInnerHTML={{ __html: qrSvgOffline }}
+                  />
+                )}
+                <p className="text-center text-xs text-[#94A3B8]">
+                  Наведите камеру телефона на QR-код — весь прогресс перенесётся мгновенно, даже без базы данных.
+                </p>
+
+                <div className="w-full space-y-2 pt-1">
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.09] bg-[#040710] px-3 py-2">
+                    <span className="truncate font-mono text-xs text-sky-200">{offlineCode}</span>
+                    <button
+                      type="button"
+                      onClick={() => void copyText('code', offlineCode)}
+                      className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[#E6ECF5] hover:text-sky-200"
+                    >
+                      {copiedKey === 'code' ? (
+                        <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      <span>{copiedKey === 'code' ? 'OK' : 'Код'}</span>
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => void copyText('offlineLink', offlineLink)}
+                    className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-3 text-xs font-medium text-[#E6ECF5] hover:bg-white/[0.08]"
+                  >
+                    {copiedKey === 'offlineLink' ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                    ) : (
+                      <Link2 className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+                    )}
+                    <span>{copiedKey === 'offlineLink' ? 'Ссылка скопирована' : 'Скопировать ссылку переноса'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="border-t border-white/[0.07] pt-4">
+                <label htmlFor="offline-code-input" className="block text-xs font-medium text-[#F8FAFC]">
+                  Импортировать код или ссылку
+                </label>
+                <div className="mt-2 flex gap-2">
+                  <input
+                    id="offline-code-input"
+                    type="text"
+                    value={inputCode}
+                    onChange={(e) => setInputCode(e.target.value)}
+                    placeholder="Вставьте код или ссылку…"
+                    className="h-11 min-w-0 flex-1 rounded-xl border border-white/[0.1] bg-[#040710] px-3 font-mono text-xs text-[#F8FAFC] placeholder:text-[#94A3B8]/60 focus:border-sky-400/45 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={!inputCode.trim()}
+                    onClick={() => handleApplyOffline('merge')}
+                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border border-sky-400/35 bg-sky-400/14 px-4 text-xs font-medium text-sky-200 hover:bg-sky-400/22 disabled:opacity-40"
+                  >
+                    Применить
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

@@ -42,9 +42,12 @@ export interface ExamData {
 
 export type ActiveTab = 'questions' | 'topics' | 'priority';
 export type FontSizeOption = 'sm' | 'md' | 'lg';
-export type LearnStatusFilter = 'all' | 'unlearned' | 'learned';
+export type QuestionStatus = 'none' | 'learning' | 'mastered';
+export type LearnStatusFilter = 'all' | 'none' | 'learning' | 'mastered';
 export type TopicTypeFilter = 'all' | 'lecture' | 'practice' | 'lab' | 'priority' | 'notes';
 export type FlashcardCategory = 'Трансформаторы' | 'СИЗ' | 'ПР №11 (Такелаж)';
+export type ConsentState = 'unknown' | 'accepted' | 'session';
+export type SyncState = 'idle' | 'loading' | 'saving' | 'saved' | 'error' | 'unconfigured';
 
 export interface Flashcard {
   id: string;
@@ -53,8 +56,14 @@ export interface Flashcard {
   answer: string;
 }
 
+export interface SyncedProgressPayload {
+  questionStatuses: Record<string, QuestionStatus>;
+  masteredFlashcardIds: string[];
+  updatedAt: string;
+}
+
 export interface ExamProgressState {
-  learnedQuestionIds: string[];
+  questionStatuses: Record<string, QuestionStatus>;
   masteredFlashcardIds: string[];
   fontSize: FontSizeOption;
   activeTab: ActiveTab;

@@ -3,6 +3,7 @@ import type {
   ExamQuestion,
   ExamTopic,
   LearnStatusFilter,
+  QuestionStatus,
   TopicTypeFilter,
 } from '../types/exam';
 
@@ -15,8 +16,15 @@ export interface TocItem {
   blockIndex: number;
 }
 
+export interface StatusCounts {
+  none: number;
+  learning: number;
+  mastered: number;
+  total: number;
+}
+
 export function formatQuestionNumber(num: number): string {
-  return `#${String(num).padStart(2, '0')}`;
+  return String(num).padStart(2, '0');
 }
 
 export function classifyTopicTag(tag: string): TagTone {
@@ -36,20 +44,14 @@ export function classifyTopicTag(tag: string): TagTone {
   return 'notes';
 }
 
+/**
+ * Calm monochrome glass tags per DESIGN.md — color is reserved strictly for priority/status.
+ */
 export function getTagBadgeClass(tone: TagTone): string {
-  switch (tone) {
-    case 'priority':
-      return 'bg-amber-400/10 text-amber-300 border border-amber-400/25';
-    case 'practice':
-      return 'bg-indigo-400/10 text-indigo-300 border border-indigo-400/25';
-    case 'lab':
-      return 'bg-teal-400/10 text-teal-300 border border-teal-400/25';
-    case 'lecture':
-      return 'bg-slate-400/10 text-slate-300 border border-white/12';
-    case 'notes':
-    default:
-      return 'bg-sky-400/10 text-sky-300 border border-sky-400/25';
+  if (tone === 'priority') {
+    return 'bg-amber-400/10 text-amber-300 border border-amber-400/25';
   }
+  return 'bg-white/[0.04] text-slate-300 border border-white/[0.09]';
 }
 
 export function matchesTopicType(topic: ExamTopic, filter: TopicTypeFilter): boolean {
@@ -60,13 +62,12 @@ export function matchesTopicType(topic: ExamTopic, filter: TopicTypeFilter): boo
     return topic.isPriority;
   }
   return topic.tags.some((tag) => {
-    const t = tag.trim();
-    const low = t.toLowerCase();
+    const low = tag.trim().toLowerCase();
     switch (filter) {
       case 'lecture':
         return low.startsWith('лк') || low === 'лекция';
       case 'practice':
-        return low.startsWith('пр');
+        return low.startsWith('пр') && low !== 'приоритет';
       case 'lab':
         return low.startsWith('лр');
       case 'notes':
@@ -77,16 +78,45 @@ export function matchesTopicType(topic: ExamTopic, filter: TopicTypeFilter): boo
   });
 }
 
+export function getQuestionStatus(
+  questionStatuses: Record<string, QuestionStatus>,
+  id: string,
+): QuestionStatus {
+  return questionStatuses[id] ?? 'none';
+}
+
+export function countQuestionStatuses(
+  questions: ExamQuestion[],
+  questionStatuses: Record<string, QuestionStatus>,
+): StatusCounts {
+  let learning = 0;
+  let mastered = 0;
+  for (const q of questions) {
+    const st = getQuestionStatus(questionStatuses, q.id);
+    if (st === 'mastered') {
+      mastered += 1;
+    } else if (st === 'learning') {
+      learning += 1;
+    }
+  }
+  return {
+    none: Math.max(0, questions.length - learning - mastered),
+    learning,
+    mastered,
+    total: questions.length,
+  };
+}
+
 export function filterQuestions(
   questions: ExamQuestion[],
   options: {
     category: string;
     priorityOnly: boolean;
     status: LearnStatusFilter;
-    learnedSet: Set<string>;
+    questionStatuses: Record<string, QuestionStatus>;
   },
 ): ExamQuestion[] {
-  const { category, priorityOnly, status, learnedSet } = options;
+  const { category, priorityOnly, status, questionStatuses } = options;
   return questions.filter((q) => {
     if (category !== 'all' && q.category !== category) {
       return false;
@@ -94,11 +124,8 @@ export function filterQuestions(
     if (priorityOnly && !q.isPriority) {
       return false;
     }
-    const isLearned = learnedSet.has(q.id);
-    if (status === 'learned' && !isLearned) {
-      return false;
-    }
-    if (status === 'unlearned' && isLearned) {
+    const qStatus = getQuestionStatus(questionStatuses, q.id);
+    if (status !== 'all' && qStatus !== status) {
       return false;
     }
     return true;
@@ -119,6 +146,34 @@ export function filterTopics(
     }
     return matchesTopicType(topic, typeFilter);
   });
+}
+
+export function groupTopicsByCategory(
+  topics: ExamTopic[],
+  orderedCategories: string[],
+): Array<{ category: string; topics: ExamTopic[] }> {
+  const map = new Map<string, ExamTopic[]>();
+  for (const topic of topics) {
+    const bucket = map.get(topic.category);
+    if (bucket) {
+      bucket.push(topic);
+    } else {
+      map.set(topic.category, [topic]);
+    }
+  }
+
+  const groups: Array<{ category: string; topics: ExamTopic[] }> = [];
+  for (const category of orderedCategories) {
+    const items = map.get(category);
+    if (items && items.length > 0) {
+      groups.push({ category, topics: items });
+      map.delete(category);
+    }
+  }
+  for (const [category, items] of map.entries()) {
+    groups.push({ category, topics: items });
+  }
+  return groups;
 }
 
 export function buildTopicToQuestionsMap(questions: ExamQuestion[]): Map<string, ExamQuestion[]> {
@@ -201,37 +256,39 @@ export function getCheatSheetTopic(topics: ExamTopic[]): ExamTopic | undefined {
 
 export function pickRandomQuestion(
   questions: ExamQuestion[],
-  learnedSet: Set<string>,
+  questionStatuses: Record<string, QuestionStatus>,
   excludeId?: string,
   rng: () => number = Math.random,
-): { question: ExamQuestion; allLearned: boolean } | null {
+): { question: ExamQuestion; allMastered: boolean } | null {
   if (questions.length === 0) {
     return null;
   }
-  const unlearned = questions.filter((q) => !learnedSet.has(q.id));
-  const allLearned = unlearned.length === 0;
-  const basePool = allLearned ? questions : unlearned;
+  const notMastered = questions.filter(
+    (q) => getQuestionStatus(questionStatuses, q.id) !== 'mastered',
+  );
+  const allMastered = notMastered.length === 0;
+  const basePool = allMastered ? questions : notMastered;
   const candidates =
     basePool.length > 1 && excludeId ? basePool.filter((q) => q.id !== excludeId) : basePool;
   const index = Math.min(candidates.length - 1, Math.floor(rng() * candidates.length));
-  return { question: candidates[index], allLearned };
+  return { question: candidates[index], allMastered };
 }
 
 export function getFontSizeClass(size: 'sm' | 'md' | 'lg'): string {
   switch (size) {
     case 'sm':
-      return 'text-[14px]';
+      return 'text-[14.5px]';
     case 'lg':
-      return 'text-[18px]';
+      return 'text-[17.5px]';
     case 'md':
     default:
       return 'text-[16px]';
   }
 }
 
-export function computeCompletionPercent(learnedCount: number, totalCount: number): number {
+export function computeCompletionPercent(masteredCount: number, totalCount: number): number {
   if (totalCount <= 0) {
     return 0;
   }
-  return Math.round((Math.min(learnedCount, totalCount) / totalCount) * 100);
+  return Math.round((Math.min(masteredCount, totalCount) / totalCount) * 100);
 }

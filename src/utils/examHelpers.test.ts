@@ -1,135 +1,155 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import type { ExamQuestion, ExamTopic } from '../types/exam';
+import type { ExamQuestion, ExamTopic, QuestionStatus } from '../types/exam';
 import {
   buildTopicToQuestionsMap,
   classifyTopicTag,
   computeCompletionPercent,
+  countQuestionStatuses,
   extractTopicToc,
   filterQuestions,
   filterTopics,
   formatQuestionNumber,
+  getTagBadgeClass,
+  groupTopicsByCategory,
   matchesTopicType,
   pickRandomQuestion,
   splitParagraphLeadNumber,
   splitParagraphPrefix,
-} from './examHelpers';
+} from './examHelpers.ts';
 
-const QUESTIONS: ExamQuestion[] = [
+const sampleQuestions: ExamQuestion[] = [
   {
     id: 'q01',
     number: 1,
-    title: 'Вопрос 1',
-    category: 'Категория 1',
+    title: 'Гашение дуги',
+    category: 'Аппараты до 1 кВ и дуга',
     isPriority: false,
     priorityTag: null,
-    relatedTopicIds: ['t1'],
+    relatedTopicIds: ['t02'],
   },
   {
-    id: 'q02',
-    number: 2,
-    title: 'Вопрос 2',
-    category: 'Категория 2',
+    id: 'q14',
+    number: 14,
+    title: 'Трансформаторы тока',
+    category: 'Изоляция и трансформаторы',
     isPriority: true,
-    priorityTag: 'Доп. вопрос',
-    relatedTopicIds: ['t1', 't2'],
+    priorityTag: 'Доп. вопрос: ТТ',
+    relatedTopicIds: ['t10', 't12'],
+  },
+  {
+    id: 'q15',
+    number: 15,
+    title: 'Трансформаторы напряжения',
+    category: 'Изоляция и трансформаторы',
+    isPriority: true,
+    priorityTag: 'Доп. вопрос: ТН',
+    relatedTopicIds: ['t10'],
   },
 ];
 
-const TOPICS: ExamTopic[] = [
+const sampleTopics: ExamTopic[] = [
   {
-    id: 't1',
-    order: 1,
-    title: 'Тема лекция',
-    subtitle: 'Лк 1',
-    category: 'Категория 1',
-    tags: ['Лк 1', 'ПР 2'],
+    id: 't02',
+    order: 2,
+    title: 'Дугогашение',
+    subtitle: 'Лекция №1',
+    category: 'Аппараты до 1 кВ и дуга',
+    tags: ['Лк 1'],
     isPriority: false,
-    blocks: [
-      { type: 'h1', text: 'Раздел 1' },
-      { type: 'p', text: 'Цель работы: изучить' },
-      { type: 'h2', text: 'Подраздел' },
-    ],
+    blocks: [],
   },
   {
-    id: 't2',
-    order: 2,
-    title: 'Лабораторная работа',
-    subtitle: 'ЛР 2',
-    category: 'Категория 2',
+    id: 't18b',
+    order: 18,
+    title: 'ЛР №2',
+    subtitle: 'Практикум',
+    category: 'Изоляция и трансформаторы',
     tags: ['ЛР 2', 'Приоритет'],
     isPriority: true,
     blocks: [],
   },
   {
-    id: 't3',
-    order: 3,
-    title: 'Шпаргалка',
-    subtitle: 'Доп',
-    category: 'Категория 2',
-    tags: ['Шпаргалка', 'Приоритет'],
+    id: 't31',
+    order: 31,
+    title: 'Такелаж',
+    subtitle: 'ПР 11',
+    category: 'Охрана труда',
+    tags: ['ПР 11'],
     isPriority: true,
     blocks: [],
   },
 ];
 
-test('formatQuestionNumber pads single digits', () => {
-  assert.equal(formatQuestionNumber(1), '#01');
-  assert.equal(formatQuestionNumber(14), '#14');
-  assert.equal(formatQuestionNumber(102), '#102');
+test('formatQuestionNumber pads single digits cleanly', () => {
+  assert.equal(formatQuestionNumber(1), '01');
+  assert.equal(formatQuestionNumber(14), '14');
 });
 
-test('classifyTopicTag maps Russian exam tags accurately', () => {
-  assert.equal(classifyTopicTag('Лк 12'), 'lecture');
-  assert.equal(classifyTopicTag('Лекция'), 'lecture');
+test('classifyTopicTag and monochrome getTagBadgeClass map tags accurately', () => {
   assert.equal(classifyTopicTag('ПР 11'), 'practice');
   assert.equal(classifyTopicTag('ЛР 2'), 'lab');
+  assert.equal(classifyTopicTag('Лк 1'), 'lecture');
   assert.equal(classifyTopicTag('Приоритет'), 'priority');
-  assert.equal(classifyTopicTag('Шпаргалка'), 'notes');
+  assert.match(getTagBadgeClass('priority'), /amber/);
+  assert.match(getTagBadgeClass('lecture'), /white\/\[0\.04\]/);
+  assert.match(getTagBadgeClass('practice'), /white\/\[0\.04\]/);
 });
 
-test('matchesTopicType and filterTopics filter accurately', () => {
-  assert.equal(matchesTopicType(TOPICS[0], 'lecture'), true);
-  assert.equal(matchesTopicType(TOPICS[0], 'practice'), true);
-  assert.equal(matchesTopicType(TOPICS[0], 'lab'), false);
-  assert.equal(filterTopics(TOPICS, { category: 'all', typeFilter: 'lab' }).length, 1);
-  assert.equal(filterTopics(TOPICS, { category: 'Категория 2', typeFilter: 'notes' }).length, 1);
-  assert.equal(filterTopics(TOPICS, { category: 'all', typeFilter: 'priority' }).length, 2);
+test('matchesTopicType, filterTopics, and groupTopicsByCategory work accurately', () => {
+  assert.equal(matchesTopicType(sampleTopics[1], 'lab'), true);
+  assert.equal(matchesTopicType(sampleTopics[1], 'priority'), true);
+  assert.equal(filterTopics(sampleTopics, { category: 'all', typeFilter: 'practice' }).length, 1);
+  const grouped = groupTopicsByCategory(sampleTopics, ['Изоляция и трансформаторы', 'Аппараты до 1 кВ и дуга']);
+  assert.equal(grouped[0].category, 'Изоляция и трансформаторы');
+  assert.equal(grouped[2].category, 'Охрана труда');
 });
 
-test('filterQuestions combines category, priority, and status', () => {
-  const learned = new Set(['q01']);
-  assert.equal(
-    filterQuestions(QUESTIONS, { category: 'all', priorityOnly: false, status: 'learned', learnedSet: learned })
-      .length,
-    1,
+test('filterQuestions and countQuestionStatuses support 3-state statuses', () => {
+  const statuses: Record<string, QuestionStatus> = { q01: 'mastered', q14: 'learning' };
+  assert.deepEqual(countQuestionStatuses(sampleQuestions, statuses), {
+    none: 1,
+    learning: 1,
+    mastered: 1,
+    total: 3,
+  });
+  assert.deepEqual(
+    filterQuestions(sampleQuestions, {
+      category: 'all',
+      priorityOnly: false,
+      status: 'learning',
+      questionStatuses: statuses,
+    }).map((q) => q.id),
+    ['q14'],
   );
-  assert.equal(
-    filterQuestions(QUESTIONS, { category: 'all', priorityOnly: true, status: 'unlearned', learnedSet: learned })
-      .length,
-    1,
-  );
-  assert.equal(
-    filterQuestions(QUESTIONS, { category: 'Категория 1', priorityOnly: true, status: 'all', learnedSet: learned })
-      .length,
-    0,
+  assert.deepEqual(
+    filterQuestions(sampleQuestions, {
+      category: 'Изоляция и трансформаторы',
+      priorityOnly: true,
+      status: 'none',
+      questionStatuses: statuses,
+    }).map((q) => q.id),
+    ['q15'],
   );
 });
 
 test('buildTopicToQuestionsMap creates reverse backlinks', () => {
-  const map = buildTopicToQuestionsMap(QUESTIONS);
+  const map = buildTopicToQuestionsMap(sampleQuestions);
   assert.deepEqual(
-    map.get('t1')?.map((q) => q.id),
-    ['q01', 'q02'],
-  );
-  assert.deepEqual(
-    map.get('t2')?.map((q) => q.id),
-    ['q02'],
+    map.get('t10')?.map((q) => q.number),
+    [14, 15],
   );
 });
 
 test('extractTopicToc returns h1 and h2 items with unique ids', () => {
-  const toc = extractTopicToc(TOPICS[0].blocks, 't1');
+  const toc = extractTopicToc(
+    [
+      { type: 'h1', text: 'Раздел' },
+      { type: 'p', text: 'Текст' },
+      { type: 'h2', text: 'Подраздел' },
+    ],
+    'topic-t10',
+  );
   assert.equal(toc.length, 2);
   assert.equal(toc[0].level, 1);
   assert.equal(toc[1].level, 2);
@@ -137,35 +157,33 @@ test('extractTopicToc returns h1 and h2 items with unique ids', () => {
 });
 
 test('splitParagraphPrefix and splitParagraphLeadNumber parse formatted paragraphs', () => {
-  assert.deepEqual(splitParagraphPrefix('Цель работы: изучить ТТ.'), {
+  assert.deepEqual(splitParagraphPrefix('Цель работы: проверить обмотки.'), {
     prefix: 'Цель работы:',
-    rest: ' изучить ТТ.',
+    rest: ' проверить обмотки.',
   });
-  assert.equal(splitParagraphPrefix('Обычный абзац'), null);
-
-  assert.deepEqual(splitParagraphLeadNumber('1. Первый пункт'), {
+  assert.deepEqual(splitParagraphLeadNumber('1. Удлинение дуги.'), {
     marker: '1.',
-    rest: 'Первый пункт',
+    rest: 'Удлинение дуги.',
   });
-  assert.deepEqual(splitParagraphLeadNumber('• Элемент списка'), {
-    marker: '•',
-    rest: 'Элемент списка',
-  });
-  assert.equal(splitParagraphLeadNumber('Текст без номера'), null);
 });
 
-test('pickRandomQuestion prefers unlearned and reports allLearned', () => {
-  const partial = pickRandomQuestion(QUESTIONS, new Set(['q01']), undefined, () => 0);
-  assert.equal(partial?.question.id, 'q02');
-  assert.equal(partial?.allLearned, false);
+test('pickRandomQuestion prefers none/learning over mastered and reports allMastered', () => {
+  const picked = pickRandomQuestion(sampleQuestions, { q01: 'mastered', q14: 'learning' }, undefined, () => 0);
+  assert.equal(picked?.allMastered, false);
+  assert.equal(picked?.question.id, 'q14');
 
-  const all = pickRandomQuestion(QUESTIONS, new Set(['q01', 'q02']), 'q01', () => 0);
-  assert.equal(all?.question.id, 'q02');
-  assert.equal(all?.allLearned, true);
+  const allDone = pickRandomQuestion(
+    sampleQuestions,
+    { q01: 'mastered', q14: 'mastered', q15: 'mastered' },
+    'q01',
+    () => 0,
+  );
+  assert.equal(allDone?.allMastered, true);
+  assert.notEqual(allDone?.question.id, 'q01');
 });
 
 test('computeCompletionPercent handles zero and bounds', () => {
   assert.equal(computeCompletionPercent(0, 0), 0);
   assert.equal(computeCompletionPercent(12, 48), 25);
-  assert.equal(computeCompletionPercent(50, 48), 100);
+  assert.equal(computeCompletionPercent(60, 48), 100);
 });

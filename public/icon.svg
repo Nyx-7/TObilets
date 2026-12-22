@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="limb" cx="50%" cy="18%" r="72%">
+      <stop offset="0%" stop-color="#1D4ED8" stop-opacity="0.34" />
+      <stop offset="48%" stop-color="#0B162E" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#03050A" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="bolt" x1="190" y1="120" x2="320" y2="395" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#BAE6FD" />
+      <stop offset="100%" stop-color="#38BDF8" />
+    </linearGradient>
+    <linearGradient id="ring" x1="90" y1="90" x2="422" y2="422" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7DD3FC" stop-opacity="0.72" />
+      <stop offset="50%" stop-color="#38BDF8" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#F8FAFC" stop-opacity="0.32" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#03050A" />
+  <rect width="512" height="512" rx="112" fill="url(#limb)" />
+  <circle cx="256" cy="256" r="172" stroke="url(#ring)" stroke-width="5" />
+  <circle cx="256" cy="256" r="136" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="2" stroke-dasharray="6 10" />
+  <circle cx="378" cy="134" r="9" fill="#E0F2FE" />
+  <path
+    d="M279 138L178 274h76l-21 100 101-136h-76l21-100Z"
+    fill="url(#bolt)"
+    stroke="#E0F2FE"
+    stroke-opacity="0.45"
+    stroke-width="4"
+    stroke-linejoin="round"
+  />
+</svg>

@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
-  BookOpen,
   ExternalLink,
+  Maximize2,
+  Minimize2,
   RotateCcw,
   Star,
   X,
@@ -14,42 +15,63 @@ import type {
   ExamTopic,
   FontSizeOption,
   LearnStatusFilter,
+  QuestionStatus,
 } from '../types/exam';
 import {
   classifyTopicTag,
   filterQuestions,
   formatQuestionNumber,
+  getQuestionStatus,
   getTagBadgeClass,
 } from '../utils/examHelpers';
 import { ContentRenderer, HighlightedText } from './ContentRenderer';
-import { LearnToggle } from './LearnToggle';
+import { StatusToggle } from './StatusToggle';
 
 interface QuestionsViewProps {
   data: ExamData;
   selectedQuestionId: string | null;
   onSelectQuestion: (id: string | null) => void;
-  learnedSet: Set<string>;
-  onToggleLearned: (id: string) => void;
+  questionStatuses: Record<string, QuestionStatus>;
+  onSetStatus: (id: string, status: QuestionStatus) => void;
+  onCycleStatus: (id: string) => void;
   onOpenTopic: (topicId: string, highlightQuery?: string) => void;
   fontSize: FontSizeOption;
   onDecreaseFont: () => void;
   onIncreaseFont: () => void;
+  focusMode: boolean;
+  onToggleFocusMode: () => void;
   highlightQuery?: string;
   onClearHighlight: () => void;
   isModalOpen: boolean;
   onRegisterScrollRef?: (ref: React.RefObject<HTMLElement | null>) => void;
 }
 
+const STATUS_FILTER_OPTIONS: Array<{ id: LearnStatusFilter; label: string }> = [
+  { id: 'all', label: 'Все' },
+  { id: 'none', label: 'Новые' },
+  { id: 'learning', label: 'Повторить' },
+  { id: 'mastered', label: 'Знаю' },
+];
+
+const THREE_STATE_OPTIONS: Array<{ id: QuestionStatus; label: string; short: string }> = [
+  { id: 'none', label: 'Не учил', short: 'Не учил' },
+  { id: 'learning', label: 'Повторить', short: 'Повт.' },
+  { id: 'mastered', label: 'Знаю отлично', short: 'Знаю' },
+];
+
 export const QuestionsView: React.FC<QuestionsViewProps> = ({
   data,
   selectedQuestionId,
   onSelectQuestion,
-  learnedSet,
-  onToggleLearned,
+  questionStatuses,
+  onSetStatus,
+  onCycleStatus,
   onOpenTopic,
   fontSize,
   onDecreaseFont,
   onIncreaseFont,
+  focusMode,
+  onToggleFocusMode,
   highlightQuery,
   onClearHighlight,
   isModalOpen,
@@ -57,7 +79,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
 }) => {
   const [category, setCategory] = useState<string>('all');
   const [priorityOnly, setPriorityOnly] = useState<boolean>(false);
-  const [status, setStatus] = useState<LearnStatusFilter>('all');
+  const [statusFilter, setStatusFilter] = useState<LearnStatusFilter>('all');
   const [mobileDetailOpen, setMobileDetailOpen] = useState<boolean>(false);
   const [activeTopicFilter, setActiveTopicFilter] = useState<string>('all');
   const readerPaneRef = useRef<HTMLDivElement>(null);
@@ -79,19 +101,20 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
       filterQuestions(data.questions, {
         category,
         priorityOnly,
-        status,
-        learnedSet,
+        status: statusFilter,
+        questionStatuses,
       }),
-    [data.questions, category, priorityOnly, status, learnedSet],
+    [data.questions, category, priorityOnly, statusFilter, questionStatuses],
   );
 
-  // Reset topic sub-filter when selected question changes
   useEffect(() => {
     setActiveTopicFilter('all');
     readerPaneRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
   }, [selectedQuestionId]);
 
-  // If external jump selected a question, open mobile detail view
   const lastSelectedRef = useRef<string | null>(selectedQuestionId);
   useEffect(() => {
     if (selectedQuestionId && selectedQuestionId !== lastSelectedRef.current) {
@@ -102,15 +125,10 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     }
   }, [selectedQuestionId]);
 
-  // Ensure a valid selection on desktop when filters change
   useEffect(() => {
-    if (filteredQuestions.length === 0) {
-      return;
-    }
+    if (filteredQuestions.length === 0) return;
     const stillVisible = filteredQuestions.some((q) => q.id === selectedQuestionId);
-    if (!stillVisible && window.innerWidth >= 1024) {
-      onSelectQuestion(filteredQuestions[0].id);
-    } else if (!selectedQuestionId && window.innerWidth >= 1024) {
+    if ((!stillVisible || !selectedQuestionId) && window.innerWidth >= 1024) {
       onSelectQuestion(filteredQuestions[0].id);
     }
   }, [filteredQuestions, selectedQuestionId, onSelectQuestion]);
@@ -127,9 +145,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   }, [selectedQuestionId, filteredQuestions, data.questions]);
 
   const selectedIndex = useMemo(() => {
-    if (!selectedQuestion) {
-      return -1;
-    }
+    if (!selectedQuestion) return -1;
     return filteredQuestions.findIndex((q) => q.id === selectedQuestion.id);
   }, [filteredQuestions, selectedQuestion]);
 
@@ -140,27 +156,20 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
       : null;
 
   const relatedTopics = useMemo(() => {
-    if (!selectedQuestion) {
-      return [];
-    }
+    if (!selectedQuestion) return [];
     return selectedQuestion.relatedTopicIds
       .map((id) => topicMap.get(id))
       .filter((t): t is ExamTopic => Boolean(t));
   }, [selectedQuestion, topicMap]);
 
   const visibleTopics = useMemo(() => {
-    if (activeTopicFilter === 'all') {
-      return relatedTopics;
-    }
+    if (activeTopicFilter === 'all') return relatedTopics;
     return relatedTopics.filter((t) => t.id === activeTopicFilter);
   }, [relatedTopics, activeTopicFilter]);
 
-  // Keyboard ArrowLeft / ArrowRight navigation
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (isModalOpen) {
-        return;
-      }
+      if (isModalOpen) return;
       const target = event.target as HTMLElement | null;
       if (
         target &&
@@ -184,11 +193,9 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isModalOpen, prevQuestion, nextQuestion, onSelectQuestion]);
 
-  const handleCardClick = (question: ExamQuestion) => {
+  const handleRowClick = (question: ExamQuestion) => {
     onSelectQuestion(question.id);
-    if (highlightQuery) {
-      onClearHighlight();
-    }
+    if (highlightQuery) onClearHighlight();
     if (window.innerWidth < 1024) {
       setMobileDetailOpen(true);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -198,189 +205,188 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   const resetFilters = () => {
     setCategory('all');
     setPriorityOnly(false);
-    setStatus('all');
+    setStatusFilter('all');
   };
 
-  const hasActiveFilters = category !== 'all' || priorityOnly || status !== 'all';
+  const hasActiveFilters = category !== 'all' || priorityOnly || statusFilter !== 'all';
+  const currentStatus: QuestionStatus = selectedQuestion
+    ? getQuestionStatus(questionStatuses, selectedQuestion.id)
+    : 'none';
 
   return (
     <section
       aria-label="Экзаменационные билеты"
-      className="mx-auto w-full max-w-[1440px] px-3 pt-4 pb-24 sm:px-5 lg:px-6 lg:pb-8"
+      className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col lg:h-[calc(100vh-56px)] lg:flex-row lg:overflow-hidden"
     >
-      {/* Filters bar (hidden on mobile while reading a ticket) */}
-      <div className={`${mobileDetailOpen ? 'hidden lg:block' : 'block'} mb-4 space-y-3`}>
-        {/* Category chips */}
-        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1 lg:flex-wrap lg:overflow-x-visible" role="group" aria-label="Фильтр по категориям">
-          <button
-            type="button"
-            onClick={() => setCategory('all')}
-            className={`min-h-[38px] shrink-0 rounded-lg border px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 active:scale-[0.97] ${
-              category === 'all'
-                ? 'border-sky-400/35 bg-sky-400/12 text-sky-200'
-                : 'border-white/[0.08] bg-white/[0.02] text-[#7C8BA1] hover:border-white/20 hover:text-[#CBD5E1]'
-            }`}
-          >
-            Все ({data.questions.length})
-          </button>
-          {data.categories.map((cat) => {
-            const active = category === cat;
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setCategory(cat)}
-                className={`min-h-[38px] shrink-0 rounded-lg border px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 active:scale-[0.97] ${
-                  active
-                    ? 'border-sky-400/35 bg-sky-400/12 text-sky-200'
-                    : 'border-white/[0.08] bg-white/[0.02] text-[#7C8BA1] hover:border-white/20 hover:text-[#CBD5E1]'
-                }`}
-              >
-                {cat}
-              </button>
-            );
-          })}
-        </div>
+      {/* Left Sidebar: compact 2-row filters + dense hairline-divided feed */}
+      <aside
+        aria-label="Список билетов и фильтры"
+        className={`${mobileDetailOpen ? 'hidden lg:flex' : 'flex'} ${
+          focusMode ? 'lg:hidden' : 'lg:w-[360px] xl:w-[388px]'
+        } shrink-0 flex-col border-white/[0.07] bg-[#040710]/55 lg:h-full lg:border-r`}
+      >
+        {/* 2 compact filter rows inside sidebar */}
+        <div className="space-y-2 border-b border-white/[0.07] px-3 py-2.5">
+          <div className="flex items-center gap-1.5">
+            <select
+              aria-label="Фильтр по категории"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="obs-select h-9 min-w-0 flex-1 rounded-lg px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
+            >
+              <option value="all">Все категории ({data.questions.length})</option>
+              {data.categories.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
 
-        {/* Priority toggle + status segmented filter */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setPriorityOnly((prev) => !prev)}
               aria-pressed={priorityOnly}
-              className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 active:scale-[0.97] ${
+              aria-label="Только приоритетные билеты"
+              title="Показать только приоритетные билеты"
+              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 active:scale-[0.96] ${
                 priorityOnly
-                  ? 'border-amber-400/40 bg-amber-400/15 text-amber-200'
-                  : 'border-white/[0.08] bg-white/[0.02] text-[#CBD5E1] hover:border-amber-400/30 hover:text-amber-200'
+                  ? 'border-amber-400/45 bg-amber-400/15 text-amber-300'
+                  : 'border-white/[0.1] bg-white/[0.03] text-[#94A3B8] hover:border-amber-400/35 hover:text-amber-300'
               }`}
             >
               <Star
-                className={`h-3.5 w-3.5 ${priorityOnly ? 'fill-amber-300 text-amber-300' : 'text-amber-400/80'}`}
+                className={`h-4 w-4 ${priorityOnly ? 'fill-amber-300' : ''}`}
                 aria-hidden="true"
               />
-              <span>Приоритетные</span>
             </button>
-
-            <div
-              className="inline-flex items-center rounded-lg border border-white/[0.08] bg-[#0B0F1A]/80 p-0.5"
-              role="group"
-              aria-label="Фильтр по статусу изучения"
-            >
-              {(
-                [
-                  { id: 'all', label: 'Все' },
-                  { id: 'unlearned', label: 'Не выучены' },
-                  { id: 'learned', label: 'Выучены' },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setStatus(opt.id)}
-                  aria-pressed={status === opt.id}
-                  className={`min-h-[34px] rounded-md px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 ${
-                    status === opt.id
-                      ? 'bg-white/[0.1] text-[#F1F5F9]'
-                      : 'text-[#7C8BA1] hover:text-[#CBD5E1]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
           </div>
 
-          <div className="flex items-center gap-3 text-xs text-[#7C8BA1]">
-            <span className="font-mono tabular-nums">
-              Показано: {filteredQuestions.length}
-            </span>
+          <div className="flex items-center justify-between gap-2">
+            <div
+              role="group"
+              aria-label="Фильтр по статусу"
+              className="grid flex-1 grid-cols-4 rounded-lg border border-white/[0.07] bg-white/[0.025] p-0.5"
+            >
+              {STATUS_FILTER_OPTIONS.map((opt) => {
+                const active = statusFilter === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setStatusFilter(opt.id)}
+                    aria-pressed={active}
+                    className={`min-h-[30px] rounded-md px-1.5 text-[11px] font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 ${
+                      active
+                        ? opt.id === 'mastered'
+                          ? 'bg-emerald-500/18 text-emerald-300'
+                          : opt.id === 'learning'
+                            ? 'bg-amber-500/18 text-amber-300'
+                            : 'bg-white/[0.11] text-[#F8FAFC]'
+                        : 'text-[#94A3B8] hover:text-[#E6ECF5]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
             {hasActiveFilters && (
               <button
                 type="button"
                 onClick={resetFilters}
-                className="inline-flex items-center gap-1 text-sky-300 transition-colors hover:text-sky-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
+                aria-label="Сбросить фильтры"
+                title="Сбросить фильтры"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#94A3B8] hover:bg-white/[0.06] hover:text-sky-300"
               >
-                <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                <span>Сбросить</span>
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             )}
           </div>
         </div>
-      </div>
 
-      {/* Main split view */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(360px,400px)_1fr] lg:items-start">
-        {/* Ticket list */}
-        <div
-          className={`${mobileDetailOpen ? 'hidden lg:block' : 'block'} space-scroll lg:sticky lg:top-[124px] lg:max-h-[calc(100vh-146px)] lg:overflow-y-auto lg:pr-1`}
-        >
+        {/* Dense hairline-divided ticket list (13–16 rows visible on desktop) */}
+        <div className="space-scroll flex-1 overflow-y-auto pb-24 lg:pb-6">
           {filteredQuestions.length === 0 ? (
-            <div className="space-card rounded-2xl p-8 text-center">
-              <p className="text-sm font-medium text-[#F1F5F9]">По выбранным фильтрам билетов не найдено</p>
-              <p className="mt-1.5 text-xs text-[#7C8BA1]">
-                Попробуйте изменить категорию или сбросить фильтр статуса.
+            <div className="px-5 py-12 text-center">
+              <p className="text-sm font-medium text-[#F8FAFC]">Билеты не найдены</p>
+              <p className="mt-1 text-xs text-[#94A3B8]">
+                Измените категорию или статус фильтра.
               </p>
               <button
                 type="button"
                 onClick={resetFilters}
-                className="mt-4 inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-sky-400/30 bg-sky-400/10 px-4 py-2 text-xs font-medium text-sky-200 hover:bg-sky-400/15"
+                className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.05] px-4 text-xs font-medium text-[#F8FAFC] hover:bg-white/[0.09]"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Сбросить фильтры</span>
+                <span>Сбросить</span>
               </button>
             </div>
           ) : (
-            <ul className="space-y-2.5" aria-label="Список билетов">
+            <ul
+              className="divide-y divide-white/[0.06]"
+              aria-label="Список билетов"
+            >
               {filteredQuestions.map((question) => {
                 const isSelected = selectedQuestion?.id === question.id;
-                const isLearned = learnedSet.has(question.id);
+                const qStatus = getQuestionStatus(questionStatuses, question.id);
                 return (
                   <li key={question.id}>
                     <div
-                      className={`group relative flex items-start gap-1 rounded-2xl p-3.5 pr-1.5 ${
+                      className={`group relative flex items-center gap-1 px-2 py-1 transition-colors ${
                         isSelected
-                          ? 'space-card-active'
-                          : 'space-card space-card-interactive'
+                          ? 'bg-sky-400/[0.08]'
+                          : 'hover:bg-white/[0.035]'
                       }`}
                     >
+                      {isSelected && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute top-0 bottom-0 left-0 w-[2px] bg-sky-400"
+                        />
+                      )}
                       <button
                         type="button"
-                        onClick={() => handleCardClick(question)}
-                        className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 rounded-lg"
+                        onClick={() => handleRowClick(question)}
+                        className="flex min-h-[44px] min-w-0 flex-1 items-start gap-2.5 rounded-lg px-2 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
                       >
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                          <span
-                            className={`font-mono font-semibold tabular-nums ${
-                              isLearned ? 'text-emerald-300' : 'text-sky-400'
-                            }`}
-                          >
-                            {formatQuestionNumber(question.number)}
+                        <span
+                          className={`mt-0.5 shrink-0 font-mono text-xs font-semibold tabular-nums ${
+                            qStatus === 'mastered'
+                              ? 'text-emerald-400'
+                              : qStatus === 'learning'
+                                ? 'text-amber-400'
+                                : isSelected
+                                  ? 'text-sky-300'
+                                  : 'text-[#94A3B8]'
+                          }`}
+                        >
+                          {formatQuestionNumber(question.number)}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-1.5">
+                            <span
+                              className={`line-clamp-2 text-[13px] leading-[1.35] ${
+                                isSelected
+                                  ? 'font-medium text-[#F8FAFC]'
+                                  : 'text-[#E6ECF5]/90 group-hover:text-[#F8FAFC]'
+                              }`}
+                            >
+                              {question.title}
+                            </span>
                           </span>
-                          <span className="text-[#7C8BA1] truncate max-w-[200px]">
-                            {question.category}
-                          </span>
-                        </div>
-                        <p className="mt-1.5 text-sm leading-snug font-medium text-[#F1F5F9]">
-                          {question.title}
-                        </p>
-                        {question.priorityTag && (
-                          <div className="mt-2 inline-flex items-center gap-1 rounded-md border border-amber-400/25 bg-amber-400/10 px-2 py-0.5 text-[11px] font-medium text-amber-300">
-                            <Star className="h-2.5 w-2.5 fill-amber-300" aria-hidden="true" />
-                            <span>{question.priorityTag}</span>
-                          </div>
-                        )}
+                          {question.isPriority && (
+                            <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-amber-300">
+                              <span className="h-1.5 w-1.5 rounded-full bg-amber-400" aria-hidden="true" />
+                              <span>{question.priorityTag ?? 'Приоритет'}</span>
+                            </span>
+                          )}
+                        </span>
                       </button>
 
-                      <LearnToggle
-                        learned={isLearned}
-                        onToggle={() => onToggleLearned(question.id)}
-                        size="compact"
-                        ariaLabel={
-                          isLearned
-                            ? `Снять отметку выученного с билета ${formatQuestionNumber(question.number)}`
-                            : `Отметить билет ${formatQuestionNumber(question.number)} выученным`
-                        }
+                      <StatusToggle
+                        status={qStatus}
+                        onCycle={() => onCycleStatus(question.id)}
+                        ariaLabel={`Статус билета ${formatQuestionNumber(question.number)}`}
                       />
                     </div>
                   </li>
@@ -389,65 +395,105 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             </ul>
           )}
         </div>
+      </aside>
 
-        {/* Reading pane */}
-        <article
-          ref={readerPaneRef}
-          aria-label={
-            selectedQuestion
-              ? `Ответ на билет ${formatQuestionNumber(selectedQuestion.number)}`
-              : 'Просмотр билета'
-          }
-          className={`${mobileDetailOpen ? 'block' : 'hidden lg:block'} space-card space-scroll animate-surface-in min-w-0 rounded-2xl p-4 sm:p-6 lg:sticky lg:top-[124px] lg:max-h-[calc(100vh-146px)] lg:overflow-y-auto lg:p-8`}
-        >
-          {/* Mobile sticky back bar */}
-          <div className="space-glass -mx-4 -mt-4 mb-4 flex items-center justify-between gap-2 border-b border-white/[0.08] px-3 py-2 sm:-mx-6 sm:-mt-6 sm:px-5 lg:hidden sticky top-14 z-20 rounded-t-2xl">
+      {/* Right Reading Pane: one calm unified document space */}
+      <article
+        ref={readerPaneRef}
+        aria-label={
+          selectedQuestion
+            ? `Ответ на билет ${formatQuestionNumber(selectedQuestion.number)}`
+            : 'Просмотр билета'
+        }
+        className={`${
+          mobileDetailOpen ? 'block' : 'hidden lg:block'
+        } space-scroll min-w-0 flex-1 pb-28 lg:h-full lg:overflow-y-auto lg:pb-14`}
+      >
+        {/* Mobile sticky reader bar */}
+        <div className="obs-glass-strong sticky top-14 z-20 flex items-center justify-between gap-2 border-b border-white/[0.07] px-3 py-1.5 lg:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileDetailOpen(false)}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-sky-300 active:scale-[0.97]"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>Билеты</span>
+          </button>
+
+          <div className="flex items-center gap-1">
+            {selectedQuestion && (
+              <div
+                role="group"
+                aria-label="Статус знания билета"
+                className="flex items-center rounded-lg border border-white/[0.08] bg-white/[0.03] p-0.5"
+              >
+                {THREE_STATE_OPTIONS.map((opt) => {
+                  const active = currentStatus === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => onSetStatus(selectedQuestion.id, opt.id)}
+                      aria-pressed={active}
+                      className={`min-h-[34px] rounded-md px-2 text-[11px] font-medium transition-colors ${
+                        active
+                          ? opt.id === 'mastered'
+                            ? 'bg-emerald-500/20 text-emerald-300'
+                            : opt.id === 'learning'
+                              ? 'bg-amber-500/20 text-amber-300'
+                              : 'bg-white/[0.12] text-[#F8FAFC]'
+                          : 'text-[#94A3B8]'
+                      }`}
+                    >
+                      {opt.short}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <button
               type="button"
-              onClick={() => setMobileDetailOpen(false)}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-sky-300 hover:bg-white/[0.05] active:scale-[0.97]"
+              onClick={onDecreaseFont}
+              disabled={fontSize === 'sm'}
+              aria-label="Уменьшить шрифт"
+              className="hidden h-9 w-9 items-center justify-center rounded-lg text-xs text-[#E6ECF5] disabled:opacity-35 sm:inline-flex"
             >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              <span>К списку билетов</span>
+              A−
             </button>
-            <div className="flex items-center gap-1 sm:hidden">
-              <button
-                type="button"
-                onClick={onDecreaseFont}
-                disabled={fontSize === 'sm'}
-                aria-label="Уменьшить шрифт"
-                className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-white/[0.09] text-xs text-[#CBD5E1] disabled:opacity-35"
-              >
-                A−
-              </button>
-              <button
-                type="button"
-                onClick={onIncreaseFont}
-                disabled={fontSize === 'lg'}
-                aria-label="Увеличить шрифт"
-                className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-white/[0.09] text-xs font-semibold text-[#CBD5E1] disabled:opacity-35"
-              >
-                A+
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={onIncreaseFont}
+              disabled={fontSize === 'lg'}
+              aria-label="Увеличить шрифт"
+              className="hidden h-9 w-9 items-center justify-center rounded-lg text-xs font-semibold text-[#E6ECF5] disabled:opacity-35 sm:inline-flex"
+            >
+              A+
+            </button>
           </div>
+        </div>
 
+        <div
+          className={`mx-auto w-full px-4 pt-6 sm:px-7 lg:px-10 lg:pt-8 ${
+            focusMode ? 'max-w-4xl' : 'max-w-[920px]'
+          }`}
+        >
           {!selectedQuestion ? (
-            <div className="py-16 text-center">
-              <p className="text-sm text-[#7C8BA1]">Выберите билет из списка слева, чтобы открыть конспект.</p>
+            <div className="py-20 text-center">
+              <p className="text-sm text-[#94A3B8]">
+                Выберите билет из списка, чтобы открыть конспект.
+              </p>
             </div>
           ) : (
             <>
-              {/* Active highlight banner */}
               {highlightQuery && (
-                <div className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-sky-400/25 bg-sky-400/10 px-3.5 py-2 text-xs text-sky-200">
+                <div className="mb-5 flex items-center justify-between gap-2 rounded-lg border border-sky-400/25 bg-sky-400/[0.08] px-3 py-2 text-xs text-sky-200">
                   <span className="truncate">
-                    Подсветка поиска: <strong className="font-semibold text-[#F1F5F9]">«{highlightQuery}»</strong>
+                    Поиск: <strong className="font-semibold text-[#F8FAFC]">«{highlightQuery}»</strong>
                   </span>
                   <button
                     type="button"
                     onClick={onClearHighlight}
-                    aria-label="Убрать подсветку поиска"
+                    aria-label="Снять подсветку поиска"
                     className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md hover:bg-white/10"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -455,93 +501,157 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 </div>
               )}
 
-              {/* Question header */}
-              <header className="border-b border-white/[0.08] pb-5">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
-                  <span className="font-mono text-sm font-semibold text-sky-400 tabular-nums">
-                    Билет {formatQuestionNumber(selectedQuestion.number)}
-                  </span>
-                  <span aria-hidden="true" className="text-white/20">·</span>
-                  <span className="text-[#7C8BA1]">{selectedQuestion.category}</span>
-                  {selectedQuestion.priorityTag && (
-                    <>
-                      <span aria-hidden="true" className="text-white/20">·</span>
-                      <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/25 bg-amber-400/10 px-2 py-0.5 text-[11px] font-medium text-amber-300">
-                        <Star className="h-3 w-3 fill-amber-300" aria-hidden="true" />
-                        <span>{selectedQuestion.priorityTag}</span>
+              {/* Calm document header (no enclosing card box) */}
+              <header className="border-b border-white/[0.08] pb-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
+                    <span className="font-mono text-sm font-semibold text-sky-300 tabular-nums">
+                      БИЛЕТ {formatQuestionNumber(selectedQuestion.number)}
+                    </span>
+                    <span aria-hidden="true" className="text-white/20">/</span>
+                    <span className="text-[#94A3B8]">{selectedQuestion.category}</span>
+                    {selectedQuestion.isPriority && (
+                      <span className="inline-flex items-center gap-1 rounded border border-amber-400/25 bg-amber-400/10 px-1.5 py-0.5 text-[11px] font-medium text-amber-300">
+                        <Star className="h-2.5 w-2.5 fill-amber-300" aria-hidden="true" />
+                        <span>{selectedQuestion.priorityTag ?? 'Приоритет'}</span>
                       </span>
-                    </>
-                  )}
+                    )}
+                  </div>
+
+                  {/* Desktop Focus Mode button */}
+                  <button
+                    type="button"
+                    onClick={onToggleFocusMode}
+                    aria-pressed={focusMode}
+                    aria-label={focusMode ? 'Выйти из режима фокуса' : 'Включить режим фокуса'}
+                    title="Режим фокуса (клавиша F)"
+                    className={`hidden h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 lg:inline-flex ${
+                      focusMode
+                        ? 'border-sky-400/35 bg-sky-400/12 text-sky-200'
+                        : 'border-white/[0.09] bg-white/[0.03] text-[#94A3B8] hover:border-white/20 hover:text-[#F8FAFC]'
+                    }`}
+                  >
+                    {focusMode ? (
+                      <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>{focusMode ? 'Показать список' : 'Фокус'}</span>
+                    <kbd className="rounded bg-white/[0.06] px-1 font-mono text-[10px] text-[#94A3B8]">
+                      F
+                    </kbd>
+                  </button>
                 </div>
 
-                <h2 className="mt-3 text-xl leading-snug font-semibold text-[#F1F5F9] sm:text-2xl text-balance">
+                <h1 className="font-display mt-3.5 text-2xl leading-[1.25] font-semibold tracking-tight text-[#F8FAFC] sm:text-[28px] text-balance">
                   <HighlightedText text={selectedQuestion.title} query={highlightQuery} />
-                </h2>
+                </h1>
 
-                <div className="mt-4 flex flex-wrap items-center gap-3">
-                  <LearnToggle
-                    learned={learnedSet.has(selectedQuestion.id)}
-                    onToggle={() => onToggleLearned(selectedQuestion.id)}
-                    size="full"
-                  />
-                  <span className="text-xs text-[#7C8BA1]">
-                    Связанных тем: <span className="font-mono tabular-nums text-[#CBD5E1]">{relatedTopics.length}</span>
+                {/* Desktop 3-position status control (mobile uses sticky bar) */}
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 lg:mt-5">
+                  <div
+                    role="group"
+                    aria-label="Оценка знания билета"
+                    className="hidden rounded-xl border border-white/[0.09] bg-white/[0.025] p-0.5 lg:inline-flex"
+                  >
+                    {THREE_STATE_OPTIONS.map((opt) => {
+                      const active = currentStatus === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => onSetStatus(selectedQuestion.id, opt.id)}
+                          aria-pressed={active}
+                          className={`min-h-[36px] rounded-[9px] px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 active:scale-[0.97] ${
+                            active
+                              ? opt.id === 'mastered'
+                                ? 'bg-emerald-500/18 text-emerald-300'
+                                : opt.id === 'learning'
+                                  ? 'bg-amber-500/18 text-amber-300'
+                                  : 'bg-white/[0.11] text-[#F8FAFC]'
+                              : 'text-[#94A3B8] hover:text-[#E6ECF5]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <span className="font-mono text-xs tabular-nums text-[#94A3B8]">
+                    Тем в ответе: {relatedTopics.length}
                   </span>
                 </div>
               </header>
 
-              {/* Multi-topic selector */}
+              {/* Minimal underline sub-tabs for multi-topic questions */}
               {relatedTopics.length > 1 && (
                 <div
-                  className="no-scrollbar mt-5 flex items-center gap-1.5 overflow-x-auto pb-1"
                   role="group"
-                  aria-label="Переключение тем ответа"
+                  aria-label="Темы ответа"
+                  className="no-scrollbar mt-4 flex items-center gap-4 overflow-x-auto border-b border-white/[0.07]"
                 >
                   <button
                     type="button"
                     onClick={() => setActiveTopicFilter('all')}
-                    className={`min-h-[38px] shrink-0 rounded-lg border px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 ${
+                    className={`relative shrink-0 pb-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 ${
                       activeTopicFilter === 'all'
-                        ? 'border-sky-400/35 bg-sky-400/12 text-sky-200'
-                        : 'border-white/[0.08] bg-white/[0.02] text-[#7C8BA1] hover:text-[#CBD5E1]'
+                        ? 'text-sky-300'
+                        : 'text-[#94A3B8] hover:text-[#E6ECF5]'
                     }`}
                   >
-                    Все темы подряд ({relatedTopics.length})
+                    Все темы ({relatedTopics.length})
+                    {activeTopicFilter === 'all' && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute right-0 bottom-0 left-0 h-[2px] rounded-full bg-sky-400"
+                      />
+                    )}
                   </button>
-                  {relatedTopics.map((topic) => (
-                    <button
-                      key={topic.id}
-                      type="button"
-                      onClick={() => setActiveTopicFilter(topic.id)}
-                      className={`min-h-[38px] max-w-[260px] shrink-0 truncate rounded-lg border px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 ${
-                        activeTopicFilter === topic.id
-                          ? 'border-sky-400/35 bg-sky-400/12 text-sky-200'
-                          : 'border-white/[0.08] bg-white/[0.02] text-[#7C8BA1] hover:text-[#CBD5E1]'
-                      }`}
-                    >
-                      {topic.tags[0] ? `${topic.tags[0]} · ` : ''}
-                      {topic.title}
-                    </button>
-                  ))}
+                  {relatedTopics.map((topic) => {
+                    const active = activeTopicFilter === topic.id;
+                    return (
+                      <button
+                        key={topic.id}
+                        type="button"
+                        onClick={() => setActiveTopicFilter(topic.id)}
+                        className={`relative max-w-[260px] shrink-0 truncate pb-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 ${
+                          active
+                            ? 'text-sky-300'
+                            : 'text-[#94A3B8] hover:text-[#E6ECF5]'
+                        }`}
+                      >
+                        {topic.tags[0] ? `${topic.tags[0]} · ` : ''}
+                        {topic.title}
+                        {active && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute right-0 bottom-0 left-0 h-[2px] rounded-full bg-sky-400"
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
 
-              {/* Topic content blocks */}
-              <div className="mt-6 space-y-10">
+              {/* Topic prose flow — NO nested boxes */}
+              <div className="mt-6 space-y-12">
                 {visibleTopics.length === 0 ? (
-                  <p className="text-sm text-[#7C8BA1]">К этому билету пока не привязаны темы конспекта.</p>
+                  <p className="text-sm text-[#94A3B8]">
+                    К этому билету пока не привязаны темы конспекта.
+                  </p>
                 ) : (
                   visibleTopics.map((topic, idx) => (
-                    <div
+                    <section
                       key={topic.id}
-                      className={idx > 0 ? 'border-t border-white/10 pt-8' : ''}
+                      className={idx > 0 ? 'border-t border-white/[0.08] pt-8' : ''}
                     >
-                      <div className="mb-4 flex flex-col gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3.5 sm:flex-row sm:items-start sm:justify-between sm:p-4">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="inline-flex items-center gap-1 text-xs font-medium text-sky-300">
-                              <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                              <span className="font-mono tabular-nums">Тема {topic.order}</span>
+                      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <span className="font-mono font-medium text-sky-300 tabular-nums">
+                              ТЕМА {String(topic.order).padStart(2, '0')}
                             </span>
                             {topic.tags.map((tag) => (
                               <span
@@ -554,15 +664,13 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                               </span>
                             ))}
                           </div>
-                          <h3 className="mt-1.5 text-sm font-semibold text-[#F1F5F9] sm:text-base">
-                            {topic.title}
-                          </h3>
-                          <p className="mt-0.5 text-xs text-[#7C8BA1]">{topic.subtitle}</p>
+                          <p className="mt-1 text-xs text-[#94A3B8]">{topic.subtitle}</p>
                         </div>
+
                         <button
                           type="button"
                           onClick={() => onOpenTopic(topic.id, highlightQuery)}
-                          className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-[#CBD5E1] whitespace-nowrap transition-colors hover:border-sky-400/35 hover:text-sky-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
+                          className="inline-flex min-h-[34px] shrink-0 items-center gap-1 self-start text-xs font-medium text-[#94A3B8] transition-colors hover:text-sky-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
                         >
                           <span>Открыть тему</span>
                           <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -575,22 +683,24 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                         fontSize={fontSize}
                         highlightQuery={highlightQuery}
                       />
-                    </div>
+                    </section>
                   ))
                 )}
               </div>
 
-              {/* Prev / Next footer navigation */}
-              <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-5">
+              {/* Clean Prev / Next pagination */}
+              <footer className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-6">
                 <button
                   type="button"
                   disabled={!prevQuestion}
                   onClick={() => prevQuestion && onSelectQuestion(prevQuestion.id)}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.03] px-4 py-2 text-xs font-medium text-[#CBD5E1] transition-colors hover:border-sky-400/30 hover:text-[#F1F5F9] disabled:cursor-not-allowed disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 active:scale-[0.97] sm:text-sm"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/[0.09] bg-white/[0.03] px-4 py-2 text-xs font-medium text-[#E6ECF5] transition-colors hover:border-white/25 hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 active:scale-[0.97] sm:text-sm"
                 >
                   <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>
-                    Предыдущий{prevQuestion ? ` ${formatQuestionNumber(prevQuestion.number)}` : ''}
+                    {prevQuestion
+                      ? `Билет №${formatQuestionNumber(prevQuestion.number)}`
+                      : 'Предыдущий'}
                   </span>
                 </button>
 
@@ -598,18 +708,20 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                   type="button"
                   disabled={!nextQuestion}
                   onClick={() => nextQuestion && onSelectQuestion(nextQuestion.id)}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-sky-400/25 bg-sky-400/10 px-4 py-2 text-xs font-medium text-sky-200 transition-colors hover:border-sky-400/40 hover:bg-sky-400/15 disabled:cursor-not-allowed disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 active:scale-[0.97] sm:text-sm"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-sky-400/30 bg-sky-400/10 px-4 py-2 text-xs font-medium text-sky-200 transition-colors hover:border-sky-400/45 hover:bg-sky-400/16 disabled:cursor-not-allowed disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 active:scale-[0.97] sm:text-sm"
                 >
                   <span>
-                    Следующий{nextQuestion ? ` ${formatQuestionNumber(nextQuestion.number)}` : ''}
+                    {nextQuestion
+                      ? `Билет №${formatQuestionNumber(nextQuestion.number)}`
+                      : 'Следующий'}
                   </span>
                   <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                 </button>
               </footer>
             </>
           )}
-        </article>
-      </div>
+        </div>
+      </article>
     </section>
   );
 };

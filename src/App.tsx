@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import rawExamData from './data/examData.json';
+import { FLASHCARDS } from './data/flashcards';
 import type { ActiveTab, ExamData } from './types/exam';
+import { countQuestionStatuses } from './utils/examHelpers';
 import { useExamProgress } from './hooks/useExamProgress';
 import { SpaceBackground } from './components/SpaceBackground';
 import { Header } from './components/Header';
@@ -10,23 +12,48 @@ import { TopicsView } from './components/TopicsView';
 import { PriorityView } from './components/PriorityView';
 import { SearchOverlay } from './components/SearchOverlay';
 import { RandomQuizModal } from './components/RandomQuizModal';
+import { SyncModal } from './components/SyncModal';
+import { CookieConsentBanner } from './components/CookieConsentBanner';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { BackToTop } from './components/BackToTop';
 
 const examData = rawExamData as ExamData;
+const QUESTION_IDS = examData.questions.map((q) => q.id);
+const FLASHCARD_IDS = FLASHCARDS.map((f) => f.id);
 
 export default function App() {
   const {
-    learnedSet,
-    masteredSet,
+    questionStatuses,
+    masteredFlashcardIds,
+    masteredFlashcardSet,
     fontSize,
     activeTab,
+    consent,
+    syncId,
+    syncState,
+    syncError,
+    lastSyncedAt,
+    importedNotice,
+    focusMode,
     setActiveTab,
-    toggleQuestionLearned,
-    markQuestionLearned,
+    setQuestionStatus,
+    cycleQuestionStatus,
     setFlashcardMastered,
     decreaseFontSize,
     increaseFontSize,
-  } = useExamProgress();
+    acceptConsent,
+    declineToSession,
+    dismissImportedNotice,
+    createCloudSync,
+    connectCloudSync,
+    retrySync,
+    disconnectCloudSync,
+    applyOfflineCode,
+    toggleFocusMode,
+  } = useExamProgress({
+    questionIds: QUESTION_IDS,
+    flashcardIds: FLASHCARD_IDS,
+  });
 
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(
     examData.questions[0]?.id ?? null,
@@ -35,17 +62,21 @@ export default function App() {
   const [highlightQuery, setHighlightQuery] = useState<string>('');
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
   const [quizOpen, setQuizOpen] = useState<boolean>(false);
+  const [syncOpen, setSyncOpen] = useState<boolean>(false);
 
   const searchTriggerRef = useRef<HTMLElement | null>(null);
   const quizTriggerRef = useRef<HTMLElement | null>(null);
+  const syncTriggerRef = useRef<HTMLElement | null>(null);
   const readerScrollRef = useRef<HTMLElement | null>(null);
 
-  const priorityQuestionsCount = useMemo(
-    () => examData.questions.filter((q) => q.isPriority).length,
-    [],
+  const counts = useMemo(
+    () => countQuestionStatuses(examData.questions, questionStatuses),
+    [questionStatuses],
   );
 
-  // Global keyboard shortcuts: '/' and Ctrl+K / Cmd+K
+  const anyModalOpen = searchOpen || quizOpen || syncOpen;
+
+  // Global keyboard shortcuts: Ctrl/Cmd+K, '/', and 'F' (Focus Mode)
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -60,19 +91,34 @@ export default function App() {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         setQuizOpen(false);
+        setSyncOpen(false);
         setSearchOpen(true);
         return;
       }
 
-      if (event.key === '/' && !isEditable && !searchOpen && !quizOpen) {
+      if (event.key === '/' && !isEditable && !anyModalOpen) {
         event.preventDefault();
         setSearchOpen(true);
+        return;
+      }
+
+      if (
+        (event.key === 'f' || event.key === 'F' || event.key === 'а' || event.key === 'А') &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        !isEditable &&
+        !anyModalOpen &&
+        activeTab === 'questions'
+      ) {
+        event.preventDefault();
+        toggleFocusMode();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [searchOpen, quizOpen]);
+  }, [anyModalOpen, activeTab, toggleFocusMode]);
 
   const handleTabChange = useCallback(
     (tab: ActiveTab) => {
@@ -116,46 +162,56 @@ export default function App() {
       <SpaceBackground />
 
       <Header
-        learnedCount={learnedSet.size}
-        totalQuestions={examData.questions.length}
+        activeTab={activeTab}
+        onSelectTab={handleTabChange}
+        masteredCount={counts.mastered}
+        learningCount={counts.learning}
+        totalQuestions={counts.total}
         fontSize={fontSize}
         onDecreaseFont={decreaseFontSize}
         onIncreaseFont={increaseFontSize}
+        focusMode={focusMode}
+        onToggleFocusMode={toggleFocusMode}
+        syncId={syncId}
+        syncState={syncState}
         onOpenSearch={(el) => {
           searchTriggerRef.current = el;
           setQuizOpen(false);
+          setSyncOpen(false);
           setSearchOpen(true);
         }}
         onOpenQuiz={(el) => {
           quizTriggerRef.current = el;
           setSearchOpen(false);
+          setSyncOpen(false);
           setQuizOpen(true);
+        }}
+        onOpenSync={(el) => {
+          syncTriggerRef.current = el;
+          setSearchOpen(false);
+          setQuizOpen(false);
+          setSyncOpen(true);
         }}
       />
 
-      <Navigation
-        activeTab={activeTab}
-        onSelectTab={handleTabChange}
-        questionsCount={examData.questions.length}
-        topicsCount={examData.topics.length}
-        priorityCount={priorityQuestionsCount}
-      />
-
-      <main className="flex-1">
+      <main className="flex flex-1 flex-col">
         {activeTab === 'questions' && (
           <QuestionsView
             data={examData}
             selectedQuestionId={selectedQuestionId}
             onSelectQuestion={setSelectedQuestionId}
-            learnedSet={learnedSet}
-            onToggleLearned={toggleQuestionLearned}
+            questionStatuses={questionStatuses}
+            onSetStatus={setQuestionStatus}
+            onCycleStatus={cycleQuestionStatus}
             onOpenTopic={handleOpenTopic}
             fontSize={fontSize}
             onDecreaseFont={decreaseFontSize}
             onIncreaseFont={increaseFontSize}
+            focusMode={focusMode}
+            onToggleFocusMode={toggleFocusMode}
             highlightQuery={highlightQuery}
             onClearHighlight={clearHighlight}
-            isModalOpen={searchOpen || quizOpen}
+            isModalOpen={anyModalOpen}
             onRegisterScrollRef={handleRegisterScrollRef}
           />
         )}
@@ -177,7 +233,7 @@ export default function App() {
         {activeTab === 'priority' && (
           <PriorityView
             data={examData}
-            masteredSet={masteredSet}
+            masteredSet={masteredFlashcardSet}
             onSetFlashcardMastered={setFlashcardMastered}
             onOpenTopic={(topicId) => handleOpenTopic(topicId)}
             fontSize={fontSize}
@@ -185,7 +241,26 @@ export default function App() {
         )}
       </main>
 
+      <Navigation
+        activeTab={activeTab}
+        onSelectTab={handleTabChange}
+        onOpenSearch={() => {
+          setQuizOpen(false);
+          setSyncOpen(false);
+          setSearchOpen(true);
+        }}
+      />
+
       <BackToTop scrollContainerRef={activeTab === 'questions' ? readerScrollRef : undefined} />
+      <OfflineIndicator />
+
+      <CookieConsentBanner
+        consent={consent}
+        importedNotice={importedNotice}
+        onAccept={acceptConsent}
+        onSessionOnly={declineToSession}
+        onDismissNotice={dismissImportedNotice}
+      />
 
       <SearchOverlay
         isOpen={searchOpen}
@@ -199,12 +274,33 @@ export default function App() {
       <RandomQuizModal
         isOpen={quizOpen}
         data={examData}
-        learnedSet={learnedSet}
+        questionStatuses={questionStatuses}
         fontSize={fontSize}
         onClose={() => setQuizOpen(false)}
-        onMarkLearned={markQuestionLearned}
+        onSetStatus={setQuestionStatus}
         onOpenQuestionFull={(qId) => handleOpenQuestion(qId)}
         triggerRef={quizTriggerRef}
+      />
+
+      <SyncModal
+        isOpen={syncOpen}
+        onClose={() => setSyncOpen(false)}
+        triggerRef={syncTriggerRef}
+        consent={consent}
+        onAcceptConsent={acceptConsent}
+        syncId={syncId}
+        syncState={syncState}
+        syncError={syncError}
+        lastSyncedAt={lastSyncedAt}
+        onCreateCloudSync={createCloudSync}
+        onConnectCloudSync={connectCloudSync}
+        onRetrySync={retrySync}
+        onDisconnectCloudSync={disconnectCloudSync}
+        questionIds={QUESTION_IDS}
+        questionStatuses={questionStatuses}
+        flashcardIds={FLASHCARD_IDS}
+        masteredFlashcardIds={masteredFlashcardIds}
+        onApplyOfflineCode={applyOfflineCode}
       />
     </div>
   );

@@ -1,11 +1,29 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import {fileURLToPath} from 'url';
 import {defineConfig} from 'vite';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+function collectDistAssets(distDir: string, currentDir = distDir): string[] {
+  const results: string[] = [];
+  for (const entry of fs.readdirSync(currentDir, {withFileTypes: true})) {
+    const fullPath = path.join(currentDir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...collectDistAssets(distDir, fullPath));
+    } else {
+      const rel = '/' + path.relative(distDir, fullPath).replace(/\\/g, '/');
+      if (rel === '/sw.js' || rel.endsWith('.map')) {
+        continue;
+      }
+      results.push(rel);
+    }
+  }
+  return results;
+}
 
 export default defineConfig(() => {
   return {
@@ -28,6 +46,32 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
+        },
+      },
+      // Injects hashed Vite /assets/* and static files into dist/sw.js for full offline boot.
+      {
+        name: 'inject-sw-precache',
+        apply: 'build',
+        closeBundle(error?: Error): void {
+          if (error) {
+            return;
+          }
+          const distDir = path.resolve(__dirname, 'dist');
+          const swPath = path.join(distDir, 'sw.js');
+          if (!fs.existsSync(distDir) || !fs.existsSync(swPath)) {
+            return;
+          }
+          const assets = Array.from(new Set(['/', ...collectDistAssets(distDir)])).sort();
+          const hash = crypto
+            .createHash('sha256')
+            .update(assets.join('|'))
+            .digest('hex')
+            .slice(0, 10);
+          const swSource = fs
+            .readFileSync(swPath, 'utf8')
+            .replace('__BUILD_HASH__', hash)
+            .replace('__PRECACHE_URLS__', JSON.stringify(assets));
+          fs.writeFileSync(swPath, swSource, 'utf8');
         },
       },
     ],
