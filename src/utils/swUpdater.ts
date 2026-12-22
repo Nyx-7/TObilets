@@ -1,4 +1,5 @@
 const RELOAD_HASH_KEY = 'baza_sw_reload_hash';
+const DISMISSED_HASH_KEY = 'studium_sw_dismissed_hash';
 const JUST_UPDATED_KEY = 'baza_just_updated';
 const CHECK_INTERVAL_MS = 15 * 60 * 1000;
 const MIN_CHECK_GAP_MS = 15 * 1000;
@@ -7,6 +8,13 @@ export interface VersionPayload {
   hash: string;
   builtAt?: string;
 }
+
+export interface AppUpdateState {
+  available: boolean;
+  hash: string | null;
+}
+
+type AppUpdateListener = (state: AppUpdateState) => void;
 
 export function isValidBuildHash(value: unknown): value is string {
   return typeof value === 'string' && /^[a-f0-9]{8,64}$/i.test(value.trim());
@@ -34,6 +42,19 @@ export function shouldTriggerUpdateReload(
   if (!isValidBuildHash(clientHash) || !isValidBuildHash(serverHash)) return false;
   if (clientHash === serverHash) return false;
   if (lastReloadedHash && lastReloadedHash === serverHash) return false;
+  return true;
+}
+
+/**
+ * Returns true when an update should be shown in the Yes/No prompt banner.
+ * Suppresses prompting again for a hash the user already dismissed in this session.
+ */
+export function shouldShowUpdatePrompt(
+  updateHash: string | null,
+  dismissedHash: string | null,
+): boolean {
+  if (!updateHash) return true;
+  if (dismissedHash && dismissedHash === updateHash) return false;
   return true;
 }
 
@@ -85,10 +106,12 @@ function reloadOnceForUpdate(targetHash?: string): void {
   window.location.reload();
 }
 
-function askWaitingWorkerToActivate(registration: ServiceWorkerRegistration): void {
+function askWaitingWorkerToActivate(registration: ServiceWorkerRegistration): boolean {
   if (registration.waiting) {
     registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+    return true;
   }
+  return false;
 }
 
 async function fetchServerVersion(): Promise<VersionPayload | null> {
@@ -105,30 +128,102 @@ async function fetchServerVersion(): Promise<VersionPayload | null> {
   }
 }
 
+// Module-level state so UI can subscribe at any time without losing early update events
+let currentState: AppUpdateState = { available: false, hash: null };
+let activeRegistrationRef: ServiceWorkerRegistration | null = null;
+let userAcceptedUpdate = false;
+let hasReloaded = false;
+let isInitialized = false;
+const listeners = new Set<AppUpdateListener>();
+
+function emitState(next: AppUpdateState): void {
+  currentState = next;
+  for (const listener of listeners) {
+    listener(next);
+  }
+}
+
+function notifyUpdateAvailable(hash: string | null): void {
+  if (userAcceptedUpdate) return;
+  const normalizedHash = hash && isValidBuildHash(hash) ? hash.trim() : hash;
+  const dismissedHash = safeSessionGet(DISMISSED_HASH_KEY);
+  if (!shouldShowUpdatePrompt(normalizedHash ?? null, dismissedHash)) {
+    return;
+  }
+  if (currentState.available && currentState.hash === (normalizedHash ?? null)) {
+    return;
+  }
+  emitState({ available: true, hash: normalizedHash ?? null });
+}
+
+function performReload(hash?: string): void {
+  if (hasReloaded) return;
+  const effectiveHash = hash ?? currentState.hash ?? undefined;
+  if (effectiveHash && safeSessionGet(RELOAD_HASH_KEY) === effectiveHash) {
+    return;
+  }
+  hasReloaded = true;
+  reloadOnceForUpdate(effectiveHash);
+}
+
 /**
- * Registers /sw.js with updateViaCache: 'none' and keeps already-installed PWAs fresh
- * by checking for updates on boot, resume, reconnect, and periodically, then reloading once.
+ * Subscribes React UI to app update availability (Yes/No prompt).
  */
-export function setupServiceWorkerUpdates(): void {
-  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
+export function subscribeAppUpdate(listener: AppUpdateListener): () => void {
+  listeners.add(listener);
+  listener(currentState);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/**
+ * Triggered when user clicks "Да" on the update banner.
+ */
+export function applyAppUpdate(): void {
+  userAcceptedUpdate = true;
+  const targetHash = currentState.hash ?? undefined;
+  emitState({ available: false, hash: currentState.hash });
+
+  if (activeRegistrationRef) {
+    const sent = askWaitingWorkerToActivate(activeRegistrationRef);
+    if (!sent) {
+      // If SW wasn't waiting (e.g. version.json changed before SW finished installing),
+      // trigger one update check and fall back to reloading promptly.
+      void activeRegistrationRef.update().catch(() => undefined);
+    }
+    window.setTimeout(() => {
+      if (!hasReloaded) {
+        performReload(targetHash);
+      }
+    }, sent ? 1200 : 800);
     return;
   }
 
-  let hasReloaded = false;
-  let lastCheckAt = 0;
-  let activeRegistration: ServiceWorkerRegistration | null = null;
-  let pendingServerHash: string | null = null;
-  const hadController = Boolean(navigator.serviceWorker.controller);
+  performReload(targetHash);
+}
 
-  const performReload = (hash?: string) => {
-    if (hasReloaded) return;
-    const effectiveHash = hash ?? pendingServerHash ?? undefined;
-    if (effectiveHash && safeSessionGet(RELOAD_HASH_KEY) === effectiveHash) {
-      return;
-    }
-    hasReloaded = true;
-    reloadOnceForUpdate(effectiveHash);
-  };
+/**
+ * Triggered when user clicks "Нет" on the update banner.
+ */
+export function dismissAppUpdate(): void {
+  const hashToDismiss = currentState.hash ?? 'sw-waiting';
+  safeSessionSet(DISMISSED_HASH_KEY, hashToDismiss);
+  emitState({ available: false, hash: currentState.hash });
+}
+
+/**
+ * Registers /sw.js with updateViaCache: 'none' and checks for new builds on boot,
+ * resume, focus, reconnect, and periodically. Always asks user (Yes/No) before reloading.
+ */
+export function setupServiceWorkerUpdates(): void {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator) || isInitialized) {
+    return;
+  }
+  isInitialized = true;
+
+  let lastCheckAt = 0;
+  const hadController = Boolean(navigator.serviceWorker.controller);
 
   const checkForUpdates = async (force = false) => {
     if (typeof navigator.onLine === 'boolean' && !navigator.onLine) return;
@@ -136,10 +231,12 @@ export function setupServiceWorkerUpdates(): void {
     if (!force && now - lastCheckAt < MIN_CHECK_GAP_MS) return;
     lastCheckAt = now;
 
-    if (activeRegistration) {
+    if (activeRegistrationRef) {
       try {
-        await activeRegistration.update();
-        askWaitingWorkerToActivate(activeRegistration);
+        await activeRegistrationRef.update();
+        if (activeRegistrationRef.waiting && hadController) {
+          notifyUpdateAvailable(currentState.hash ?? 'sw-waiting');
+        }
       } catch {
         // Ignore transient offline/network failures
       }
@@ -154,37 +251,28 @@ export function setupServiceWorkerUpdates(): void {
       return;
     }
 
-    pendingServerHash = serverVersion.hash;
-
-    // Trigger SW fetch first; if an active SW takes over, controllerchange performs the reload.
-    if (activeRegistration) {
-      try {
-        await activeRegistration.update();
-        askWaitingWorkerToActivate(activeRegistration);
-      } catch {
-        // Ignore and fall back below
-      }
-      // Fallback for mobile WebViews (e.g. iOS standalone) that delay SW byte checks
-      window.setTimeout(() => {
-        if (!hasReloaded && navigator.onLine) {
-          performReload(serverVersion.hash);
-        }
-      }, 2500);
-    } else {
-      performReload(serverVersion.hash);
-    }
+    notifyUpdateAvailable(serverVersion.hash);
   };
 
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController) return;
-    performReload();
+    // Only reload automatically once the user explicitly confirmed "Да"
+    if (userAcceptedUpdate) {
+      performReload();
+    } else {
+      notifyUpdateAvailable(currentState.hash ?? 'sw-waiting');
+    }
   });
 
   navigator.serviceWorker.addEventListener('message', (event: MessageEvent) => {
     if (event.data && event.data.type === 'SW_UPDATED' && hadController) {
       const version = typeof event.data.version === 'string' ? event.data.version : '';
-      const hash = version.startsWith('baza-cache-') ? version.slice('baza-cache-'.length) : undefined;
-      performReload(hash);
+      const hash = version.startsWith('baza-cache-') ? version.slice('baza-cache-'.length) : null;
+      if (userAcceptedUpdate) {
+        performReload(hash ?? undefined);
+      } else {
+        notifyUpdateAvailable(hash ?? 'sw-waiting');
+      }
     }
   });
 
@@ -192,15 +280,18 @@ export function setupServiceWorkerUpdates(): void {
     navigator.serviceWorker
       .register('/sw.js', { updateViaCache: 'none', scope: '/' })
       .then((registration) => {
-        activeRegistration = registration;
-        askWaitingWorkerToActivate(registration);
+        activeRegistrationRef = registration;
+
+        if (registration.waiting && hadController) {
+          notifyUpdateAvailable(currentState.hash ?? 'sw-waiting');
+        }
 
         registration.addEventListener('updatefound', () => {
           const installing = registration.installing;
           if (!installing) return;
           installing.addEventListener('statechange', () => {
             if (installing.state === 'installed' && navigator.serviceWorker.controller) {
-              installing.postMessage({ type: 'SKIP_WAITING' });
+              notifyUpdateAvailable(currentState.hash ?? 'sw-waiting');
             }
           });
         });

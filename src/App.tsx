@@ -4,7 +4,12 @@ import { FLASHCARDS } from './data/flashcards';
 import type { ActiveTab, AppRoute, DisciplineSection, ExamData } from './types/exam';
 import { countQuestionStatuses } from './utils/examHelpers';
 import { buildRoutePath, parseRoute } from './utils/router';
-import { consumeJustUpdatedFlag } from './utils/swUpdater';
+import {
+  applyAppUpdate,
+  consumeJustUpdatedFlag,
+  dismissAppUpdate,
+  subscribeAppUpdate,
+} from './utils/swUpdater';
 import { pushRecentItem, readRecentItems, type RecentStudyItem } from './utils/recentHistory';
 import { useExamProgress } from './hooks/useExamProgress';
 import { SpaceBackground } from './components/SpaceBackground';
@@ -144,6 +149,7 @@ export default function App() {
   const [appUpdatedToast, setAppUpdatedToast] = useState<string | null>(() =>
     consumeJustUpdatedFlag() ? 'Приложение обновлено' : null,
   );
+  const [appUpdateAvailable, setAppUpdateAvailable] = useState<boolean>(false);
   const [readingProgress, setReadingProgress] = useState<number | null>(null);
   const [bgAnimationEnabled, setBgAnimationEnabled] = useState<boolean>(() => {
     try {
@@ -183,6 +189,12 @@ export default function App() {
     const timer = window.setTimeout(() => setAppUpdatedToast(null), 4500);
     return () => window.clearTimeout(timer);
   }, [appUpdatedToast]);
+
+  useEffect(() => {
+    return subscribeAppUpdate((state) => {
+      setAppUpdateAvailable(state.available);
+    });
+  }, []);
 
   const searchTriggerRef = useRef<HTMLElement | null>(null);
   const quizTriggerRef = useRef<HTMLElement | null>(null);
@@ -628,6 +640,9 @@ export default function App() {
       <OfflineIndicator />
 
       <UpdateToast
+        appUpdateAvailable={appUpdateAvailable}
+        onConfirmAppUpdate={applyAppUpdate}
+        onDismissAppUpdate={dismissAppUpdate}
         pendingUpdate={pendingRemoteUpdate}
         toastMessage={appUpdatedToast ?? toastMessage}
         onApplyUpdate={applyPendingRemoteUpdate}

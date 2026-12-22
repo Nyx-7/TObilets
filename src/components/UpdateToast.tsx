@@ -3,6 +3,9 @@ import { Check, RefreshCw, X } from 'lucide-react';
 import type { PendingRemoteUpdate } from '../types/exam';
 
 interface UpdateToastProps {
+  appUpdateAvailable?: boolean;
+  onConfirmAppUpdate?: () => void;
+  onDismissAppUpdate?: () => void;
   pendingUpdate: PendingRemoteUpdate | null;
   toastMessage: string | null;
   onApplyUpdate: () => void;
@@ -11,12 +14,54 @@ interface UpdateToastProps {
 }
 
 export const UpdateToast: React.FC<UpdateToastProps> = ({
+  appUpdateAvailable = false,
+  onConfirmAppUpdate,
+  onDismissAppUpdate,
   pendingUpdate,
   toastMessage,
   onApplyUpdate,
   onDismissUpdate,
   onDismissToast,
 }) => {
+  if (appUpdateAvailable && onConfirmAppUpdate && onDismissAppUpdate) {
+    return (
+      <div
+        role="alertdialog"
+        aria-live="assertive"
+        aria-label="Доступно обновление сайта"
+        className="animate-surface-in fixed inset-x-3 bottom-[74px] z-50 mx-auto max-w-md lg:bottom-5"
+      >
+        <div className="obs-glass-strong flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.16] px-4 py-3 shadow-2xl">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.10] bg-white/[0.06] text-[#FAFAFA]">
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <p className="text-xs leading-snug font-medium text-[#FAFAFA] sm:text-sm">
+              Доступно обновление сайта. Обновить сейчас?
+            </p>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={onConfirmAppUpdate}
+              className="inline-flex min-h-[38px] min-w-[60px] items-center justify-center rounded-lg bg-[#FAFAFA] px-3.5 text-xs font-semibold text-[#09090B] transition-colors hover:bg-[#E4E4E7] active:scale-[0.98]"
+            >
+              Да
+            </button>
+            <button
+              type="button"
+              onClick={onDismissAppUpdate}
+              className="inline-flex min-h-[38px] min-w-[60px] items-center justify-center rounded-lg border border-white/[0.12] bg-white/[0.04] px-3.5 text-xs font-medium text-[#D4D4D8] transition-colors hover:bg-white/[0.09] hover:text-[#FAFAFA] active:scale-[0.98]"
+            >
+              Нет
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (pendingUpdate) {
     return (
       <div

@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   isValidBuildHash,
   parseVersionPayload,
+  shouldShowUpdatePrompt,
   shouldTriggerUpdateReload,
 } from './swUpdater.ts';
 
@@ -28,4 +29,11 @@ test('shouldTriggerUpdateReload detects genuine update and prevents reload loops
   assert.equal(shouldTriggerUpdateReload('aaaaaaaaaaaa', 'bbbbbbbbbbbb', 'bbbbbbbbbbbb'), false);
   assert.equal(shouldTriggerUpdateReload('__APP_BUILD_HASH__', 'bbbbbbbbbbbb', null), false);
   assert.equal(shouldTriggerUpdateReload('aaaaaaaaaaaa', 'invalid', null), false);
+});
+
+test('shouldShowUpdatePrompt suppresses dismissed hash and allows newer builds', () => {
+  assert.equal(shouldShowUpdatePrompt('bbbbbbbbbbbb', null), true);
+  assert.equal(shouldShowUpdatePrompt('bbbbbbbbbbbb', 'bbbbbbbbbbbb'), false);
+  assert.equal(shouldShowUpdatePrompt('cccccccccccc', 'bbbbbbbbbbbb'), true);
+  assert.equal(shouldShowUpdatePrompt(null, 'bbbbbbbbbbbb'), true);
 });

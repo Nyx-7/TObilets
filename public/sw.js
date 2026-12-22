@@ -43,12 +43,7 @@ async function precacheApp(cache) {
 }
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) => precacheApp(cache))
-      .then(() => self.skipWaiting()),
-  );
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => precacheApp(cache)));
 });
 
 self.addEventListener('activate', (event) => {
