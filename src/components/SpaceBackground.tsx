@@ -3,6 +3,7 @@ import React, { useEffect, useRef } from 'react';
 interface SpaceBackgroundProps {
   animationEnabled?: boolean;
   impulseKey?: string;
+  isHome?: boolean;
 }
 
 interface Star3D {
@@ -17,6 +18,8 @@ interface Star3D {
   twinklePhase: number;
 }
 
+const MILKY_WAY_OVERSCAN = 28; // px total margin (14px per side) for smooth +-8px parallax
+
 // Deterministic pseudo-random generator for clean, uniform star distribution
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -27,6 +30,13 @@ function mulberry32(seed: number): () => number {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+// Box-Muller Gaussian sample for natural band concentration
+function gaussianRand(rng: () => number): number {
+  const u1 = Math.max(1e-6, rng());
+  const u2 = rng();
+  return Math.sqrt(-2 * Math.log(u1)) * Math.cos(Math.PI * 2 * u2);
 }
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
@@ -40,6 +50,13 @@ function pickStarColor(rng: () => number): string {
   if (r < 0.80) return '#FFFFFF';
   if (r < 0.92) return '#E2E8F0';
   return '#F5F5F0';
+}
+
+function pickDustStarColor(rng: () => number): string {
+  const r = rng();
+  if (r < 0.75) return '#FFFFFF';
+  if (r < 0.90) return '#DCE4F0';
+  return '#F5EFE4';
 }
 
 function buildStars3D(width: number): Star3D[] {
@@ -66,11 +83,199 @@ function buildStars3D(width: number): Star3D[] {
   return stars;
 }
 
+/**
+ * Renders one large, crystal-clear, monochrome Milky Way band 1:1 in native
+ * physical pixels (zero sprite upscaling, zero pixelation on 2K monitors).
+ */
+function renderMilkyWayFullRes(canvas: HTMLCanvasElement, vw: number, vh: number, dpr: number): void {
+  const w = vw + MILKY_WAY_OVERSCAN;
+  const h = vh + MILKY_WAY_OVERSCAN;
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  canvas.style.width = `${w}px`;
+  canvas.style.height = `${h}px`;
+
+  const ctx = canvas.getContext('2d', { alpha: true });
+  if (!ctx) return;
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const rng = mulberry32(420719);
+  const diag = Math.hypot(w, h);
+
+  // Diagonal axis at ~-28deg (bottom-left to top-right) passing near (62%, 44%)
+  const angle = (-28 * Math.PI) / 180;
+  const ux = Math.cos(angle);
+  const uy = Math.sin(angle);
+  const nx = -uy;
+  const ny = ux;
+  const bulgeX = w * 0.62;
+  const bulgeY = h * 0.44;
+  const halfLen = diag * 0.66;
+
+  // Helper returning a smooth slightly curved point along the galactic plane
+  const bandPoint = (t: number, lateral: number): { x: number; y: number } => {
+    const s = (t - 0.5) * 2 * halfLen;
+    const curve = Math.sin(t * Math.PI * 1.15 - 0.35) * (Math.min(w, h) * 0.045);
+    return {
+      x: bulgeX + ux * s + nx * (curve + lateral),
+      y: bulgeY + uy * s + ny * (curve + lateral),
+    };
+  };
+
+  // Layer A: Ultra-smooth overlapping optical glow (warm silver-cream core -> ash -> deep slate)
+  const bandNodes = 18;
+  const baseRadius = Math.max(w, h) * 0.19;
+  for (let i = 0; i < bandNodes; i += 1) {
+    const t = i / (bandNodes - 1);
+    const distFromCore = Math.abs(t - 0.5) * 2;
+    const coreWeight = Math.exp(-distFromCore * distFromCore * 2.2);
+    const p = bandPoint(t, (rng() - 0.5) * baseRadius * 0.24);
+    const r = baseRadius * (0.72 + coreWeight * 0.58 + rng() * 0.18);
+
+    const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+    const aCore = 0.032 + coreWeight * 0.068;
+    const aMid = 0.02 + coreWeight * 0.036;
+    const aOuter = 0.01 + coreWeight * 0.016;
+    grad.addColorStop(0, `rgba(238, 236, 232, ${aCore.toFixed(4)})`);
+    grad.addColorStop(0.32, `rgba(180, 190, 210, ${aMid.toFixed(4)})`);
+    grad.addColorStop(0.68, `rgba(100, 115, 145, ${aOuter.toFixed(4)})`);
+    grad.addColorStop(1, 'rgba(100, 115, 145, 0)');
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Soft wide halo around the galactic bulge itself for cinematic framing
+  const coreHaloR = Math.max(w, h) * 0.34;
+  const coreHalo = ctx.createRadialGradient(bulgeX, bulgeY, 0, bulgeX, bulgeY, coreHaloR);
+  coreHalo.addColorStop(0, 'rgba(238, 236, 232, 0.065)');
+  coreHalo.addColorStop(0.42, 'rgba(180, 190, 210, 0.028)');
+  coreHalo.addColorStop(1, 'rgba(100, 115, 145, 0)');
+  ctx.fillStyle = coreHalo;
+  ctx.beginPath();
+  ctx.arc(bulgeX, bulgeY, coreHaloR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Layer B: Organic dark dust lanes (Great Rift) cutting the glow into two natural arms
+  // Carved softly with destination-out so underlying 3D stars & black sky stay pristine
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-out';
+  const riftCount = 14;
+  for (let i = 0; i < riftCount; i += 1) {
+    const t = 0.04 + (i / (riftCount - 1)) * 0.92 + (rng() - 0.5) * 0.055;
+    const wave = Math.sin(t * 9.5 + 0.7) * (Math.min(w, h) * 0.032);
+    const lateral = wave + (rng() - 0.5) * (Math.min(w, h) * 0.095);
+    const p = bandPoint(t, lateral);
+    const rx = baseRadius * (0.44 + rng() * 0.42);
+    const ry = baseRadius * (0.18 + rng() * 0.20);
+    const alpha = 0.34 + rng() * 0.32;
+    const rot = angle + (rng() - 0.5) * 0.38;
+
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(rot);
+    ctx.scale(1, ry / rx);
+    const dustGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+    dustGrad.addColorStop(0, `rgba(0, 0, 0, ${alpha.toFixed(3)})`);
+    dustGrad.addColorStop(0.5, `rgba(0, 0, 0, ${(alpha * 0.44).toFixed(3)})`);
+    dustGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = dustGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, rx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+
+  // Soft irregular star clouds along the edges of the rift for organic astrophotography richness
+  for (let i = 0; i < 10; i += 1) {
+    const t = 0.14 + (i / 9) * 0.72 + (rng() - 0.5) * 0.04;
+    const side = i % 2 === 0 ? 1 : -1;
+    const p = bandPoint(t, side * (Math.min(w, h) * (0.045 + rng() * 0.045)));
+    const r = baseRadius * (0.34 + rng() * 0.28);
+    const knot = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+    const a = 0.025 + rng() * 0.028;
+    knot.addColorStop(0, `rgba(232, 232, 236, ${a.toFixed(4)})`);
+    knot.addColorStop(0.45, `rgba(170, 180, 200, ${(a * 0.45).toFixed(4)})`);
+    knot.addColorStop(1, 'rgba(100, 115, 145, 0)');
+    ctx.fillStyle = knot;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Subtle dark dust veil along the wavy center rift for natural contrast depth
+  for (let i = 0; i < 7; i += 1) {
+    const t = 0.16 + (i / 6) * 0.68;
+    const wave = Math.sin(t * 9.5 + 0.7) * (Math.min(w, h) * 0.028);
+    const p = bandPoint(t, wave + (rng() - 0.5) * 28);
+    const rx = baseRadius * (0.45 + rng() * 0.28);
+    const ry = baseRadius * (0.14 + rng() * 0.12);
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(angle + (rng() - 0.5) * 0.28);
+    ctx.scale(1, ry / rx);
+    const veil = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+    veil.addColorStop(0, 'rgba(4, 4, 6, 0.28)');
+    veil.addColorStop(1, 'rgba(4, 4, 6, 0)');
+    ctx.fillStyle = veil;
+    ctx.beginPath();
+    ctx.arc(0, 0, rx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Layer C: Dense micro-star dust field (1400-2200 razor-sharp subpixel points, 1:1 native res)
+  const microCount = vw >= 1800 ? 2200 : vw >= 1200 ? 1850 : vw >= 768 ? 1500 : 1100;
+  const spread = Math.min(w, h) * 0.145;
+
+  for (let i = 0; i < microCount; i += 1) {
+    // Bias stars slightly closer to the galactic core bulge
+    const tRaw = rng();
+    const coreBias = Math.sin((tRaw - 0.5) * Math.PI) * 0.12;
+    const t = Math.max(-0.08, Math.min(1.08, tRaw - coreBias));
+    const lateral = gaussianRand(rng) * spread * (0.65 + (1 - Math.abs(t - 0.5)) * 0.55);
+    const p = bandPoint(t, lateral);
+
+    if (p.x < -2 || p.x > w + 2 || p.y < -2 || p.y > h + 2) continue;
+
+    // Naturally attenuate micro-stars inside the narrow central dark rift lane
+    const inRift = Math.exp(-Math.pow(lateral / (spread * 0.22), 2));
+    const riftFade = 1 - inRift * (0.35 + 0.3 * Math.sin(t * 14.0 + 0.9) * Math.sin(t * 5.2));
+    const edgeFade = Math.exp(-Math.pow(lateral / (spread * 1.95), 2));
+    const coreBoost = 0.65 + 0.55 * Math.exp(-Math.pow((t - 0.5) * 2.4, 2));
+
+    const alpha = Math.min(
+      0.48,
+      Math.max(0.06, (0.06 + Math.pow(rng(), 2.1) * 0.42) * edgeFade * coreBoost * riftFade),
+    );
+    const size = 0.35 + Math.pow(rng(), 2.4) * 0.85; // ~0.25-0.75px logical radius
+
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = pickDustStarColor(rng);
+    if (size <= 0.72) {
+      ctx.fillRect(p.x - size * 0.5, p.y - size * 0.5, size, size);
+    } else {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, size * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  ctx.globalAlpha = 1;
+}
+
 export const SpaceBackground: React.FC<SpaceBackgroundProps> = ({
   animationEnabled = true,
   impulseKey = '',
+  isHome = false,
 }) => {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const milkyWayRef = useRef<HTMLCanvasElement>(null);
+  const starsRef = useRef<HTMLCanvasElement>(null);
   const animationEnabledRef = useRef<boolean>(animationEnabled);
   const impulseBoostRef = useRef<number>(0);
 
@@ -83,8 +288,36 @@ export const SpaceBackground: React.FC<SpaceBackgroundProps> = ({
     impulseBoostRef.current = 0.35;
   }, [impulseKey]);
 
+  // Full-resolution 1:1 Milky Way canvas (regenerated once on mount and debounced resize)
   useEffect(() => {
-    const canvas = canvasRef.current;
+    const mwCanvas = milkyWayRef.current;
+    if (!mwCanvas) return;
+
+    const rebuild = () => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      renderMilkyWayFullRes(mwCanvas, vw, vh, dpr);
+    };
+
+    rebuild();
+
+    let resizeTimer = 0;
+    const onResize = () => {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(rebuild, 200);
+    };
+
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => {
+      window.clearTimeout(resizeTimer);
+      window.removeEventListener('resize', onResize);
+    };
+  }, []);
+
+  // Foreground crisp 3D Z-axis stars + ultra-subtle GPU parallax on Milky Way layer
+  useEffect(() => {
+    const canvas = starsRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) return;
@@ -107,9 +340,7 @@ export const SpaceBackground: React.FC<SpaceBackgroundProps> = ({
     let rafId = 0;
     let lastTime = performance.now();
     let hidden = document.hidden;
-    let respawnSeed = 918273;
-
-    const nextRand = mulberry32(respawnSeed);
+    const nextRand = mulberry32(918273);
 
     const resize = () => {
       width = window.innerWidth;
@@ -138,6 +369,16 @@ export const SpaceBackground: React.FC<SpaceBackgroundProps> = ({
 
         if (impulseBoostRef.current > 0) {
           impulseBoostRef.current = Math.max(0, impulseBoostRef.current - dt);
+        }
+
+        // Ultra-subtle parallax (+-8px) on distant Milky Way layer for rich 3D depth
+        const mwCanvas = milkyWayRef.current;
+        if (mwCanvas) {
+          const breatheX = Math.sin(nowSec * 0.11) * 1.4;
+          const breatheY = Math.cos(nowSec * 0.08) * 1.0;
+          const px = -camX * 8 + breatheX;
+          const py = -camY * 6 + breatheY;
+          mwCanvas.style.transform = `translate3d(${px.toFixed(2)}px, ${py.toFixed(2)}px, 0)`;
         }
       }
 
@@ -277,10 +518,20 @@ export const SpaceBackground: React.FC<SpaceBackgroundProps> = ({
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#040406]"
       style={{
         backgroundImage:
-          'radial-gradient(ellipse 75% 45% at 50% 0%, rgba(255, 255, 255, 0.025) 0%, rgba(255, 255, 255, 0) 100%)',
+          'radial-gradient(ellipse 75% 45% at 50% 0%, rgba(255, 255, 255, 0.022) 0%, rgba(255, 255, 255, 0) 100%)',
       }}
     >
-      <canvas ref={canvasRef} className="block h-full w-full" />
+      {/* Distant 1:1 full-res Milky Way band: bright on Home, subdued 30% inside reading */}
+      <canvas
+        ref={milkyWayRef}
+        className="absolute -top-[14px] -left-[14px] block will-change-transform"
+        style={{
+          opacity: isHome ? 0.96 : 0.3,
+          transition: 'opacity 500ms ease',
+        }}
+      />
+      {/* Foreground crisp 3D Z-axis starfield */}
+      <canvas ref={starsRef} className="relative block h-full w-full" />
     </div>
   );
 };

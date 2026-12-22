@@ -1,0 +1,248 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ArrowRight, Search, X } from 'lucide-react';
+import type { DisciplineMeta, DisciplineSection } from '../types/exam';
+
+interface DisciplinesMenuProps {
+  isOpen: boolean;
+  disciplines: DisciplineMeta[];
+  activeDisciplineId: string | null;
+  onSelectDiscipline: (disciplineId: string, section: DisciplineSection) => void;
+  onClose: () => void;
+  /** Optional anchor ref on desktop to ignore pointerdown on the trigger button itself */
+  anchorRef?: React.RefObject<HTMLElement | null>;
+}
+
+/**
+ * Monochrome glass Disciplines selector:
+ * - Desktop (md+): crisp floating dropdown panel (`w-[380px] max-w-md`)
+ * - Mobile (< md): accessible full-width bottom-sheet portaled to document.body
+ */
+export const DisciplinesMenu: React.FC<DisciplinesMenuProps> = ({
+  isOpen,
+  disciplines,
+  activeDisciplineId,
+  onSelectDiscipline,
+  onClose,
+  anchorRef,
+}) => {
+  const [filterQuery, setFilterQuery] = useState<string>('');
+  const panelRef = useRef<HTMLDivElement>(null);
+  const mobileSheetRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  const activeDisciplines = useMemo(
+    () => disciplines.filter((d) => d.status === 'active'),
+    [disciplines],
+  );
+  const showFilter = activeDisciplines.length > 3;
+
+  const filteredDisciplines = useMemo(() => {
+    const q = filterQuery.trim().toLowerCase();
+    if (!q) return activeDisciplines;
+    return activeDisciplines.filter(
+      (d) =>
+        d.code.toLowerCase().includes(q) ||
+        d.title.toLowerCase().includes(q) ||
+        (d.teacher && d.teacher.toLowerCase().includes(q)),
+    );
+  }, [activeDisciplines, filterQuery]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setFilterQuery('');
+      return;
+    }
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+      }
+    };
+
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (anchorRef?.current && anchorRef.current.contains(target)) {
+        return;
+      }
+      if (panelRef.current && panelRef.current.contains(target)) {
+        return;
+      }
+      if (mobileSheetRef.current && mobileSheetRef.current.contains(target)) {
+        return;
+      }
+      onClose();
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    document.addEventListener('pointerdown', onPointerDown);
+    if (showFilter) {
+      requestAnimationFrame(() => searchRef.current?.focus());
+    }
+
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [isOpen, onClose, anchorRef, showFilter]);
+
+  if (!isOpen) {
+    return null;
+  }
+
+  const listContent = (
+    <>
+      {showFilter && (
+        <div className="border-b border-white/[0.08] p-2.5">
+          <div className="flex h-10 items-center gap-2 rounded-lg border border-white/[0.10] bg-white/[0.04] px-3">
+            <Search className="h-4 w-4 shrink-0 text-[#71717A]" aria-hidden="true" />
+            <input
+              ref={searchRef}
+              type="text"
+              value={filterQuery}
+              onChange={(e) => setFilterQuery(e.target.value)}
+              placeholder="Найти дисциплину..."
+              aria-label="Фильтр дисциплин"
+              className="w-full min-w-0 bg-transparent text-xs text-[#FAFAFA] placeholder-[#71717A] focus:outline-none sm:text-sm"
+            />
+            {filterQuery && (
+              <button
+                type="button"
+                onClick={() => setFilterQuery('')}
+                aria-label="Очистить фильтр"
+                className="text-[#71717A] hover:text-[#FAFAFA]"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div className="space-scroll max-h-[60vh] overflow-y-auto p-1.5">
+        {filteredDisciplines.length === 0 ? (
+          <p className="px-3 py-6 text-center text-xs text-[#A1A1AA]">
+            По запросу «{filterQuery}» ничего не найдено
+          </p>
+        ) : (
+          <ul className="space-y-1">
+            {filteredDisciplines.map((disc) => {
+              const isCurrent = activeDisciplineId === disc.id;
+              return (
+                <li key={disc.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectDiscipline(disc.id, 'topics');
+                      onClose();
+                    }}
+                    className={`group relative flex min-h-[56px] w-full items-start justify-between gap-3 rounded-lg px-3.5 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
+                      isCurrent
+                        ? 'bg-white/[0.08] text-[#FAFAFA]'
+                        : 'text-[#E4E4E7] hover:bg-white/[0.055]'
+                    }`}
+                  >
+                    {isCurrent && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-2.5 bottom-2.5 left-0 w-[2px] rounded-full bg-[#FAFAFA]"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-[11px] font-medium text-[#FAFAFA]">
+                          {disc.code}
+                        </span>
+                        {disc.teacher && (
+                          <span className="text-[11px] text-[#71717A]">
+                            {disc.teacher}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 text-sm leading-snug font-medium text-[#FAFAFA]">
+                        {disc.title}
+                      </p>
+                      <p className="mt-1.5 font-mono text-[11px] text-[#A1A1AA] tabular-nums">
+                        {disc.stats.topics} тем · {disc.stats.practices} ПР · {disc.stats.labs} ЛР ·{' '}
+                        {disc.stats.questions} билетов
+                      </p>
+                    </div>
+                    <ArrowRight
+                      className="mt-1 h-4 w-4 shrink-0 text-[#71717A] transition-transform group-hover:translate-x-0.5 group-hover:text-[#FAFAFA]"
+                      aria-hidden="true"
+                    />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+
+      <div className="border-t border-white/[0.07] px-3.5 py-2.5">
+        <p className="text-[11px] text-[#71717A]">
+          Новые дисциплины добавляются по мере наполнения
+        </p>
+      </div>
+    </>
+  );
+
+  const mobileSheet = (
+    <div
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-end bg-black/70 backdrop-blur-sm md:hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Выбор дисциплины"
+    >
+      <div
+        ref={mobileSheetRef}
+        className="animate-surface-in w-full overflow-hidden rounded-t-2xl border-t border-white/[0.14] bg-[#0B0B0F]/95 shadow-2xl backdrop-blur-2xl"
+      >
+        <div className="flex justify-center pt-2.5 pb-1" aria-hidden="true">
+          <span className="h-1 w-9 rounded-full bg-white/20" />
+        </div>
+        <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-2.5">
+          <span className="font-display text-sm font-semibold text-[#FAFAFA]">
+            Дисциплины
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Закрыть список дисциплин"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#A1A1AA] hover:bg-white/[0.06] hover:text-[#FAFAFA]"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+        {listContent}
+        <div className="h-[env(safe-area-inset-bottom,0px)]" />
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      {/* Desktop / Tablet dropdown panel */}
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-label="Выбор дисциплины"
+        className="animate-surface-in hidden w-[380px] max-w-md overflow-hidden rounded-xl border border-white/[0.12] bg-[#0B0B0F]/96 shadow-2xl backdrop-blur-2xl md:absolute md:top-[calc(100%+8px)] md:left-0 md:z-50 md:block"
+      >
+        <div className="flex items-center justify-between border-b border-white/[0.07] px-3.5 py-2.5">
+          <span className="font-mono text-[11px] font-medium tracking-wider text-[#A1A1AA] uppercase">
+            Дисциплины
+          </span>
+          <span className="font-mono text-[10px] text-[#71717A] tabular-nums">
+            {activeDisciplines.length}
+          </span>
+        </div>
+        {listContent}
+      </div>
+
+      {/* Mobile bottom-sheet (< md) portaled out of sticky backdrop-blur header */}
+      {typeof document !== 'undefined' ? createPortal(mobileSheet, document.body) : null}
+    </>
+  );
+};

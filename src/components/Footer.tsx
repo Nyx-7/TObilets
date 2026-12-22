@@ -27,8 +27,8 @@ export const Footer: React.FC<FooterProps> = ({
     syncState === 'error' ? 'bg-[#F87171]' : 'bg-[#34D399]';
 
   return (
-    <footer className="mt-auto w-full border-t border-white/[0.08] bg-[#09090B]/60 backdrop-blur-md">
-      <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+    <footer className="mt-auto w-full border-t border-white/[0.06] bg-transparent">
+      <div className="mx-auto flex w-full flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8 xl:px-10">
         {/* Left: mini logo + concise tagline */}
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#A1A1AA]">
           <span className="inline-flex items-center gap-1.5 font-medium text-[#FAFAFA]">
@@ -50,7 +50,7 @@ export const Footer: React.FC<FooterProps> = ({
           <span aria-hidden="true" className="text-white/20">
             ·
           </span>
-          <span>Учебная база знаний · Офлайн PWA</span>
+          <span>Офлайн PWA</span>
         </div>
 
         {/* Right: concise action links + status */}
@@ -70,7 +70,7 @@ export const Footer: React.FC<FooterProps> = ({
             Синхронизация
           </button>
           <InstallPwaButton variant="link" />
-          <span className="inline-flex items-center gap-1.5 text-[#A1A1AA]">
+          <span className="inline-flex items-center gap-1.5 text-[#71717A]">
             <span className={`h-1.5 w-1.5 rounded-full ${dotClass}`} aria-hidden="true" />
             <span>{statusText}</span>
           </span>

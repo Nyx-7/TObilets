@@ -7,7 +7,7 @@ import { HighlightedText } from './ContentRenderer';
 
 interface SearchOverlayProps {
   isOpen: boolean;
-  data: ExamData;
+  data: ExamData | null;
   onClose: () => void;
   onSelectQuestion: (questionId: string, highlightQuery: string) => void;
   onSelectTopic: (topicId: string, highlightQuery: string) => void;
@@ -54,7 +54,10 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
     }
   }, [isOpen, onClose, triggerRef]);
 
-  const results = useMemo(() => searchExamData(data, query), [data, query]);
+  const results = useMemo(
+    () => (data ? searchExamData(data, query) : { questions: [], topics: [] }),
+    [data, query],
+  );
   const totalResults = results.questions.length + results.topics.length;
 
   if (!isOpen) {
@@ -136,6 +139,11 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
                   </button>
                 ))}
               </div>
+            </div>
+          ) : !data ? (
+            <div className="flex flex-col items-center justify-center gap-2.5 py-10 text-center">
+              <div className="h-6 w-6 animate-spin rounded-full border-2 border-white/15 border-t-[#FAFAFA]" />
+              <p className="text-xs text-[#A1A1AA]">Загрузка базы материалов...</p>
             </div>
           ) : totalResults === 0 ? (
             <div className="py-10 text-center">

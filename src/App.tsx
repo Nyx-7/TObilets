@@ -5,6 +5,7 @@ import type { ActiveTab, AppRoute, DisciplineSection, ExamData } from './types/e
 import { countQuestionStatuses } from './utils/examHelpers';
 import { buildRoutePath, parseRoute } from './utils/router';
 import { consumeJustUpdatedFlag } from './utils/swUpdater';
+import { pushRecentItem, readRecentItems, type RecentStudyItem } from './utils/recentHistory';
 import { useExamProgress } from './hooks/useExamProgress';
 import { SpaceBackground } from './components/SpaceBackground';
 import { Header } from './components/Header';
@@ -123,6 +124,8 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
   const [quizOpen, setQuizOpen] = useState<boolean>(false);
   const [syncOpen, setSyncOpen] = useState<boolean>(false);
+  const [disciplinesMenuOpen, setDisciplinesMenuOpen] = useState<boolean>(false);
+  const [recentItems, setRecentItems] = useState<RecentStudyItem[]>(() => readRecentItems());
   const [welcomeOpen, setWelcomeOpen] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     try {
@@ -130,7 +133,10 @@ export default function App() {
       if (params.has('sync') || params.has('code')) {
         return false;
       }
-      return window.localStorage.getItem('folio_welcome_seen') !== '1';
+      return (
+        window.localStorage.getItem('studium_welcome_seen') !== '1' &&
+        window.localStorage.getItem('folio_welcome_seen') !== '1'
+      );
     } catch {
       return false;
     }
@@ -151,7 +157,7 @@ export default function App() {
   const handleWelcomeStart = useCallback(() => {
     setWelcomeOpen(false);
     try {
-      window.localStorage.setItem('folio_welcome_seen', '1');
+      window.localStorage.setItem('studium_welcome_seen', '1');
     } catch {
       // ignore storage errors in private mode
     }
@@ -227,6 +233,43 @@ export default function App() {
     }
   }, [route, setLastStudyRoute]);
 
+  // Track last 2-3 viewed topics/tickets for quiet "Недавнее" line on Home
+  useEffect(() => {
+    if (
+      route.page !== 'discipline' ||
+      !route.disciplineId ||
+      !route.itemId ||
+      (route.section !== 'topics' && route.section !== 'tickets') ||
+      !activeData
+    ) {
+      return;
+    }
+
+    let title = '';
+    if (route.section === 'topics') {
+      const topic = activeData.topics.find((t) => t.id === route.itemId);
+      if (topic) title = topic.title;
+    } else {
+      const q = activeData.questions.find((item) => item.id === route.itemId);
+      if (q) title = `Билет #${String(q.number).padStart(2, '0')} ${q.title}`;
+    }
+
+    if (!title) return;
+    const path = buildRoutePath(route);
+    setRecentItems((prev) =>
+      pushRecentItem(
+        prev,
+        {
+          path,
+          disciplineCode: activeDiscipline.code,
+          section: route.section as 'topics' | 'tickets',
+          title,
+        },
+        consent === 'accepted',
+      ),
+    );
+  }, [route, activeData, activeDiscipline.code, consent]);
+
   const activeTab: ActiveTab =
     route.page === 'home'
       ? 'home'
@@ -253,9 +296,23 @@ export default function App() {
     };
   }, [activeData, questionStatuses, activeDiscipline]);
 
-  const anyModalOpen = searchOpen || quizOpen || syncOpen || welcomeOpen;
+  const anyModalOpen = searchOpen || quizOpen || syncOpen || welcomeOpen || disciplinesMenuOpen;
 
-  // Global keyboard shortcuts: Ctrl/Cmd+K, '/', and 'F' (Focus Mode in Tickets)
+  const openGlobalSearch = useCallback(
+    (el: HTMLElement | null) => {
+      searchTriggerRef.current = el;
+      setQuizOpen(false);
+      setSyncOpen(false);
+      setDisciplinesMenuOpen(false);
+      if (!activeData) {
+        void loadDisciplineData(activeDisciplineId);
+      }
+      setSearchOpen(true);
+    },
+    [activeData, activeDisciplineId, loadDisciplineData],
+  );
+
+  // Global keyboard shortcuts: Ctrl/Cmd+K, '/', and 'F' (Focus Mode in Tickets/Topics)
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -268,17 +325,14 @@ export default function App() {
       );
 
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        if (activeTab === 'home') return;
         event.preventDefault();
-        setQuizOpen(false);
-        setSyncOpen(false);
-        setSearchOpen(true);
+        openGlobalSearch(searchTriggerRef.current);
         return;
       }
 
-      if (event.key === '/' && !isEditable && !anyModalOpen && activeTab !== 'home') {
+      if (event.key === '/' && !isEditable && !anyModalOpen) {
         event.preventDefault();
-        setSearchOpen(true);
+        openGlobalSearch(searchTriggerRef.current);
         return;
       }
 
@@ -298,7 +352,7 @@ export default function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [anyModalOpen, activeTab, toggleFocusMode]);
+  }, [anyModalOpen, activeTab, toggleFocusMode, openGlobalSearch]);
 
   const handleTabChange = useCallback(
     (tab: ActiveTab) => {
@@ -431,11 +485,21 @@ export default function App() {
 
   return (
     <>
-      <SpaceBackground animationEnabled={bgAnimationEnabled} impulseKey={impulseKey} />
+      <SpaceBackground
+        animationEnabled={bgAnimationEnabled}
+        impulseKey={impulseKey}
+        isHome={activeTab === 'home'}
+      />
       <div className="relative z-10 flex min-h-screen flex-col bg-transparent">
       <Header
         activeTab={activeTab}
+        disciplines={DISCIPLINES}
+        activeDisciplineId={activeDisciplineId}
         activeDisciplineCode={activeDiscipline.code}
+        disciplinesMenuOpen={disciplinesMenuOpen}
+        onToggleDisciplinesMenu={() => setDisciplinesMenuOpen((prev) => !prev)}
+        onCloseDisciplinesMenu={() => setDisciplinesMenuOpen(false)}
+        onSelectDiscipline={handleOpenDiscipline}
         onSelectTab={handleTabChange}
         totalQuestions={counts.total}
         totalTopics={activeData?.topics.length ?? activeDiscipline.stats.topics}
@@ -448,16 +512,12 @@ export default function App() {
         bgAnimationEnabled={bgAnimationEnabled}
         onToggleBgAnimation={handleToggleBgAnimation}
         readingProgress={activeTab === 'topics' || activeTab === 'questions' ? readingProgress : null}
-        onOpenSearch={(el) => {
-          searchTriggerRef.current = el;
-          setQuizOpen(false);
-          setSyncOpen(false);
-          setSearchOpen(true);
-        }}
+        onOpenSearch={openGlobalSearch}
         onOpenSync={(el) => {
           syncTriggerRef.current = el;
           setSearchOpen(false);
           setQuizOpen(false);
+          setDisciplinesMenuOpen(false);
           setSyncOpen(true);
         }}
       />
@@ -465,21 +525,26 @@ export default function App() {
       <main className="flex flex-1 flex-col">
         {activeTab === 'home' && (
           <HomeView
-            disciplines={DISCIPLINES}
+            defaultDiscipline={activeDiscipline}
             lastStudyRoute={lastStudyRoute}
+            recentItems={recentItems}
             syncId={syncId}
             syncState={syncState}
             onNavigatePath={navigateByPath}
             onOpenDiscipline={handleOpenDiscipline}
+            onOpenDisciplinesMenu={() => setDisciplinesMenuOpen(true)}
+            onOpenSearch={openGlobalSearch}
             onOpenSync={() => {
               setSearchOpen(false);
               setQuizOpen(false);
+              setDisciplinesMenuOpen(false);
               setSyncOpen(true);
             }}
             onOpenWelcome={() => {
               setSearchOpen(false);
               setQuizOpen(false);
               setSyncOpen(false);
+              setDisciplinesMenuOpen(false);
               setWelcomeOpen(true);
             }}
           />
@@ -592,16 +657,14 @@ export default function App() {
         onSessionOnly={handleWelcomeSessionOnly}
       />
 
-      {activeTab !== 'home' && activeData && (
-        <SearchOverlay
-          isOpen={searchOpen}
-          data={activeData}
-          onClose={() => setSearchOpen(false)}
-          onSelectQuestion={handleOpenQuestion}
-          onSelectTopic={handleOpenTopic}
-          triggerRef={searchTriggerRef}
-        />
-      )}
+      <SearchOverlay
+        isOpen={searchOpen}
+        data={activeData}
+        onClose={() => setSearchOpen(false)}
+        onSelectQuestion={handleOpenQuestion}
+        onSelectTopic={handleOpenTopic}
+        triggerRef={searchTriggerRef}
+      />
 
       <RandomQuizModal
         isOpen={quizOpen}

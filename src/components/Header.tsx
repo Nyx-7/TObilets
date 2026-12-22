@@ -1,22 +1,37 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
+  ChevronDown,
   Cloud,
   CloudOff,
   FileText,
+  Library,
   Search,
   SlidersHorizontal,
   Sparkles,
   Star,
 } from 'lucide-react';
-import type { ActiveTab, FontSizeOption, SyncState } from '../types/exam';
+import type {
+  ActiveTab,
+  DisciplineMeta,
+  DisciplineSection,
+  FontSizeOption,
+  SyncState,
+} from '../types/exam';
 import { BrandLogo } from './BrandLogo';
+import { DisciplinesMenu } from './DisciplinesMenu';
 import { FontSizeControl } from './FontSizeControl';
 import { InstallPwaButton } from './InstallPwaButton';
 
 interface HeaderProps {
   activeTab: ActiveTab;
+  disciplines: DisciplineMeta[];
+  activeDisciplineId: string | null;
   activeDisciplineCode: string | null;
+  disciplinesMenuOpen: boolean;
+  onToggleDisciplinesMenu: () => void;
+  onCloseDisciplinesMenu: () => void;
+  onSelectDiscipline: (disciplineId: string, section: DisciplineSection) => void;
   onSelectTab: (tab: ActiveTab) => void;
   totalQuestions: number;
   totalTopics: number;
@@ -45,7 +60,13 @@ const DISCIPLINE_TABS: Array<{
 
 export const Header: React.FC<HeaderProps> = ({
   activeTab,
+  disciplines,
+  activeDisciplineId,
   activeDisciplineCode,
+  disciplinesMenuOpen,
+  onToggleDisciplinesMenu,
+  onCloseDisciplinesMenu,
+  onSelectDiscipline,
   onSelectTab,
   totalQuestions,
   totalTopics,
@@ -64,6 +85,7 @@ export const Header: React.FC<HeaderProps> = ({
   const searchBtnRef = useRef<HTMLButtonElement>(null);
   const mobileSearchBtnRef = useRef<HTMLButtonElement>(null);
   const syncBtnRef = useRef<HTMLButtonElement>(null);
+  const disciplinesBtnRef = useRef<HTMLButtonElement>(null);
   const settingsWrapRef = useRef<HTMLDivElement>(null);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
 
@@ -109,16 +131,61 @@ export const Header: React.FC<HeaderProps> = ({
       <div
         className={`flex h-full w-full items-center gap-2 px-3 sm:px-5 lg:px-6 xl:px-8 2xl:px-10 ${
           isHome
-            ? 'mx-auto max-w-[1160px] justify-between lg:px-8'
-            : 'justify-between lg:flex lg:gap-4 min-[1680px]:grid min-[1680px]:grid-cols-[1fr_minmax(320px,460px)_1fr]'
+            ? 'justify-between'
+            : 'justify-between lg:flex lg:gap-4 min-[1680px]:grid min-[1680px]:grid-cols-[1fr_minmax(300px,440px)_1fr]'
         }`}
       >
-        {/* Left: BrandLogo + discipline-scoped desktop tabs */}
-        <div className="flex shrink-0 items-center gap-3 lg:gap-4 xl:gap-5">
-          <BrandLogo
-            disciplineCode={isHome ? null : activeDisciplineCode}
-            onClick={() => onSelectTab('home')}
-          />
+        {/* Left: BrandLogo + Disciplines dropdown + discipline tabs */}
+        <div className="flex shrink-0 items-center gap-2.5 sm:gap-3 lg:gap-4">
+          <BrandLogo disciplineCode={null} onClick={() => onSelectTab('home')} />
+
+          {/* Disciplines trigger + floating dropdown / mobile bottom-sheet */}
+          <div className="relative">
+            <button
+              ref={disciplinesBtnRef}
+              type="button"
+              onClick={() => {
+                setSettingsOpen(false);
+                onToggleDisciplinesMenu();
+              }}
+              aria-expanded={disciplinesMenuOpen}
+              aria-haspopup="dialog"
+              aria-label="Открыть меню дисциплин"
+              className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] sm:px-3 ${
+                disciplinesMenuOpen
+                  ? 'border-white/[0.24] bg-white/[0.10] text-[#FAFAFA]'
+                  : 'border-white/[0.10] bg-white/[0.03] text-[#D4D4D8] hover:border-white/[0.20] hover:bg-white/[0.07] hover:text-[#FAFAFA]'
+              }`}
+            >
+              <Library className="h-3.5 w-3.5 shrink-0 text-[#A1A1AA]" aria-hidden="true" />
+              <span className="hidden sm:inline">Дисциплины</span>
+              {!isHome && activeDisciplineCode && (
+                <>
+                  <span aria-hidden="true" className="hidden text-white/20 md:inline">
+                    ·
+                  </span>
+                  <span className="hidden font-mono text-[11px] text-[#FAFAFA] md:inline">
+                    {activeDisciplineCode}
+                  </span>
+                </>
+              )}
+              <ChevronDown
+                className={`h-3.5 w-3.5 shrink-0 text-[#71717A] transition-transform ${
+                  disciplinesMenuOpen ? 'rotate-180 text-[#FAFAFA]' : ''
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+
+            <DisciplinesMenu
+              isOpen={disciplinesMenuOpen}
+              disciplines={disciplines}
+              activeDisciplineId={isHome ? null : activeDisciplineId}
+              onSelectDiscipline={onSelectDiscipline}
+              onClose={onCloseDisciplinesMenu}
+              anchorRef={disciplinesBtnRef}
+            />
+          </div>
 
           {!isHome && (
             <nav aria-label="Разделы дисциплины" className="hidden items-center lg:flex">
@@ -178,11 +245,11 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onOpenSearch(searchBtnRef.current)}
               aria-label="Открыть поиск (Ctrl+K)"
               title="Поиск по материалам дисциплины (Ctrl+K или /)"
-              className="inline-flex h-9 w-full max-w-[460px] items-center justify-between gap-3 rounded-lg border border-white/[0.11] bg-white/[0.035] px-3 text-xs text-[#A1A1AA] transition-colors hover:border-white/[0.22] hover:bg-white/[0.065] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.99]"
+              className="inline-flex h-9 w-full max-w-[440px] items-center justify-between gap-3 rounded-lg border border-white/[0.11] bg-white/[0.035] px-3 text-xs text-[#A1A1AA] transition-colors hover:border-white/[0.22] hover:bg-white/[0.065] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.99]"
             >
               <span className="inline-flex min-w-0 items-center gap-2">
                 <Search className="h-3.5 w-3.5 shrink-0 text-[#71717A]" aria-hidden="true" />
-                <span className="truncate">Поиск по материалам дисциплины…</span>
+                <span className="truncate">Поиск по материалам...</span>
               </span>
               <kbd className="hidden shrink-0 rounded border border-white/[0.11] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-[#71717A] xl:inline">
                 Ctrl K
@@ -210,7 +277,10 @@ export const Header: React.FC<HeaderProps> = ({
           <div ref={settingsWrapRef} className="relative">
             <button
               type="button"
-              onClick={() => setSettingsOpen((prev) => !prev)}
+              onClick={() => {
+                onCloseDisciplinesMenu();
+                setSettingsOpen((prev) => !prev);
+              }}
               aria-expanded={settingsOpen}
               aria-haspopup="dialog"
               aria-label="Настройки чтения и фона"
