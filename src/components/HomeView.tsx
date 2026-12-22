@@ -36,9 +36,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const activeDisciplines = disciplines.filter((d) => d.status === 'active');
 
   return (
-    <div className="animate-page-in mx-auto w-full max-w-[1440px] px-4 pt-8 pb-16 sm:px-6 lg:px-8 lg:pt-14 lg:pb-20">
+    <div className="animate-page-in w-full px-4 pt-8 pb-16 sm:px-6 lg:px-10 lg:pt-14 xl:px-12 2xl:px-16">
       {/* Clean restrained Hero focused on theory & lectures */}
-      <header className="max-w-3xl">
+      <header className="max-w-4xl">
         <p className="font-mono text-[11px] font-medium tracking-wider text-[#A1A1AA] uppercase">
           {APP_NAME} · {APP_TAGLINE}
         </p>
@@ -189,7 +189,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3 lg:gap-6">
           <div className="obs-surface rounded-lg p-5">
             <p className="font-mono text-[11px] font-medium text-[#71717A]">01 · СТРУКТУРА</p>
             <h3 className="font-display mt-2 text-base font-semibold text-[#FAFAFA]">

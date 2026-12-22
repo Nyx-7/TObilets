@@ -141,12 +141,12 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
     return (
       <section
         aria-label={`Тема: ${activeTopic.title}`}
-        className="animate-page-in mx-auto flex w-full max-w-[2000px] flex-1 flex-col lg:flex-row"
+        className="animate-page-in flex w-full flex-1 flex-col lg:flex-row"
       >
         {/* Reading progress hairline below header */}
         <div
           aria-hidden="true"
-          className="fixed top-[52px] right-0 left-0 z-30 h-[2px] bg-white/[0.04] lg:top-14"
+          className="fixed top-[56px] right-0 left-0 z-30 h-[2px] bg-white/[0.04]"
         >
           <div
             className="h-full bg-[#FAFAFA] transition-[width] duration-100"
@@ -154,10 +154,10 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
           />
         </div>
 
-        {/* Left collapsible category tree (2K >= 1800px) */}
+        {/* Left collapsible category tree (sticky on xl+) */}
         <aside
           aria-label="Навигация по темам"
-          className="space-scroll hidden w-[320px] shrink-0 overflow-y-auto border-r border-white/[0.08] bg-[#0C0C0F]/55 px-3 py-5 backdrop-blur-md min-[1800px]:sticky min-[1800px]:top-14 min-[1800px]:block min-[1800px]:h-[calc(100vh-56px)]"
+          className="space-scroll hidden w-[290px] shrink-0 overflow-y-auto border-r border-white/[0.08] bg-[#0C0C0F]/55 px-3 py-5 backdrop-blur-md xl:sticky xl:top-14 xl:block xl:h-[calc(100vh-56px)] 2xl:w-[330px]"
         >
           <button
             type="button"
@@ -234,7 +234,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
 
         {/* Center document reader */}
         <article className="min-w-0 flex-1 px-4 pt-5 pb-28 sm:px-7 lg:px-10 lg:pt-7 lg:pb-16">
-          <div className="mx-auto max-w-4xl">
+          <div className="mx-auto max-w-[920px] 2xl:max-w-[1040px]">
             {/* Breadcrumbs + Back */}
             <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2 text-xs text-[#A1A1AA]">
@@ -244,7 +244,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                     onSelectTopic(null);
                     if (highlightQuery) onClearHighlight();
                   }}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-white/[0.11] bg-white/[0.04] px-3 text-xs font-medium text-[#D4D4D8] transition-colors hover:border-white/[0.20] hover:bg-white/[0.08] hover:text-[#FAFAFA] min-[1800px]:hidden"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-white/[0.11] bg-white/[0.04] px-3 text-xs font-medium text-[#D4D4D8] transition-colors hover:border-white/[0.20] hover:bg-white/[0.08] hover:text-[#FAFAFA] xl:hidden"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Все темы</span>
@@ -393,7 +393,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
         {/* Right Context Rail: TOC + related tickets */}
         <aside
           aria-label="Содержание и связанные билеты"
-          className="space-scroll hidden w-[296px] shrink-0 overflow-y-auto border-l border-white/[0.08] bg-[#0C0C0F]/45 px-5 py-6 backdrop-blur-md xl:sticky xl:top-14 xl:block xl:h-[calc(100vh-56px)]"
+          className="space-scroll hidden w-[264px] shrink-0 overflow-y-auto border-l border-white/[0.08] bg-[#0C0C0F]/45 px-5 py-6 backdrop-blur-md lg:sticky lg:top-14 lg:block lg:h-[calc(100vh-56px)] xl:w-[290px] 2xl:w-[320px]"
         >
           {tocItems.length > 1 && (
             <div>
@@ -462,7 +462,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
   return (
     <section
       aria-label="Теория: темы, лекции, практики и лабораторные работы"
-      className="animate-page-in mx-auto w-full max-w-[2000px] px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pb-16"
+      className="animate-page-in w-full px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pb-16 xl:px-10 2xl:px-12"
     >
       {/* Breadcrumb + Heading */}
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
@@ -575,7 +575,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 2xl:gap-5">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 min-[2200px]:grid-cols-6 2xl:gap-5">
                 {group.topics.map((topic) => {
                   const linked = backlinksMap.get(topic.id) ?? [];
                   return (

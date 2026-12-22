@@ -375,8 +375,6 @@ export default function App() {
         activeTab={activeTab}
         activeDisciplineCode={activeDiscipline.code}
         onSelectTab={handleTabChange}
-        masteredCount={counts.mastered}
-        learningCount={counts.learning}
         totalQuestions={counts.total}
         totalTopics={activeData?.topics.length ?? activeDiscipline.stats.topics}
         syncId={syncId}
@@ -475,7 +473,7 @@ export default function App() {
 
       <Navigation activeTab={activeTab} onSelectTab={handleTabChange} />
 
-      <BackToTop scrollContainerRef={activeTab === 'questions' ? readerScrollRef : undefined} />
+      <BackToTop />
       <OfflineIndicator />
 
       <UpdateToast

@@ -15,8 +15,6 @@ interface HeaderProps {
   activeTab: ActiveTab;
   activeDisciplineCode: string | null;
   onSelectTab: (tab: ActiveTab) => void;
-  masteredCount: number;
-  learningCount: number;
   totalQuestions: number;
   totalTopics: number;
   syncId: string | null;
@@ -40,8 +38,6 @@ export const Header: React.FC<HeaderProps> = ({
   activeTab,
   activeDisciplineCode,
   onSelectTab,
-  masteredCount,
-  learningCount,
   totalQuestions,
   totalTopics,
   syncId,
@@ -51,12 +47,10 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenSync,
 }) => {
   const searchBtnRef = useRef<HTMLButtonElement>(null);
+  const mobileSearchBtnRef = useRef<HTMLButtonElement>(null);
   const syncBtnRef = useRef<HTMLButtonElement>(null);
 
   const isHome = activeTab === 'home';
-  const masteredRatio = totalQuestions > 0 ? Math.min(1, masteredCount / totalQuestions) : 0;
-  const learningRatio =
-    totalQuestions > 0 ? Math.min(1 - masteredRatio, learningCount / totalQuestions) : 0;
 
   const syncDotClass =
     syncState === 'error'
@@ -74,10 +68,16 @@ export const Header: React.FC<HeaderProps> = ({
     : 'Синхр.';
 
   return (
-    <header className="obs-glass sticky top-0 z-40 h-[52px] border-b border-white/[0.08] lg:h-14">
-      <div className="mx-auto flex h-full w-full max-w-[2000px] items-center justify-between gap-2 px-3 sm:px-5 2xl:px-8">
+    <header className="obs-glass sticky top-0 z-40 h-[56px] w-full border-b border-white/[0.08]">
+      <div
+        className={`flex h-full w-full items-center gap-2 px-3 sm:px-5 lg:px-6 xl:px-8 2xl:px-10 ${
+          isHome
+            ? 'justify-between'
+            : 'justify-between lg:flex lg:gap-4 min-[1680px]:grid min-[1680px]:grid-cols-[1fr_minmax(320px,460px)_1fr]'
+        }`}
+      >
         {/* Left: BrandLogo + discipline-scoped desktop tabs */}
-        <div className="flex min-w-0 items-center gap-3 lg:gap-5">
+        <div className="flex shrink-0 items-center gap-3 lg:gap-4 xl:gap-5">
           <BrandLogo
             disciplineCode={isHome ? null : activeDisciplineCode}
             onClick={() => onSelectTab('home')}
@@ -132,47 +132,40 @@ export const Header: React.FC<HeaderProps> = ({
           )}
         </div>
 
-        {/* Right: discipline stats/search (only inside discipline) + sync + install */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          {!isHome && totalQuestions > 0 && (
-            <div
-              className="flex items-center gap-2 pr-0.5 sm:pr-1"
-              title={`Знаю отлично: ${masteredCount} · Повторить: ${learningCount} · Всего: ${totalQuestions}`}
-              aria-label={`Знаю ${masteredCount}, повторить ${learningCount} из ${totalQuestions}`}
-            >
-              <div className="hidden h-1.5 w-20 overflow-hidden rounded-full bg-white/[0.09] md:flex xl:w-24">
-                <div
-                  className="h-full bg-[#34D399] transition-[width] duration-300"
-                  style={{ width: `${masteredRatio * 100}%` }}
-                />
-                <div
-                  className="h-full bg-[#EAB308] transition-[width] duration-300"
-                  style={{ width: `${learningRatio * 100}%` }}
-                />
-              </div>
-              <span className="font-mono text-xs font-medium tabular-nums text-[#D4D4D8]">
-                <span className="text-[#34D399]">{masteredCount}</span>
-                <span className="text-[#71717A]">/{totalQuestions}</span>
-              </span>
-            </div>
-          )}
-
-          {!isHome && (
+        {/* Center: prominent centered search bar (desktop inside discipline) */}
+        {!isHome && (
+          <div className="hidden min-w-0 flex-1 justify-center px-2 lg:flex">
             <button
               ref={searchBtnRef}
               type="button"
               onClick={() => onOpenSearch(searchBtnRef.current)}
               aria-label="Открыть поиск (Ctrl+K)"
               title="Поиск по материалам дисциплины (Ctrl+K или /)"
-              className="inline-flex h-9 min-w-[36px] items-center justify-center gap-2 rounded-md border border-white/[0.11] bg-white/[0.03] px-2.5 text-xs text-[#A1A1AA] transition-colors hover:border-white/[0.20] hover:bg-white/[0.06] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] xl:min-w-[140px] xl:justify-between"
+              className="inline-flex h-9 w-full max-w-[460px] items-center justify-between gap-3 rounded-lg border border-white/[0.11] bg-white/[0.035] px-3 text-xs text-[#A1A1AA] transition-colors hover:border-white/[0.22] hover:bg-white/[0.065] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.99]"
             >
-              <span className="inline-flex items-center gap-1.5">
-                <Search className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="hidden xl:inline">Поиск</span>
+              <span className="inline-flex min-w-0 items-center gap-2">
+                <Search className="h-3.5 w-3.5 shrink-0 text-[#71717A]" aria-hidden="true" />
+                <span className="truncate">Поиск по материалам дисциплины…</span>
               </span>
-              <kbd className="hidden rounded border border-white/[0.11] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-[#71717A] xl:inline">
+              <kbd className="hidden shrink-0 rounded border border-white/[0.11] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-[#71717A] xl:inline">
                 Ctrl K
               </kbd>
+            </button>
+          </div>
+        )}
+
+        {/* Right: compact mobile search + sync + install */}
+        <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2">
+          {!isHome && (
+            <button
+              ref={mobileSearchBtnRef}
+              type="button"
+              onClick={() => onOpenSearch(mobileSearchBtnRef.current)}
+              aria-label="Открыть поиск"
+              title="Поиск по материалам дисциплины"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-white/[0.11] bg-white/[0.03] text-[#A1A1AA] transition-colors hover:border-white/[0.20] hover:bg-white/[0.06] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] lg:hidden"
+            >
+              <Search className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
 

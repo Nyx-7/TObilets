@@ -21,6 +21,7 @@ import type {
 } from '../types/exam';
 import {
   classifyTopicTag,
+  countQuestionStatuses,
   extractTopicToc,
   filterQuestions,
   formatQuestionNumber,
@@ -94,11 +95,23 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     typeof window !== 'undefined' ? Boolean(selectedQuestionId && window.location.pathname.includes('/tickets/')) : false,
   );
   const [activeTopicFilter, setActiveTopicFilter] = useState<string>('all');
+  const [readProgress, setReadProgress] = useState<number>(0);
   const readerPaneRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     onRegisterScrollRef?.(readerPaneRef);
   }, [onRegisterScrollRef]);
+
+  const progressCounts = useMemo(
+    () => countQuestionStatuses(data.questions, questionStatuses),
+    [data.questions, questionStatuses],
+  );
+  const masteredRatio =
+    progressCounts.total > 0 ? Math.min(1, progressCounts.mastered / progressCounts.total) : 0;
+  const learningRatio =
+    progressCounts.total > 0
+      ? Math.min(1 - masteredRatio, progressCounts.learning / progressCounts.total)
+      : 0;
 
   const topicMap = useMemo(() => {
     const map = new Map<string, ExamTopic>();
@@ -121,11 +134,20 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
 
   useEffect(() => {
     setActiveTopicFilter('all');
-    readerPaneRef.current?.scrollTo({ top: 0, behavior: 'auto' });
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+    if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
   }, [selectedQuestionId]);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      setReadProgress(max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [selectedQuestionId, activeTopicFilter]);
 
   const lastSelectedRef = useRef<string | null>(selectedQuestionId);
   useEffect(() => {
@@ -246,16 +268,57 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   return (
     <section
       aria-label="Экзаменационные билеты"
-      className="animate-page-in mx-auto flex w-full max-w-[2000px] flex-1 flex-col lg:h-[calc(100vh-56px)] lg:flex-row lg:overflow-hidden"
+      className="animate-page-in flex w-full flex-1 flex-col lg:flex-row"
     >
-      {/* Left Column: compact 2-row filters + dense hairline-divided feed */}
+      {/* Reading progress hairline below header (matches TopicsView) */}
+      <div
+        aria-hidden="true"
+        className="fixed top-[56px] right-0 left-0 z-30 h-[2px] bg-white/[0.04]"
+      >
+        <div
+          className="h-full bg-[#FAFAFA] transition-[width] duration-100"
+          style={{ width: `${(readProgress * 100).toFixed(1)}%` }}
+        />
+      </div>
+
+      {/* Left Column: sticky ticket list + 0/48 progress gauge + filters */}
       <aside
         aria-label="Список билетов и фильтры"
         className={`${mobileDetailOpen ? 'hidden lg:flex' : 'flex'} ${
-          focusMode ? 'lg:hidden' : 'lg:w-[360px] xl:w-[388px] 2xl:w-[420px]'
-        } shrink-0 flex-col border-white/[0.08] bg-[#0C0C0F]/60 backdrop-blur-md lg:h-full lg:border-r`}
+          focusMode ? 'lg:hidden' : 'lg:w-[300px] xl:w-[336px] 2xl:w-[380px]'
+        } shrink-0 flex-col border-white/[0.08] bg-[#0C0C0F]/60 backdrop-blur-md lg:sticky lg:top-14 lg:h-[calc(100vh-56px)] lg:border-r`}
       >
-        <div className="space-y-2 border-b border-white/[0.08] px-3 py-2.5">
+        <div className="space-y-2.5 border-b border-white/[0.08] px-3 py-3">
+          {/* Moved progress gauge from Navbar into Tickets tab */}
+          <div
+            className="rounded-lg border border-white/[0.08] bg-white/[0.025] px-2.5 py-2"
+            title={`Знаю отлично: ${progressCounts.mastered} · Повторить: ${progressCounts.learning} · Всего: ${progressCounts.total}`}
+            aria-label={`Выучено ${progressCounts.mastered}, повторить ${progressCounts.learning} из ${progressCounts.total}`}
+          >
+            <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
+              <span className="font-medium text-[#D4D4D8]">Прогресс по билетам</span>
+              <span className="font-mono font-medium tabular-nums">
+                <span className="text-[#34D399]">{progressCounts.mastered}</span>
+                <span className="text-[#71717A]">/{progressCounts.total}</span>
+                {progressCounts.learning > 0 && (
+                  <span className="ml-1.5 text-[10px] text-[#EAB308]">
+                    +{progressCounts.learning}
+                  </span>
+                )}
+              </span>
+            </div>
+            <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-white/[0.09]">
+              <div
+                className="h-full bg-[#34D399] transition-[width] duration-300"
+                style={{ width: `${masteredRatio * 100}%` }}
+              />
+              <div
+                className="h-full bg-[#EAB308] transition-[width] duration-300"
+                style={{ width: `${learningRatio * 100}%` }}
+              />
+            </div>
+          </div>
+
           <div className="flex items-center gap-1.5">
             <select
               aria-label="Фильтр по категории"
@@ -429,7 +492,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
         </div>
       </aside>
 
-      {/* Center Column: calm monochrome document reading space */}
+      {/* Center Column: calm monochrome document reading space (natural window scroll) */}
       <article
         ref={readerPaneRef}
         aria-label={
@@ -439,10 +502,10 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
         }
         className={`${
           mobileDetailOpen ? 'block' : 'hidden lg:block'
-        } space-scroll min-w-0 flex-1 pb-28 lg:h-full lg:overflow-y-auto lg:pb-16`}
+        } min-w-0 flex-1 pb-28 lg:pb-16`}
       >
-        {/* Mobile sticky reader bar (flush directly under 52px mobile header) */}
-        <div className="obs-glass-strong sticky top-[52px] z-20 flex items-center justify-between gap-2 border-b border-white/[0.08] px-3 py-1.5 lg:hidden">
+        {/* Mobile sticky reader bar (flush directly under 56px header) */}
+        <div className="obs-glass-strong sticky top-[56px] z-20 flex items-center justify-between gap-2 border-b border-white/[0.08] px-3 py-1.5 lg:hidden">
           <button
             type="button"
             onClick={() => setMobileDetailOpen(false)}
@@ -492,7 +555,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
           </div>
         </div>
 
-        <div className="mx-auto w-full max-w-4xl px-4 pt-5 sm:px-7 lg:px-10 lg:pt-8">
+        <div className="mx-auto w-full max-w-[920px] px-4 pt-5 sm:px-7 lg:px-10 lg:pt-7 2xl:max-w-[1040px]">
           {!selectedQuestion ? (
             <div className="py-20 text-center">
               <p className="text-sm text-[#A1A1AA]">
@@ -774,11 +837,11 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
         </div>
       </article>
 
-      {/* Right Context Rail (3-column 2K workstation >= 1800px; hidden in Focus Mode) */}
+      {/* Right Context Rail: sticky below navbar matching TopicsView (hidden in Focus Mode) */}
       {selectedQuestion && !focusMode && (
         <aside
           aria-label="Контекстная панель билета"
-          className="space-scroll hidden h-full w-[300px] shrink-0 flex-col overflow-y-auto border-l border-white/[0.08] bg-[#0C0C0F]/45 px-5 py-6 backdrop-blur-md min-[1800px]:flex"
+          className="space-scroll hidden w-[276px] shrink-0 flex-col overflow-y-auto border-l border-white/[0.08] bg-[#0C0C0F]/45 px-5 py-6 backdrop-blur-md xl:sticky xl:top-14 xl:flex xl:h-[calc(100vh-56px)] 2xl:w-[310px]"
         >
           <div>
             <p className="font-mono text-[11px] font-medium tracking-wider text-[#A1A1AA] uppercase">
@@ -842,9 +905,14 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
 
           {answerTocItems.length > 0 && (
             <div className="mt-6 border-t border-white/[0.08] pt-5">
-              <div className="mb-2.5 flex items-center gap-1.5 font-mono text-[11px] font-medium tracking-wider text-[#A1A1AA] uppercase">
-                <List className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Содержание</span>
+              <div className="mb-2.5 flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium tracking-wider text-[#A1A1AA] uppercase">
+                  <List className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Содержание</span>
+                </span>
+                <span className="font-mono text-[11px] text-[#71717A] tabular-nums">
+                  {Math.round(readProgress * 100)}%
+                </span>
               </div>
               <ul className="space-y-0.5 border-l border-white/[0.08]">
                 {answerTocItems.map((item) => (

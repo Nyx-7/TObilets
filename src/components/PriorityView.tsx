@@ -145,7 +145,7 @@ export const PriorityView: React.FC<PriorityViewProps> = ({
   return (
     <section
       aria-label="Дополнительные вопросы и приоритетная подготовка"
-      className="animate-page-in mx-auto w-full max-w-[1800px] px-4 pt-6 pb-28 sm:px-6 lg:px-8 lg:pb-16"
+      className="animate-page-in w-full px-4 pt-6 pb-28 sm:px-6 lg:px-8 lg:pb-16 xl:px-12 2xl:px-16"
     >
       <header className="mb-7">
         <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#EAB308]">
