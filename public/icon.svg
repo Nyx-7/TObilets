@@ -1,19 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="16" fill="#02040A"/>
-  <defs>
-    <linearGradient id="orbGrad" x1="10" y1="50" x2="54" y2="14" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#BAE6FD"/>
-      <stop offset="55%" stop-color="#7DD3FC"/>
-      <stop offset="100%" stop-color="#38BDF8"/>
-    </linearGradient>
-    <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#F8FAFC"/>
-      <stop offset="45%" stop-color="#7DD3FC" stop-opacity="0.9"/>
-      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <ellipse cx="32" cy="32" rx="22" ry="10.5" transform="rotate(-38 32 32)" stroke="url(#orbGrad)" stroke-width="3.2" stroke-linecap="round"/>
-  <circle cx="32" cy="32" r="10" fill="url(#coreGlow)"/>
-  <path d="M32 22.5 L34.2 29.8 L41.5 32 L34.2 34.2 L32 41.5 L29.8 34.2 L22.5 32 L29.8 29.8 Z" fill="#F8FAFC"/>
-  <circle cx="43.5" cy="18.2" r="3.4" fill="#38BDF8" stroke="#02040A" stroke-width="1.6"/>
+  <rect width="64" height="64" rx="14" fill="#09090B"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.25" stroke="#FAFAFA" stroke-opacity="0.12" stroke-width="1.5"/>
+  <rect x="17" y="16" width="30" height="32" rx="4" stroke="#FAFAFA" stroke-width="2.4"/>
+  <line x1="25" y1="16" x2="25" y2="48" stroke="#FAFAFA" stroke-opacity="0.85" stroke-width="2.2"/>
+  <line x1="31" y1="25" x2="40" y2="25" stroke="#A1A1AA" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="31" y1="32" x2="40" y2="32" stroke="#A1A1AA" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="31" y1="39" x2="37" y2="39" stroke="#71717A" stroke-width="2.2" stroke-linecap="round"/>
 </svg>

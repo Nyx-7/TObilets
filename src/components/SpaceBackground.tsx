@@ -1,26 +1,20 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 
-interface StarPoint {
-  id: number;
-  cx: number;
-  cy: number;
+interface Star {
+  x: number;
+  y: number;
   r: number;
+  baseAlpha: number;
   color: string;
-  minOpacity: number;
-  maxOpacity: number;
-  duration: number;
-  delay: number;
+  speed: number;
+  parallax: number;
+  twinkle: boolean;
+  twinklePeriod: number;
+  twinklePhase: number;
+  bright: boolean;
 }
 
-interface BrightStar {
-  id: number;
-  cx: number;
-  cy: number;
-  r: number;
-  color: string;
-}
-
-// Deterministic pseudo-random generator so SSR/reload frames remain stable
+// Deterministic pseudo-random generator for stable star placement
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -32,256 +26,278 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-const SPECTRAL_COLORS = ['#DCEEFF', '#DCEEFF', '#F8FAFC', '#F8FAFC', '#E0F2FE', '#FDE68A'];
+function pickStarColor(rng: () => number): string {
+  const roll = rng();
+  if (roll < 0.75) return rng() < 0.5 ? '#FFFFFF' : '#F4F4F5';
+  if (roll < 0.90) return '#E2E8F0';
+  return '#F5F5F0';
+}
 
-const BRIGHT_STARS: BrightStar[] = [
-  { id: 1, cx: 14, cy: 17, r: 1.9, color: '#DCEEFF' },
-  { id: 2, cx: 81, cy: 13, r: 2.1, color: '#F8FAFC' },
-  { id: 3, cx: 63, cy: 38, r: 1.6, color: '#FDE68A' },
-  { id: 4, cx: 26, cy: 62, r: 1.8, color: '#E0F2FE' },
-  { id: 5, cx: 89, cy: 69, r: 1.7, color: '#DCEEFF' },
-  { id: 6, cx: 47, cy: 84, r: 1.5, color: '#F8FAFC' },
-];
+function buildStars(width: number, height: number): Star[] {
+  const count = width >= 1600 ? 320 : width >= 768 ? 220 : 120;
+  const rng = mulberry32(19042026);
+  const stars: Star[] = [];
+
+  for (let i = 0; i < count; i += 1) {
+    const tierRoll = rng();
+    let r: number;
+    let baseAlpha: number;
+    let speed: number;
+    let parallax: number;
+    let bright = false;
+    let twinkle = false;
+
+    if (tierRoll < 0.80) {
+      // 80% distant micro-dust
+      r = 0.35 + rng() * 0.30;
+      baseAlpha = 0.12 + rng() * 0.18;
+      speed = 0.006;
+      parallax = 0.35;
+    } else if (tierRoll < 0.97) {
+      // 17% medium stars
+      r = 0.70 + rng() * 0.30;
+      baseAlpha = 0.32 + rng() * 0.26;
+      speed = 0.014;
+      parallax = 0.65;
+      twinkle = rng() < 0.72; // ~12% of total stars
+    } else {
+      // 3% slightly brighter stars (max 1.35px, delicate glow only)
+      r = 1.10 + rng() * 0.25;
+      baseAlpha = 0.65 + rng() * 0.20;
+      speed = 0.024;
+      parallax = 1.0;
+      bright = true;
+      twinkle = true;
+    }
+
+    stars.push({
+      x: rng() * width,
+      y: rng() * height,
+      r,
+      baseAlpha,
+      color: pickStarColor(rng),
+      speed,
+      parallax,
+      twinkle,
+      twinklePeriod: 4 + rng() * 5,
+      twinklePhase: rng() * Math.PI * 2,
+      bright,
+    });
+  }
+
+  return stars;
+}
 
 export const SpaceBackground: React.FC = () => {
-  const nebulaLayerRef = useRef<HTMLDivElement>(null);
-  const starLayerRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  const { dustStars, midStars } = useMemo(() => {
-    const rng = mulberry32(20260101);
-    const dust: StarPoint[] = [];
-    const mid: StarPoint[] = [];
-
-    // Layer 1: ~124 distant dust micro-stars
-    for (let i = 0; i < 124; i += 1) {
-      dust.push({
-        id: i,
-        cx: rng() * 100,
-        cy: rng() * 100,
-        r: 0.45 + rng() * 0.4,
-        color: rng() > 0.72 ? '#DCEEFF' : '#F8FAFC',
-        minOpacity: 0.14 + rng() * 0.14,
-        maxOpacity: 0.24 + rng() * 0.12,
-        duration: 6 + rng() * 4,
-        delay: rng() * 6,
-      });
-    }
-
-    // Layer 2: ~72 medium twinkling spectral stars
-    for (let i = 0; i < 72; i += 1) {
-      const minOp = 0.24 + rng() * 0.2;
-      mid.push({
-        id: 200 + i,
-        cx: rng() * 100,
-        cy: rng() * 100,
-        r: 0.85 + rng() * 0.5,
-        color: SPECTRAL_COLORS[Math.floor(rng() * SPECTRAL_COLORS.length)],
-        minOpacity: minOp,
-        maxOpacity: Math.min(0.95, minOp + 0.35 + rng() * 0.22),
-        duration: 3.5 + rng() * 3.5,
-        delay: rng() * 7,
-      });
-    }
-
-    return { dustStars: dust, midStars: mid };
-  }, []);
-
-  // Desktop-only optical micro-parallax (6–12px lerp via rAF)
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const hoverQuery = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d', { alpha: true });
+    if (!ctx) return;
+
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    if (!hoverQuery.matches || motionQuery.matches) {
-      return;
-    }
+    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let stars: Star[] = buildStars(width, height);
 
     let targetX = 0;
     let targetY = 0;
     let curX = 0;
     let curY = 0;
     let rafId = 0;
-    let active = false;
+    let lastTime = performance.now();
+    let hidden = document.hidden;
 
-    const tick = () => {
-      curX += (targetX - curX) * 0.06;
-      curY += (targetY - curY) * 0.06;
-      if (nebulaLayerRef.current) {
-        nebulaLayerRef.current.style.transform = `translate3d(${(curX * 12).toFixed(2)}px, ${(curY * 10).toFixed(2)}px, 0)`;
+    const resize = () => {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      stars = buildStars(width, height);
+    };
+
+    const drawFrame = (nowSec: number, dtScale: number, advanceDrift: boolean) => {
+      ctx.clearRect(0, 0, width, height);
+
+      if (advanceDrift) {
+        const lerp = Math.min(1, 0.03 * dtScale);
+        curX += (targetX - curX) * lerp;
+        curY += (targetY - curY) * lerp;
       }
-      if (starLayerRef.current) {
-        starLayerRef.current.style.transform = `translate3d(${(curX * 6).toFixed(2)}px, ${(curY * 5).toFixed(2)}px, 0)`;
+
+      for (let i = 0; i < stars.length; i += 1) {
+        const s = stars[i];
+        if (advanceDrift) {
+          s.y -= s.speed * dtScale;
+          if (s.y < -4) {
+            s.y = height + 4;
+          }
+        }
+
+        const px = s.x + curX * 5 * s.parallax;
+        const py = s.y + curY * 5 * s.parallax;
+        const alpha =
+          s.twinkle && advanceDrift
+            ? s.baseAlpha * (0.82 + 0.18 * Math.sin((nowSec * Math.PI * 2) / s.twinklePeriod + s.twinklePhase))
+            : s.baseAlpha;
+
+        ctx.fillStyle = s.color;
+        if (s.bright) {
+          ctx.globalAlpha = alpha * 0.08;
+          ctx.beginPath();
+          ctx.arc(px, py, s.r * 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.globalAlpha = alpha;
+        if (s.r <= 0.7) {
+          const size = s.r * 1.9;
+          ctx.fillRect(px - size * 0.5, py - size * 0.5, size, size);
+        } else {
+          ctx.beginPath();
+          ctx.arc(px, py, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
-      if (Math.abs(targetX - curX) > 0.002 || Math.abs(targetY - curY) > 0.002) {
+      ctx.globalAlpha = 1;
+    };
+
+    const tick = (now: number) => {
+      if (hidden || motionQuery.matches) {
+        rafId = 0;
+        return;
+      }
+      const elapsed = now - lastTime;
+      if (elapsed >= 32) {
+        const dtScale = Math.min(4, elapsed / 16.6667);
+        lastTime = now;
+        drawFrame(now * 0.001, dtScale, true);
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    const startLoop = () => {
+      if (motionQuery.matches) {
+        drawFrame(0, 1, false);
+        return;
+      }
+      if (!rafId && !hidden) {
+        lastTime = performance.now();
         rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const onVisibility = () => {
+      hidden = document.hidden;
+      if (hidden && rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      } else if (!hidden) {
+        startLoop();
+      }
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (!finePointer.matches || motionQuery.matches) return;
+      targetX = (e.clientX / width - 0.5) * -2;
+      targetY = (e.clientY / height - 0.5) * -2;
+    };
+
+    const onResize = () => {
+      resize();
+      drawFrame(performance.now() * 0.001, 1, !motionQuery.matches);
+    };
+
+    const onMotionChange = () => {
+      if (motionQuery.matches) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        curX = 0;
+        curY = 0;
+        drawFrame(0, 1, false);
       } else {
-        active = false;
+        startLoop();
       }
     };
 
-    const onMove = (e: PointerEvent) => {
-      targetX = (e.clientX / window.innerWidth - 0.5) * -1;
-      targetY = (e.clientY / window.innerHeight - 0.5) * -1;
-      if (!active) {
-        active = true;
-        rafId = window.requestAnimationFrame(tick);
-      }
-    };
+    resize();
+    drawFrame(0, 1, false);
+    startLoop();
 
-    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
+    document.addEventListener('visibilitychange', onVisibility);
+    if (finePointer.matches) {
+      window.addEventListener('pointermove', onPointerMove, { passive: true });
+    }
+    motionQuery.addEventListener('change', onMotionChange);
+
     return () => {
-      window.removeEventListener('pointermove', onMove);
       if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', onResize);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pointermove', onPointerMove);
+      motionQuery.removeEventListener('change', onMotionChange);
     };
+  }, []);
+
+  const grainRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = grainRef.current;
+    if (!el) return;
+    // Generate a 128x128 monochrome grain tile once (zero per-frame feTurbulence cost)
+    const size = 128;
+    const tile = document.createElement('canvas');
+    tile.width = size;
+    tile.height = size;
+    const gctx = tile.getContext('2d');
+    if (!gctx) return;
+    const img = gctx.createImageData(size, size);
+    const data = img.data;
+    const rng = mulberry32(42019);
+    for (let i = 0; i < data.length; i += 4) {
+      const v = Math.floor(rng() * 255);
+      data[i] = v;
+      data[i + 1] = v;
+      data[i + 2] = v;
+      data[i + 3] = 255;
+    }
+    gctx.putImageData(img, 0, 0);
+    el.style.backgroundImage = `url(${tile.toDataURL('image/png')})`;
+    el.style.backgroundRepeat = 'repeat';
+    el.style.backgroundSize = `${size}px ${size}px`;
   }, []);
 
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#02040A]"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#050507]"
     >
-      {/* 1. Deep space vertical gradient */}
+      {/* Layer 1: restrained monochrome top depth gradient */}
       <div
         className="absolute inset-0"
         style={{
           background:
-            'linear-gradient(180deg, #02040A 0%, #030711 52%, #050914 100%)',
+            'radial-gradient(ellipse 80% 50% at 50% -10%, rgba(255, 255, 255, 0.035) 0%, rgba(160, 170, 195, 0.012) 45%, transparent 75%)',
         }}
       />
 
-      {/* 2. Atmospheric Limb arc along top edge */}
-      <div
-        className="absolute -top-[42vh] left-1/2 h-[66vh] w-[165vw] -translate-x-1/2 rounded-[100%]"
-        style={{
-          background:
-            'radial-gradient(ellipse at 50% 62%, rgba(125, 211, 252, 0.14) 0%, rgba(30, 58, 138, 0.16) 28%, rgba(2, 4, 10, 0) 64%)',
-          opacity: 0.9,
-        }}
-      />
-      <div
-        className="absolute -top-[58vh] left-1/2 h-[64vh] w-[140vw] -translate-x-1/2 rounded-[100%]"
-        style={{
-          boxShadow: 'inset 0 -1px 28px rgba(125, 211, 252, 0.14), 0 0 80px rgba(30, 58, 138, 0.24)',
-          borderBottom: '1px solid rgba(125, 211, 252, 0.22)',
-          opacity: 0.55,
-        }}
-      />
+      {/* Layer 2: DPR-aware realistic monochrome starfield */}
+      <canvas ref={canvasRef} className="block h-full w-full" />
 
-      {/* 3. Breathing deep nebulas (GPU transform + opacity) */}
-      <div ref={nebulaLayerRef} className="absolute inset-[-32px] will-change-transform">
-        <div
-          className="nebula-a absolute top-[6%] -left-[10%] h-[52vw] max-h-[680px] w-[52vw] max-w-[680px] rounded-full blur-[130px]"
-          style={{ background: 'radial-gradient(circle, #0B1E3D 0%, rgba(11,30,61,0) 70%)' }}
-        />
-        <div
-          className="nebula-b absolute top-[24%] -right-[8%] h-[48vw] max-h-[640px] w-[48vw] max-w-[640px] rounded-full blur-[130px]"
-          style={{ background: 'radial-gradient(circle, #171C3F 0%, rgba(23,28,63,0) 72%)' }}
-        />
-        <div
-          className="nebula-c absolute -bottom-[14%] left-[26%] h-[44vw] max-h-[560px] w-[56vw] max-w-[780px] rounded-full blur-[130px]"
-          style={{ background: 'radial-gradient(circle, #0C334A 0%, rgba(12,51,74,0) 72%)' }}
-        />
-      </div>
-
-      {/* Faint observatory telemetry grid */}
-      <div
-        className="absolute inset-0 opacity-[0.024]"
-        style={{
-          backgroundImage:
-            'linear-gradient(to right, rgba(186,230,253,0.9) 1px, transparent 1px), linear-gradient(to bottom, rgba(186,230,253,0.9) 1px, transparent 1px)',
-          backgroundSize: '88px 88px',
-          maskImage: 'radial-gradient(ellipse at 50% 35%, #000 18%, transparent 78%)',
-          WebkitMaskImage: 'radial-gradient(ellipse at 50% 35%, #000 18%, transparent 78%)',
-        }}
-      />
-
-      {/* 4. 3-layer starfield (~202 stars) */}
-      <div ref={starLayerRef} className="absolute inset-[-18px] will-change-transform">
-        {/* Layer 1: distant dust with ultra-slow drift */}
-        <svg
-          className="stars-dust-layer absolute inset-0 h-full w-full"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="xMidYMid slice"
-        >
-          {dustStars.map((star) => (
-            <circle
-              key={star.id}
-              cx={star.cx}
-              cy={star.cy}
-              r={star.r * 0.14}
-              fill={star.color}
-              opacity={star.minOpacity + 0.08}
-            />
-          ))}
-        </svg>
-
-        {/* Layer 2: medium spectral twinkling stars */}
-        <svg
-          className="absolute inset-0 h-full w-full"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="xMidYMid slice"
-        >
-          {midStars.map((star) => (
-            <circle
-              key={star.id}
-              cx={star.cx}
-              cy={star.cy}
-              r={star.r * 0.14}
-              fill={star.color}
-              className="star-twinkle"
-              style={
-                {
-                  '--star-min': String(star.minOpacity),
-                  '--star-max': String(star.maxOpacity),
-                  '--twinkle-dur': `${star.duration.toFixed(1)}s`,
-                  '--twinkle-delay': `${star.delay.toFixed(1)}s`,
-                  transformOrigin: `${star.cx}px ${star.cy}px`,
-                } as React.CSSProperties
-              }
-            />
-          ))}
-        </svg>
-
-        {/* Layer 3: bright landmark stars with subtle 4-ray diffraction cross */}
-        <svg
-          className="absolute inset-0 h-full w-full"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="xMidYMid slice"
-        >
-          {BRIGHT_STARS.map((star) => (
-            <g key={star.id} opacity="0.86">
-              <line
-                x1={star.cx - 0.9}
-                y1={star.cy}
-                x2={star.cx + 0.9}
-                y2={star.cy}
-                stroke={star.color}
-                strokeWidth="0.06"
-                opacity="0.55"
-              />
-              <line
-                x1={star.cx}
-                y1={star.cy - 0.9}
-                x2={star.cx}
-                y2={star.cy + 0.9}
-                stroke={star.color}
-                strokeWidth="0.06"
-                opacity="0.55"
-              />
-              <circle cx={star.cx} cy={star.cy} r={star.r * 0.16} fill={star.color} />
-            </g>
-          ))}
-        </svg>
-      </div>
-
-      {/* Delicate single shooting star every ~16s */}
-      <div
-        className="shooting-star absolute top-[14%] left-[12%] h-[1.5px] w-28 rounded-full opacity-0"
-        style={{
-          background:
-            'linear-gradient(90deg, rgba(125,211,252,0) 0%, rgba(186,230,253,0.75) 75%, #F8FAFC 100%)',
-          boxShadow: '0 0 8px rgba(125,211,252,0.55)',
-        }}
-      />
+      {/* Layer 3: cached subtle matte film grain to prevent gradient banding */}
+      <div ref={grainRef} className="absolute inset-0 opacity-[0.022]" />
     </div>
   );
 };

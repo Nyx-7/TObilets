@@ -84,15 +84,15 @@ export const InstallPwaButton: React.FC<InstallPwaButtonProps> = ({ compactOnly 
         onClick={handleInstall}
         aria-label="Установить приложение"
         title="Установить как приложение (PWA)"
-        className="inline-flex h-9 min-w-[36px] items-center justify-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 text-xs font-medium text-[#E6ECF5] transition-colors hover:border-white/25 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 active:scale-[0.97]"
+        className="inline-flex h-9 min-w-[36px] items-center justify-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 text-xs font-medium text-[#D4D4D8] transition-colors hover:border-white/25 hover:bg-white/[0.08] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.97]"
       >
-        <Download className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+        <Download className="h-3.5 w-3.5 text-[#A1A1AA]" aria-hidden="true" />
         {!compactOnly && <span className="hidden xl:inline">Установить</span>}
       </button>
 
       {showIOSGuide && (
         <div
-          className="animate-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-[#03050A]/75 p-4 backdrop-blur-md sm:items-center"
+          className="animate-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-[#050507]/80 p-4 backdrop-blur-md sm:items-center"
           onClick={() => setShowIOSGuide(false)}
           role="dialog"
           aria-modal="true"
@@ -104,10 +104,10 @@ export const InstallPwaButton: React.FC<InstallPwaButtonProps> = ({ compactOnly 
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="font-display text-base font-semibold text-[#F8FAFC]">
+                <h2 className="font-display text-base font-semibold text-[#FAFAFA]">
                   Установить на iPhone / iPad
                 </h2>
-                <p className="mt-1 text-xs text-[#94A3B8]">
+                <p className="mt-1 text-xs text-[#A1A1AA]">
                   Приложение будет работать на весь экран и без интернета.
                 </p>
               </div>
@@ -115,29 +115,29 @@ export const InstallPwaButton: React.FC<InstallPwaButtonProps> = ({ compactOnly 
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
                 aria-label="Закрыть инструкцию"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#94A3B8] hover:bg-white/[0.06] hover:text-[#F8FAFC]"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#A1A1AA] hover:bg-white/[0.06] hover:text-[#FAFAFA]"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
-            <ol className="mt-4 space-y-3 text-sm text-[#E6ECF5]">
+            <ol className="mt-4 space-y-3 text-sm text-[#D4D4D8]">
               <li className="flex items-start gap-3">
-                <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-400/15 font-mono text-xs text-sky-300">
+                <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/[0.1] font-mono text-xs text-[#FAFAFA]">
                   1
                 </span>
                 <span>
-                  Нажмите кнопку <Share className="mx-0.5 inline h-4 w-4 text-sky-300" aria-hidden="true" />{' '}
-                  <strong className="font-medium text-[#F8FAFC]">«Поделиться»</strong> в панели Safari.
+                  Нажмите кнопку <Share className="mx-0.5 inline h-4 w-4 text-[#FAFAFA]" aria-hidden="true" />{' '}
+                  <strong className="font-medium text-[#FAFAFA]">«Поделиться»</strong> в панели Safari.
                 </span>
               </li>
               <li className="flex items-start gap-3">
-                <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-400/15 font-mono text-xs text-sky-300">
+                <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/[0.1] font-mono text-xs text-[#FAFAFA]">
                   2
                 </span>
                 <span>
                   Прокрутите меню и выберите{' '}
-                  <strong className="font-medium text-[#F8FAFC]">«На экран «Домой»»</strong>.
+                  <strong className="font-medium text-[#FAFAFA]">«На экран «Домой»»</strong>.
                 </span>
               </li>
             </ol>
@@ -145,7 +145,7 @@ export const InstallPwaButton: React.FC<InstallPwaButtonProps> = ({ compactOnly 
             <button
               type="button"
               onClick={() => setShowIOSGuide(false)}
-              className="mt-5 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border border-white/[0.12] bg-white/[0.06] px-4 py-2 text-sm font-medium text-[#F8FAFC] hover:bg-white/[0.1]"
+              className="mt-5 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-[#FAFAFA] px-4 py-2 text-sm font-semibold text-[#09090B] hover:bg-white"
             >
               Понятно
             </button>

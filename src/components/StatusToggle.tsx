@@ -14,10 +14,10 @@ const STATUS_TITLES: Record<QuestionStatus, string> = {
 };
 
 /**
- * Compact 3-state orbital toggle button:
- * - none: empty circle (#94A3B8)
- * - learning: amber (#F59E0B) half-filled arc
- * - mastered: emerald (#10B981) animated SVG tick
+ * Compact 3-state status toggle button:
+ * - none: empty circle (#71717A)
+ * - learning: amber (#EAB308) half-filled arc
+ * - mastered: emerald (#34D399) animated SVG tick
  */
 export const StatusToggle: React.FC<StatusToggleProps> = ({
   status,
@@ -42,12 +42,12 @@ export const StatusToggle: React.FC<StatusToggleProps> = ({
       onClick={handleClick}
       aria-label={ariaLabel}
       title={STATUS_TITLES[status]}
-      className={`status-toggle-btn inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 ${
+      className={`status-toggle-btn inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
         status === 'mastered'
           ? 'text-emerald-400 hover:bg-emerald-500/12'
           : status === 'learning'
             ? 'text-amber-400 hover:bg-amber-500/12'
-            : 'text-[#94A3B8] hover:bg-white/[0.06] hover:text-[#E6ECF5]'
+            : 'text-[#71717A] hover:bg-white/[0.06] hover:text-[#FAFAFA]'
       }`}
     >
       <span
@@ -60,7 +60,7 @@ export const StatusToggle: React.FC<StatusToggleProps> = ({
         }`}
       >
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" aria-hidden="true">
-          {/* Half-filled orbital arc for 'learning' */}
+          {/* Half-filled arc for 'learning' */}
           {status === 'learning' && (
             <path
               d="M12 5a7 7 0 0 1 0 14Z"

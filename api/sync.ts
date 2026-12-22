@@ -127,7 +127,7 @@ function getClientIpHash(req: ApiRequest): string {
     (forwarded ? forwarded.split(',')[0].trim() : '') ||
     getHeader(req, 'x-real-ip').trim() ||
     'unknown';
-  const pepper = process.env.SYNC_PEPPER ?? 'orbita-rl';
+  const pepper = process.env.SYNC_PEPPER ?? 'baza-rl';
   return sha256Hex(`${pepper}:ip:${rawIp}`).slice(0, 24);
 }
 

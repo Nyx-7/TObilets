@@ -70,7 +70,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
 
   return (
     <div
-      className="animate-backdrop-in fixed inset-0 z-50 flex items-start justify-center bg-[#03050A]/75 px-3 pt-[6vh] pb-6 backdrop-blur-md sm:px-6 sm:pt-[10vh]"
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-start justify-center bg-[#050507]/80 px-3 pt-[6vh] pb-6 backdrop-blur-md sm:px-6 sm:pt-[10vh]"
       role="dialog"
       aria-modal="true"
       aria-label="Глобальный поиск по билетам и конспектам"
@@ -82,7 +82,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
     >
       <div className="obs-glass-strong animate-surface-in flex max-h-[82vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/[0.12] shadow-2xl">
         <div className="flex items-center gap-2 border-b border-white/[0.08] px-3 py-2.5 sm:px-4">
-          <Search className="h-5 w-5 shrink-0 text-sky-300" aria-hidden="true" />
+          <Search className="h-5 w-5 shrink-0 text-[#A1A1AA]" aria-hidden="true" />
           <input
             ref={inputRef}
             type="text"
@@ -90,14 +90,14 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Поиск по билету (#14), теме, маркировке или таблице…"
             aria-label="Поисковый запрос"
-            className="min-h-[44px] min-w-0 flex-1 bg-transparent text-sm text-[#F8FAFC] placeholder-[#94A3B8] focus:outline-none sm:text-base"
+            className="min-h-[44px] min-w-0 flex-1 bg-transparent text-sm text-[#FAFAFA] placeholder-[#71717A] focus:outline-none sm:text-base"
           />
           {query && (
             <button
               type="button"
               onClick={handleClear}
               aria-label="Очистить поиск"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#94A3B8] transition-colors hover:bg-white/[0.08] hover:text-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#A1A1AA] transition-colors hover:bg-white/[0.08] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -106,7 +106,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Закрыть поиск"
-            className="inline-flex min-h-[38px] shrink-0 items-center rounded-lg border border-white/[0.1] bg-white/[0.03] px-2.5 font-mono text-[11px] text-[#94A3B8] transition-colors hover:border-white/25 hover:text-[#F8FAFC]"
+            className="inline-flex min-h-[38px] shrink-0 items-center rounded-lg border border-white/[0.1] bg-white/[0.03] px-2.5 font-mono text-[11px] text-[#A1A1AA] transition-colors hover:border-white/25 hover:text-[#FAFAFA]"
           >
             Esc
           </button>
@@ -115,10 +115,10 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
         <div className="space-scroll flex-1 overflow-y-auto p-3 sm:p-4">
           {!query.trim() ? (
             <div className="py-6 text-center">
-              <p className="text-sm text-[#E6ECF5]">
+              <p className="text-sm text-[#D4D4D8]">
                 Введите номер билета, термин или марку оборудования
               </p>
-              <p className="mt-1 text-xs text-[#94A3B8]">
+              <p className="mt-1 text-xs text-[#A1A1AA]">
                 Поиск проходит по заголовкам, спискам и содержимому всех таблиц
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-2">
@@ -130,7 +130,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
                       setQuery(sample);
                       inputRef.current?.focus();
                     }}
-                    className="inline-flex min-h-[36px] items-center rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-1.5 font-mono text-xs text-[#E6ECF5] transition-colors hover:border-sky-400/35 hover:bg-sky-400/10 hover:text-sky-200"
+                    className="inline-flex min-h-[36px] items-center rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-1.5 font-mono text-xs text-[#D4D4D8] transition-colors hover:border-white/[0.24] hover:bg-white/[0.08] hover:text-[#FAFAFA]"
                   >
                     {sample}
                   </button>
@@ -139,10 +139,10 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
             </div>
           ) : totalResults === 0 ? (
             <div className="py-10 text-center">
-              <p className="text-sm font-medium text-[#F8FAFC]">
+              <p className="text-sm font-medium text-[#FAFAFA]">
                 Ничего не найдено по запросу «{query}»
               </p>
-              <p className="mt-1 text-xs text-[#94A3B8]">
+              <p className="mt-1 text-xs text-[#A1A1AA]">
                 Попробуйте сократить слово или ввести номер билета (например, 14).
               </p>
             </div>
@@ -150,8 +150,8 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
             <div className="space-y-5">
               {results.questions.length > 0 && (
                 <div>
-                  <div className="mb-2 flex items-center gap-2 px-1 font-mono text-[11px] font-medium tracking-wider text-[#94A3B8] uppercase">
-                    <FileText className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+                  <div className="mb-2 flex items-center gap-2 px-1 font-mono text-[11px] font-medium tracking-wider text-[#A1A1AA] uppercase">
+                    <FileText className="h-3.5 w-3.5 text-[#71717A]" aria-hidden="true" />
                     <span>Билеты ({results.questions.length})</span>
                   </div>
                   <ul className="divide-y divide-white/[0.06]">
@@ -163,13 +163,13 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
                             onSelectQuestion(question.id, query.trim());
                             onClose();
                           }}
-                          className="w-full rounded-lg p-3 text-left transition-colors hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
+                          className="w-full rounded-lg p-3 text-left transition-colors hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
                         >
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                            <span className="font-mono font-semibold text-sky-300 tabular-nums">
+                            <span className="font-mono font-semibold text-[#FAFAFA] tabular-nums">
                               #{formatQuestionNumber(question.number)}
                             </span>
-                            <span className="text-[#94A3B8]">{question.category}</span>
+                            <span className="text-[#A1A1AA]">{question.category}</span>
                             {question.isPriority && (
                               <span className="inline-flex items-center gap-1 text-amber-300">
                                 <Star className="h-2.5 w-2.5 fill-amber-300" aria-hidden="true" />
@@ -177,7 +177,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
                               </span>
                             )}
                           </div>
-                          <p className="mt-1 text-sm leading-snug text-[#F8FAFC]">
+                          <p className="mt-1 text-sm leading-snug text-[#FAFAFA]">
                             <HighlightedText text={snippet} query={query} />
                           </p>
                         </button>
@@ -189,8 +189,8 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
 
               {results.topics.length > 0 && (
                 <div>
-                  <div className="mb-2 flex items-center gap-2 px-1 font-mono text-[11px] font-medium tracking-wider text-[#94A3B8] uppercase">
-                    <BookOpen className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+                  <div className="mb-2 flex items-center gap-2 px-1 font-mono text-[11px] font-medium tracking-wider text-[#A1A1AA] uppercase">
+                    <BookOpen className="h-3.5 w-3.5 text-[#71717A]" aria-hidden="true" />
                     <span>Темы и конспекты ({results.topics.length})</span>
                   </div>
                   <ul className="divide-y divide-white/[0.06]">
@@ -202,10 +202,10 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
                             onSelectTopic(topic.id, query.trim());
                             onClose();
                           }}
-                          className="w-full rounded-lg p-3 text-left transition-colors hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
+                          className="w-full rounded-lg p-3 text-left transition-colors hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
                         >
                           <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                            <span className="font-mono font-medium text-sky-300 tabular-nums">
+                            <span className="font-mono font-medium text-[#A1A1AA] tabular-nums">
                               ТЕМА {String(topic.order).padStart(2, '0')}
                             </span>
                             {topic.tags.slice(0, 3).map((tag) => (
@@ -219,10 +219,10 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
                               </span>
                             ))}
                           </div>
-                          <p className="mt-1 text-sm font-medium text-[#F8FAFC]">
+                          <p className="mt-1 text-sm font-medium text-[#FAFAFA]">
                             <HighlightedText text={topic.title} query={query} />
                           </p>
-                          <p className="mt-1 text-xs leading-relaxed text-[#94A3B8]">
+                          <p className="mt-1 text-xs leading-relaxed text-[#A1A1AA]">
                             <HighlightedText text={snippet} query={query} />
                           </p>
                         </button>

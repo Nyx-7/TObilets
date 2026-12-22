@@ -124,7 +124,7 @@ export function searchExamData(data: ExamData, rawQuery: string): SearchResults 
       const sourceText = titleMatches
         ? question.title
         : priorityTagMatches && question.priorityTag
-          ? `${question.priorityTag} — ${question.title}`
+          ? `${question.priorityTag} - ${question.title}`
           : question.title;
       questionResults.push({
         question,

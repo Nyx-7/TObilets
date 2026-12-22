@@ -350,17 +350,17 @@ export default function App() {
 
   const loadingFallback = (
     <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center gap-3 px-6 py-24 text-center">
-      <div className="h-9 w-9 animate-spin rounded-full border-2 border-sky-400/25 border-t-sky-300" />
-      <p className="text-sm text-[#94A3B8]">
-        {loadingDiscipline ? 'Загрузка материалов дисциплины…' : 'Подготовка обсерватории…'}
+      <div className="h-9 w-9 animate-spin rounded-full border-2 border-white/15 border-t-[#FAFAFA]" />
+      <p className="text-sm text-[#A1A1AA]">
+        {loadingDiscipline ? 'Загрузка материалов дисциплины…' : 'Загрузка базы…'}
       </p>
     </div>
   );
 
   return (
-    <div className="relative flex min-h-screen flex-col">
+    <>
       <SpaceBackground />
-
+      <div className="relative z-10 flex min-h-screen flex-col bg-transparent">
       <Header
         activeTab={activeTab}
         activeDisciplineCode={activeDiscipline.code}
@@ -368,6 +368,7 @@ export default function App() {
         masteredCount={counts.mastered}
         learningCount={counts.learning}
         totalQuestions={counts.total}
+        totalTopics={activeData?.topics.length ?? activeDiscipline.stats.topics}
         fontSize={fontSize}
         onDecreaseFont={decreaseFontSize}
         onIncreaseFont={increaseFontSize}
@@ -533,6 +534,7 @@ export default function App() {
         masteredFlashcardIds={masteredFlashcardIds}
         onApplyOfflineCode={applyOfflineCode}
       />
-    </div>
+      </div>
+    </>
   );
 }

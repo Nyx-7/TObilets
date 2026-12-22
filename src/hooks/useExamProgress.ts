@@ -27,14 +27,14 @@ import {
 
 const KEYS = {
   // v2 minimal storage keys
-  progressV2: 'orbita_progress_v2',
+  progressV2: 'baza_progress_v2',
   consent: 'mdk0101_consent',
   syncId: 'mdk0101_sync_id',
-  syncRev: 'orbita_sync_rev',
-  syncUpdatedAt: 'orbita_sync_updated_at',
-  autoApplyRemote: 'orbita_auto_apply_remote',
+  syncRev: 'baza_sync_rev',
+  syncUpdatedAt: 'baza_sync_updated_at',
+  autoApplyRemote: 'baza_auto_apply_remote',
   fontSize: 'mdk0101_font_size',
-  lastRoute: 'orbita_last_study_route',
+  lastRoute: 'baza_last_study_route',
   // legacy v1 keys (read-only migration)
   legacyQuestionStatuses: 'mdk0101_question_statuses',
   legacyLearnedQuestions: 'mdk0101_learned_questions',

@@ -37,7 +37,7 @@ const OVERVIEW_BLOCKS: OverviewBlockConfig[] = [
     id: 'transformers',
     title: 'Трансформаторы (ТТ, ТН, силовые + ЛР №2)',
     thesis:
-      'ТТ — режим КЗ, нельзя размыкать; ТН — режим ХХ, нельзя замыкать. Проверка коэффициента трансформации — строго одновременно двумя вольтметрами ≥0,5.',
+      'ТТ - режим КЗ, нельзя размыкать; ТН - режим ХХ, нельзя замыкать. Проверка коэффициента трансформации - строго одновременно двумя вольтметрами >=0,5.',
     topicIds: ['t10', 't12', 't18', 't18b'],
     icon: Zap,
   },
@@ -45,7 +45,7 @@ const OVERVIEW_BLOCKS: OverviewBlockConfig[] = [
     id: 'ppe',
     title: 'СИЗ до 1000 В и свыше 1000 В',
     thesis:
-      'Ловушка: перчатки до 1 кВ — основное СИЗ, выше 1 кВ — дополнительное; сроки испытаний: 6 / 12 / 24 / 36 мес.',
+      'Ловушка: перчатки до 1 кВ - основное СИЗ, выше 1 кВ - дополнительное; сроки испытаний: 6 / 12 / 24 / 36 мес.',
     topicIds: ['t30b', 't30'],
     icon: Shield,
   },
@@ -53,14 +53,14 @@ const OVERVIEW_BLOCKS: OverviewBlockConfig[] = [
     id: 'rigging',
     title: 'Практическая работа №11 (Такелаж и стропы)',
     thesis:
-      'Грузы >60 кг, промышленный такелаж 50–1100 т, оптимальные углы 60–90° / α ≤ 45°, запасы прочности K = 5 / 6 / 7.',
+      'Грузы >60 кг, промышленный такелаж 50-1100 т, оптимальные углы 60-90° / α <= 45°, запасы прочности K = 5 / 6 / 7.',
     topicIds: ['t31'],
     icon: Truck,
   },
 ];
 
 const TOPIC_SHORT_LABELS: Record<string, string> = {
-  t10: 'ТТ и ТН (Лк 12–13)',
+  t10: 'ТТ и ТН (Лк 12-13)',
   t12: 'Изоляция',
   t18: 'ТО трансформаторов',
   t18b: 'ЛР №2',
@@ -143,14 +143,14 @@ export const PriorityView: React.FC<PriorityViewProps> = ({
       className="animate-page-in mx-auto w-full max-w-[1800px] px-4 pt-6 pb-28 sm:px-6 lg:px-8 lg:pb-16"
     >
       <header className="mb-7">
-        <div className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-300">
-          <Star className="h-3.5 w-3.5 fill-amber-300" aria-hidden="true" />
+        <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#EAB308]">
+          <Star className="h-3.5 w-3.5 fill-[#EAB308]" aria-hidden="true" />
           <span>Приоритет экзамена</span>
         </div>
-        <h1 className="font-display mt-2 text-2xl font-semibold tracking-tight text-[#F8FAFC] sm:text-3xl text-balance">
+        <h1 className="font-display mt-2 text-2xl font-semibold tracking-[-0.02em] text-[#FAFAFA] sm:text-3xl text-balance">
           Дополнительные вопросы преподавателя
         </h1>
-        <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[#94A3B8]">
+        <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[#A1A1AA]">
           Три ключевых блока, по которым чаще всего задают уточняющие вопросы: трансформаторы, СИЗ до и выше 1000 В и такелажные работы.
         </p>
       </header>
@@ -164,15 +164,15 @@ export const PriorityView: React.FC<PriorityViewProps> = ({
             .filter((t): t is NonNullable<typeof t> => Boolean(t));
 
           return (
-            <div key={block.id} className="obs-surface flex h-full flex-col rounded-2xl p-5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-amber-400/25 bg-amber-400/10 text-amber-300">
+            <div key={block.id} className="obs-surface flex h-full flex-col rounded-lg p-5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-md border border-[#EAB308]/25 bg-[#EAB308]/10 text-[#EAB308]">
                 <Icon className="h-4 w-4" aria-hidden={true} />
               </div>
 
-              <h2 className="font-display mt-4 text-base leading-snug font-semibold text-[#F8FAFC]">
+              <h2 className="font-display mt-4 text-base leading-snug font-semibold text-[#FAFAFA]">
                 {block.title}
               </h2>
-              <p className="mt-2 text-sm leading-relaxed text-[#E6ECF5]/90">{block.thesis}</p>
+              <p className="mt-2 text-sm leading-relaxed text-[#D4D4D8]">{block.thesis}</p>
 
               {existingTopics.length > 0 && (
                 <div className="mt-auto flex flex-wrap gap-1.5 pt-4">
@@ -182,7 +182,7 @@ export const PriorityView: React.FC<PriorityViewProps> = ({
                       type="button"
                       onClick={() => onOpenTopic(topic.id)}
                       title={topic.title}
-                      className="inline-flex min-h-[34px] items-center rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 text-xs font-medium text-[#E6ECF5] transition-colors hover:border-sky-400/35 hover:text-sky-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
+                      className="inline-flex min-h-[34px] items-center rounded-md border border-white/[0.11] bg-white/[0.04] px-2.5 text-xs font-medium text-[#D4D4D8] transition-colors hover:border-white/[0.20] hover:bg-white/[0.08] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
                     >
                       {TOPIC_SHORT_LABELS[topic.id] ?? topic.title}
                     </button>
@@ -195,25 +195,25 @@ export const PriorityView: React.FC<PriorityViewProps> = ({
       </div>
 
       {/* Flashcards trainer */}
-      <div className="obs-surface mt-8 rounded-2xl p-5 sm:p-7">
+      <div className="obs-surface mt-8 rounded-lg p-5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-lg font-semibold text-[#F8FAFC] sm:text-xl">
+            <h2 className="font-display text-lg font-semibold tracking-[-0.015em] text-[#FAFAFA] sm:text-xl">
               Блиц-тренажёр по приоритетным вопросам
             </h2>
-            <p className="mt-0.5 text-xs text-[#94A3B8] sm:text-sm">
+            <p className="mt-0.5 text-xs text-[#A1A1AA] sm:text-sm">
               Усвоено{' '}
-              <span className="font-mono font-semibold text-emerald-400 tabular-nums">
+              <span className="font-mono font-semibold text-[#34D399] tabular-nums">
                 {masteredTotal}
               </span>{' '}
-              из <span className="font-mono tabular-nums text-[#E6ECF5]">{FLASHCARDS.length}</span>
+              из <span className="font-mono tabular-nums text-[#D4D4D8]">{FLASHCARDS.length}</span>
             </p>
           </div>
 
           <button
             type="button"
             onClick={handleShuffle}
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-white/[0.1] bg-white/[0.04] px-3.5 text-xs font-medium text-[#E6ECF5] transition-colors hover:border-white/25 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 active:scale-[0.97]"
+            className="inline-flex min-h-[38px] items-center gap-2 rounded-md border border-white/[0.11] bg-white/[0.04] px-3.5 text-xs font-medium text-[#D4D4D8] transition-colors hover:border-white/[0.20] hover:bg-white/[0.08] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.97]"
           >
             <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Перемешать</span>
@@ -228,10 +228,10 @@ export const PriorityView: React.FC<PriorityViewProps> = ({
           <button
             type="button"
             onClick={() => setCardFilter('all')}
-            className={`min-h-[36px] shrink-0 rounded-lg border px-3 text-xs font-medium whitespace-nowrap transition-colors ${
+            className={`min-h-[34px] shrink-0 rounded-md border px-3 text-xs font-medium whitespace-nowrap transition-colors ${
               cardFilter === 'all'
-                ? 'border-amber-400/35 bg-amber-400/12 text-amber-200'
-                : 'border-white/[0.08] bg-white/[0.025] text-[#94A3B8] hover:text-[#E6ECF5]'
+                ? 'border-[#EAB308]/35 bg-[#EAB308]/12 text-[#FDE047]'
+                : 'border-white/[0.08] bg-white/[0.025] text-[#A1A1AA] hover:text-[#FAFAFA]'
             }`}
           >
             Все ({FLASHCARDS.length})
@@ -243,10 +243,10 @@ export const PriorityView: React.FC<PriorityViewProps> = ({
                 key={cat}
                 type="button"
                 onClick={() => setCardFilter(cat)}
-                className={`min-h-[36px] shrink-0 rounded-lg border px-3 text-xs font-medium whitespace-nowrap transition-colors ${
+                className={`min-h-[34px] shrink-0 rounded-md border px-3 text-xs font-medium whitespace-nowrap transition-colors ${
                   cardFilter === cat
-                    ? 'border-amber-400/35 bg-amber-400/12 text-amber-200'
-                    : 'border-white/[0.08] bg-white/[0.025] text-[#94A3B8] hover:text-[#E6ECF5]'
+                    ? 'border-[#EAB308]/35 bg-[#EAB308]/12 text-[#FDE047]'
+                    : 'border-white/[0.08] bg-white/[0.025] text-[#A1A1AA] hover:text-[#FAFAFA]'
                 }`}
               >
                 {cat} ({count})
@@ -257,7 +257,7 @@ export const PriorityView: React.FC<PriorityViewProps> = ({
 
         <div className="mt-4 h-1 w-full overflow-hidden rounded-full bg-white/[0.08]">
           <div
-            className="h-full origin-left rounded-full bg-emerald-400 transition-transform duration-300 ease-out"
+            className="h-full origin-left rounded-full bg-[#34D399] transition-transform duration-300 ease-out"
             style={{
               transform: `scaleX(${FLASHCARDS.length > 0 ? masteredTotal / FLASHCARDS.length : 0})`,
             }}
@@ -270,37 +270,37 @@ export const PriorityView: React.FC<PriorityViewProps> = ({
               type="button"
               onClick={() => setAnswerVisible((prev) => !prev)}
               aria-expanded={answerVisible}
-              className="group flex min-h-[200px] w-full flex-col justify-between rounded-xl border border-white/[0.08] bg-[#040710]/80 p-5 text-left transition-colors hover:border-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 sm:p-7"
+              className="group flex min-h-[200px] w-full flex-col justify-between rounded-lg border border-white/[0.08] bg-[#09090B]/80 p-5 text-left transition-colors hover:border-white/[0.20] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 sm:p-7"
             >
               <div className="flex w-full flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-medium text-amber-300">{currentCard.category}</span>
+                <span className="font-medium text-[#EAB308]">{currentCard.category}</span>
                 <div className="flex items-center gap-2.5">
                   {masteredSet.has(currentCard.id) && (
-                    <span className="inline-flex items-center gap-1 text-emerald-400">
+                    <span className="inline-flex items-center gap-1 text-[#34D399]">
                       <Check className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Усвоено</span>
                     </span>
                   )}
-                  <span className="font-mono tabular-nums text-[#94A3B8]">
+                  <span className="font-mono tabular-nums text-[#71717A]">
                     {safeIndex + 1} / {filteredCards.length}
                   </span>
                 </div>
               </div>
 
               <div className="my-5">
-                <p className="font-display text-base leading-relaxed font-semibold text-[#F8FAFC] sm:text-lg">
+                <p className="font-display text-base leading-relaxed font-semibold text-[#FAFAFA] sm:text-lg">
                   {currentCard.question}
                 </p>
 
                 {answerVisible ? (
                   <div className="animate-surface-in mt-5 border-t border-white/[0.08] pt-4">
-                    <p className="mb-1 text-xs font-medium text-sky-300">Ответ:</p>
-                    <p className="text-sm leading-relaxed text-[#E6ECF5] sm:text-[15px]">
+                    <p className="mb-1 text-xs font-medium text-[#A1A1AA]">Ответ:</p>
+                    <p className="text-sm leading-relaxed text-[#D4D4D8] sm:text-[15px]">
                       {currentCard.answer}
                     </p>
                   </div>
                 ) : (
-                  <p className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-sky-300 group-hover:text-sky-200">
+                  <p className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-[#A1A1AA] group-hover:text-[#FAFAFA]">
                     <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Нажмите, чтобы показать ответ</span>
                   </p>
@@ -314,7 +314,7 @@ export const PriorityView: React.FC<PriorityViewProps> = ({
                   type="button"
                   onClick={goPrev}
                   aria-label="Предыдущая карточка"
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.03] text-[#E6ECF5] hover:border-white/25 hover:bg-white/[0.07] active:scale-[0.97]"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-white/[0.11] bg-white/[0.03] text-[#D4D4D8] hover:border-white/[0.20] hover:bg-white/[0.07] hover:text-[#FAFAFA] active:scale-[0.97]"
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -322,7 +322,7 @@ export const PriorityView: React.FC<PriorityViewProps> = ({
                   type="button"
                   onClick={goNext}
                   aria-label="Следующая карточка"
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.03] text-[#E6ECF5] hover:border-white/25 hover:bg-white/[0.07] active:scale-[0.97]"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-white/[0.11] bg-white/[0.03] text-[#D4D4D8] hover:border-white/[0.20] hover:bg-white/[0.07] hover:text-[#FAFAFA] active:scale-[0.97]"
                 >
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -332,7 +332,7 @@ export const PriorityView: React.FC<PriorityViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleAnswerMark(false)}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 text-xs font-medium text-amber-200 transition-colors hover:bg-amber-400/18 active:scale-[0.97] sm:text-sm"
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md border border-[#EAB308]/30 bg-[#EAB308]/10 px-4 text-xs font-medium text-[#FDE047] transition-colors hover:bg-[#EAB308]/18 active:scale-[0.97] sm:text-sm"
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Повторить</span>
@@ -340,7 +340,7 @@ export const PriorityView: React.FC<PriorityViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleAnswerMark(true)}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-400/12 px-4 text-xs font-medium text-emerald-200 transition-colors hover:bg-emerald-400/20 active:scale-[0.97] sm:text-sm"
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md border border-[#34D399]/35 bg-[#34D399]/12 px-4 text-xs font-medium text-[#6EE7B7] transition-colors hover:bg-[#34D399]/20 active:scale-[0.97] sm:text-sm"
                 >
                   <Check className="h-4 w-4" aria-hidden="true" />
                   <span>Знаю</span>
@@ -355,13 +355,13 @@ export const PriorityView: React.FC<PriorityViewProps> = ({
       {cheatSheetTopic && (
         <article className="mt-10 border-t border-white/[0.08] pt-8">
           <header className="mb-6">
-            <span className="font-mono text-xs font-medium text-amber-300 uppercase">
+            <span className="font-mono text-xs font-medium text-[#EAB308] uppercase">
               Сводная шпаргалка
             </span>
-            <h2 className="font-display mt-1.5 text-xl font-semibold text-[#F8FAFC] sm:text-2xl text-balance">
+            <h2 className="font-display mt-1.5 text-xl font-semibold tracking-[-0.015em] text-[#FAFAFA] sm:text-2xl text-balance">
               {cheatSheetTopic.title}
             </h2>
-            <p className="mt-1.5 text-sm text-[#94A3B8]">{cheatSheetTopic.subtitle}</p>
+            <p className="mt-1.5 text-sm text-[#A1A1AA]">{cheatSheetTopic.subtitle}</p>
           </header>
 
           <ContentRenderer

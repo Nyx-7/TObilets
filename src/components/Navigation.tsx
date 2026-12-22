@@ -8,7 +8,7 @@ interface NavigationProps {
 }
 
 /**
- * Mobile-only fixed bottom Liquid Glass dock (4 clear destinations).
+ * Mobile-only fixed bottom monochrome glass dock (4 clear destinations).
  */
 export const Navigation: React.FC<NavigationProps> = ({ activeTab, onSelectTab }) => {
   const tabs: Array<{
@@ -17,8 +17,8 @@ export const Navigation: React.FC<NavigationProps> = ({ activeTab, onSelectTab }
     icon: React.FC<{ className?: string; 'aria-hidden'?: boolean }>;
   }> = [
     { id: 'home', label: 'Главная', icon: Home },
+    { id: 'topics', label: 'Теория', icon: BookOpen },
     { id: 'questions', label: 'Билеты', icon: FileText },
-    { id: 'topics', label: 'Темы', icon: BookOpen },
     { id: 'priority', label: 'Доп.', icon: Star },
   ];
 
@@ -38,19 +38,13 @@ export const Navigation: React.FC<NavigationProps> = ({ activeTab, onSelectTab }
               onClick={() => onSelectTab(tab.id)}
               aria-current={isActive ? 'page' : undefined}
               className={`relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors active:scale-[0.96] ${
-                isActive
-                  ? tab.id === 'priority'
-                    ? 'text-amber-300'
-                    : 'text-sky-300'
-                  : 'text-[#94A3B8]'
+                isActive ? 'text-[#FAFAFA]' : 'text-[#71717A]'
               }`}
             >
               {isActive && (
                 <span
                   aria-hidden="true"
-                  className={`absolute top-0 h-0.5 w-8 rounded-full ${
-                    tab.id === 'priority' ? 'bg-amber-400' : 'bg-sky-400'
-                  }`}
+                  className="absolute top-0 h-[2px] w-8 rounded-full bg-[#FAFAFA]"
                 />
               )}
               <Icon className="h-[18px] w-[18px]" aria-hidden={true} />

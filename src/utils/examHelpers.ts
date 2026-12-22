@@ -45,13 +45,13 @@ export function classifyTopicTag(tag: string): TagTone {
 }
 
 /**
- * Calm monochrome glass tags per DESIGN.md — color is reserved strictly for priority/status.
+ * Calm monochrome glass tags per DESIGN.md - color is reserved strictly for priority/status.
  */
 export function getTagBadgeClass(tone: TagTone): string {
   if (tone === 'priority') {
     return 'bg-amber-400/10 text-amber-300 border border-amber-400/25';
   }
-  return 'bg-white/[0.04] text-slate-300 border border-white/[0.09]';
+  return 'bg-white/[0.04] text-[#A1A1AA] border border-white/[0.09]';
 }
 
 export function matchesTopicType(topic: ExamTopic, filter: TopicTypeFilter): boolean {

@@ -1,11 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  BookOpen,
   Cloud,
   CloudOff,
+  FileText,
+  Home,
   Maximize2,
   Minimize2,
   Search,
   SlidersHorizontal,
+  Star,
 } from 'lucide-react';
 import type { ActiveTab, FontSizeOption, SyncState } from '../types/exam';
 import { BrandLogo } from './BrandLogo';
@@ -18,6 +22,7 @@ interface HeaderProps {
   masteredCount: number;
   learningCount: number;
   totalQuestions: number;
+  totalTopics: number;
   fontSize: FontSizeOption;
   onDecreaseFont: () => void;
   onIncreaseFont: () => void;
@@ -30,11 +35,15 @@ interface HeaderProps {
   onOpenSync: (triggerEl: HTMLButtonElement | null) => void;
 }
 
-const DESKTOP_TABS: Array<{ id: ActiveTab; label: string }> = [
-  { id: 'home', label: 'Главная' },
-  { id: 'questions', label: 'Билеты' },
-  { id: 'topics', label: 'Темы' },
-  { id: 'priority', label: 'Доп. вопросы' },
+const DESKTOP_TABS: Array<{
+  id: ActiveTab;
+  label: string;
+  icon: React.FC<{ className?: string; 'aria-hidden'?: boolean }>;
+}> = [
+  { id: 'home', label: 'Главная', icon: Home },
+  { id: 'topics', label: 'Теория', icon: BookOpen },
+  { id: 'questions', label: 'Билеты', icon: FileText },
+  { id: 'priority', label: 'Доп. вопросы', icon: Star },
 ];
 
 export const Header: React.FC<HeaderProps> = ({
@@ -44,6 +53,7 @@ export const Header: React.FC<HeaderProps> = ({
   masteredCount,
   learningCount,
   totalQuestions,
+  totalTopics,
   fontSize,
   onDecreaseFont,
   onIncreaseFont,
@@ -63,10 +73,6 @@ export const Header: React.FC<HeaderProps> = ({
   const masteredRatio = totalQuestions > 0 ? Math.min(1, masteredCount / totalQuestions) : 0;
   const learningRatio =
     totalQuestions > 0 ? Math.min(1 - masteredRatio, learningCount / totalQuestions) : 0;
-  const activeTabIndex = Math.max(
-    0,
-    DESKTOP_TABS.findIndex((t) => t.id === activeTab),
-  );
 
   useEffect(() => {
     if (!settingsOpen) return;
@@ -88,12 +94,12 @@ export const Header: React.FC<HeaderProps> = ({
 
   const syncDotClass =
     syncState === 'error'
-      ? 'bg-rose-400'
+      ? 'bg-[#F87171]'
       : hasPendingUpdate || syncState === 'conflict'
-        ? 'bg-amber-400'
+        ? 'bg-[#EAB308]'
         : syncId && syncState !== 'unconfigured'
-          ? 'bg-emerald-400'
-          : 'bg-slate-500';
+          ? 'bg-[#34D399]'
+          : 'bg-[#71717A]';
 
   const shortSyncLabel = syncId
     ? syncId.length > 10
@@ -104,7 +110,7 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="obs-glass sticky top-0 z-40 h-[52px] border-b border-white/[0.08] lg:h-14">
       <div className="mx-auto flex h-full w-full max-w-[2000px] items-center justify-between gap-2 px-3 sm:px-5 2xl:px-8">
-        {/* Left: ORBITA BrandLogo + sliding desktop tabs */}
+        {/* Left: minimalist BrandLogo + monochrome desktop tabs */}
         <div className="flex min-w-0 items-center gap-3 lg:gap-5">
           <BrandLogo
             disciplineCode={activeTab === 'home' ? null : activeDisciplineCode}
@@ -115,19 +121,18 @@ export const Header: React.FC<HeaderProps> = ({
             <div
               role="tablist"
               aria-label="Разделы приложения"
-              className="relative grid grid-cols-4 rounded-xl border border-white/[0.08] bg-white/[0.03] p-0.5"
+              className="flex items-center gap-0.5 rounded-lg border border-white/[0.08] bg-white/[0.025] p-0.5"
             >
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 rounded-[10px] border border-sky-300/20 bg-white/[0.1] shadow-[inset_0_1px_0_rgba(186,230,253,0.22)] transition-transform duration-200"
-                style={{
-                  width: 'calc((100% - 4px) / 4)',
-                  transform: `translateX(${activeTabIndex * 100}%)`,
-                  transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
-                }}
-              />
               {DESKTOP_TABS.map((tab) => {
                 const isActive = activeTab === tab.id;
+                const Icon = tab.icon;
+                const count =
+                  tab.id === 'topics' && totalTopics > 0
+                    ? totalTopics
+                    : tab.id === 'questions' && totalQuestions > 0
+                      ? totalQuestions
+                      : null;
+
                 return (
                   <button
                     key={tab.id}
@@ -135,11 +140,23 @@ export const Header: React.FC<HeaderProps> = ({
                     role="tab"
                     aria-selected={isActive}
                     onClick={() => onSelectTab(tab.id)}
-                    className={`relative z-10 inline-flex h-8 items-center justify-center rounded-[10px] px-3 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 active:scale-[0.97] ${
-                      isActive ? 'text-[#F8FAFC]' : 'text-[#94A3B8] hover:text-[#E2E8F0]'
+                    className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-md border px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] xl:px-3 ${
+                      isActive
+                        ? 'border-white/[0.16] bg-white/[0.10] text-[#FAFAFA]'
+                        : 'border-transparent bg-transparent text-[#A1A1AA] hover:bg-white/[0.05] hover:text-[#FAFAFA]'
                     }`}
                   >
-                    {tab.label}
+                    <Icon className="h-[15px] w-[15px] shrink-0" aria-hidden={true} />
+                    <span>{tab.label}</span>
+                    {count !== null && (
+                      <span
+                        className={`hidden font-mono text-[10px] tabular-nums xl:inline ${
+                          isActive ? 'text-[#D4D4D8]' : 'text-[#71717A]'
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -147,7 +164,7 @@ export const Header: React.FC<HeaderProps> = ({
           </nav>
         </div>
 
-        {/* Right: Dual-color progress gauge + streamlined controls */}
+        {/* Right: compact dual-color progress gauge + monochrome controls */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {totalQuestions > 0 && (
             <div
@@ -157,17 +174,17 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <div className="hidden h-1.5 w-20 overflow-hidden rounded-full bg-white/[0.09] md:flex xl:w-24">
                 <div
-                  className="h-full bg-emerald-400 transition-[width] duration-300"
+                  className="h-full bg-[#34D399] transition-[width] duration-300"
                   style={{ width: `${masteredRatio * 100}%` }}
                 />
                 <div
-                  className="h-full bg-amber-400 transition-[width] duration-300"
+                  className="h-full bg-[#EAB308] transition-[width] duration-300"
                   style={{ width: `${learningRatio * 100}%` }}
                 />
               </div>
-              <span className="font-mono text-xs font-medium tabular-nums text-[#E2E8F0]">
-                <span className="text-emerald-400">{masteredCount}</span>
-                <span className="text-[#94A3B8]">/{totalQuestions}</span>
+              <span className="font-mono text-xs font-medium tabular-nums text-[#D4D4D8]">
+                <span className="text-[#34D399]">{masteredCount}</span>
+                <span className="text-[#71717A]">/{totalQuestions}</span>
               </span>
             </div>
           )}
@@ -179,13 +196,13 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={() => onOpenSearch(searchBtnRef.current)}
             aria-label="Открыть поиск (Ctrl+K)"
             title="Поиск по билетам и конспектам (Ctrl+K или /)"
-            className="inline-flex h-9 min-w-[36px] items-center justify-center gap-2 rounded-lg border border-white/[0.09] bg-white/[0.03] px-2.5 text-xs text-[#94A3B8] transition-colors hover:border-sky-300/30 hover:text-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 active:scale-[0.97] xl:min-w-[144px] xl:justify-between"
+            className="inline-flex h-9 min-w-[36px] items-center justify-center gap-2 rounded-md border border-white/[0.11] bg-white/[0.03] px-2.5 text-xs text-[#A1A1AA] transition-colors hover:border-white/[0.20] hover:bg-white/[0.06] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] xl:min-w-[140px] xl:justify-between"
           >
             <span className="inline-flex items-center gap-1.5">
               <Search className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden xl:inline">Поиск</span>
             </span>
-            <kbd className="hidden rounded border border-white/[0.1] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-[#94A3B8] xl:inline">
+            <kbd className="hidden rounded border border-white/[0.11] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-[#71717A] xl:inline">
               Ctrl K
             </kbd>
           </button>
@@ -198,29 +215,29 @@ export const Header: React.FC<HeaderProps> = ({
             aria-label={syncId ? `Синхронизация подключена: ${syncId}` : 'Синхронизация прогресса'}
             title={
               syncState === 'error'
-                ? 'Ошибка синхронизации — нажмите для повтора'
+                ? 'Ошибка синхронизации - нажмите для повтора'
                 : hasPendingUpdate
                   ? 'Есть обновлённые данные с другого устройства'
                   : syncId
                     ? `Синхронизация: ${syncId}`
                     : 'Синхронизация и перенос прогресса'
             }
-            className="inline-flex h-9 min-w-[36px] items-center justify-center gap-1.5 rounded-lg border border-white/[0.09] bg-white/[0.03] px-2.5 text-xs font-medium text-[#E2E8F0] transition-colors hover:border-sky-300/30 hover:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 active:scale-[0.97]"
+            className="inline-flex h-9 min-w-[36px] items-center justify-center gap-1.5 rounded-md border border-white/[0.11] bg-white/[0.03] px-2.5 text-xs font-medium text-[#D4D4D8] transition-colors hover:border-white/[0.20] hover:bg-white/[0.06] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98]"
           >
             <span className="relative inline-flex items-center">
               {syncState === 'error' ? (
-                <CloudOff className="h-4 w-4 text-rose-400" aria-hidden="true" />
+                <CloudOff className="h-4 w-4 text-[#F87171]" aria-hidden="true" />
               ) : (
-                <Cloud className="h-4 w-4 text-[#CBD5E1]" aria-hidden="true" />
+                <Cloud className="h-4 w-4 text-[#A1A1AA]" aria-hidden="true" />
               )}
               <span
-                className={`absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full ring-2 ring-[#070B16] ${syncDotClass}`}
+                className={`absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full ring-2 ring-[#050507] ${syncDotClass}`}
                 aria-hidden="true"
               />
             </span>
             <span
               className={`hidden font-mono text-[11px] xl:inline ${
-                syncId && syncState !== 'error' ? 'text-emerald-300' : 'text-[#E2E8F0]'
+                syncId && syncState !== 'error' ? 'text-[#34D399]' : 'text-[#D4D4D8]'
               }`}
             >
               {syncId ? shortSyncLabel : 'Синхр.'}
@@ -240,10 +257,10 @@ export const Header: React.FC<HeaderProps> = ({
               aria-expanded={settingsOpen}
               aria-label="Настройки чтения"
               title="Настройки чтения (размер шрифта и режим фокуса)"
-              className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 active:scale-[0.97] ${
+              className={`inline-flex h-9 w-9 items-center justify-center rounded-md border text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] ${
                 settingsOpen || focusMode
-                  ? 'border-sky-400/35 bg-sky-400/12 text-sky-200'
-                  : 'border-white/[0.09] bg-white/[0.03] text-[#CBD5E1] hover:border-white/25 hover:text-[#F8FAFC]'
+                  ? 'border-white/[0.20] bg-white/[0.10] text-[#FAFAFA]'
+                  : 'border-white/[0.11] bg-white/[0.03] text-[#A1A1AA] hover:border-white/[0.20] hover:bg-white/[0.06] hover:text-[#FAFAFA]'
               }`}
             >
               <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
@@ -253,22 +270,22 @@ export const Header: React.FC<HeaderProps> = ({
               <div
                 role="menu"
                 aria-label="Параметры чтения"
-                className="obs-glass-strong animate-surface-in absolute top-11 right-0 z-50 w-60 rounded-xl border border-white/[0.12] p-3.5 shadow-2xl"
+                className="obs-glass-strong animate-surface-in absolute top-11 right-0 z-50 w-60 rounded-lg border border-white/[0.11] p-3.5"
               >
-                <div className="mb-2 text-[11px] font-medium tracking-wider text-[#94A3B8] uppercase">
+                <div className="mb-2 text-[11px] font-medium tracking-wider text-[#A1A1AA] uppercase">
                   Размер текста
                 </div>
-                <div className="flex items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.03] p-1">
+                <div className="flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.03] p-1">
                   <button
                     type="button"
                     onClick={onDecreaseFont}
                     disabled={fontSize === 'sm'}
                     aria-label="Уменьшить шрифт"
-                    className="inline-flex h-9 flex-1 items-center justify-center rounded-md text-xs font-medium text-[#E2E8F0] transition-colors hover:bg-white/[0.08] disabled:opacity-35"
+                    className="inline-flex h-9 flex-1 items-center justify-center rounded text-xs font-medium text-[#D4D4D8] transition-colors hover:bg-white/[0.08] hover:text-[#FAFAFA] disabled:opacity-35"
                   >
-                    A−
+                    A-
                   </button>
-                  <span className="font-mono text-[11px] text-[#94A3B8] uppercase">
+                  <span className="font-mono text-[11px] text-[#71717A] uppercase">
                     {fontSize}
                   </span>
                   <button
@@ -276,7 +293,7 @@ export const Header: React.FC<HeaderProps> = ({
                     onClick={onIncreaseFont}
                     disabled={fontSize === 'lg'}
                     aria-label="Увеличить шрифт"
-                    className="inline-flex h-9 flex-1 items-center justify-center rounded-md text-sm font-semibold text-[#E2E8F0] transition-colors hover:bg-white/[0.08] disabled:opacity-35"
+                    className="inline-flex h-9 flex-1 items-center justify-center rounded text-sm font-semibold text-[#D4D4D8] transition-colors hover:bg-white/[0.08] hover:text-[#FAFAFA] disabled:opacity-35"
                   >
                     A+
                   </button>
@@ -290,17 +307,17 @@ export const Header: React.FC<HeaderProps> = ({
                         onToggleFocusMode();
                         setSettingsOpen(false);
                       }}
-                      className="flex min-h-[38px] w-full items-center justify-between gap-2 rounded-lg px-2.5 text-xs font-medium text-[#E2E8F0] transition-colors hover:bg-white/[0.06]"
+                      className="flex min-h-[38px] w-full items-center justify-between gap-2 rounded-md px-2.5 text-xs font-medium text-[#D4D4D8] transition-colors hover:bg-white/[0.06] hover:text-[#FAFAFA]"
                     >
                       <span className="inline-flex items-center gap-2">
                         {focusMode ? (
-                          <Minimize2 className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+                          <Minimize2 className="h-3.5 w-3.5 text-[#FAFAFA]" aria-hidden="true" />
                         ) : (
-                          <Maximize2 className="h-3.5 w-3.5 text-[#94A3B8]" aria-hidden="true" />
+                          <Maximize2 className="h-3.5 w-3.5 text-[#A1A1AA]" aria-hidden="true" />
                         )}
                         <span>{focusMode ? 'Выйти из фокуса' : 'Режим фокуса'}</span>
                       </span>
-                      <kbd className="rounded border border-white/[0.1] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-[#94A3B8]">
+                      <kbd className="rounded border border-white/[0.11] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-[#71717A]">
                         F
                       </kbd>
                     </button>

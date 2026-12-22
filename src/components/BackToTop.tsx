@@ -44,7 +44,7 @@ export const BackToTop: React.FC<BackToTopProps> = ({ scrollContainerRef }) => {
       onClick={handleClick}
       aria-label="Вернуться наверх"
       tabIndex={visible ? 0 : -1}
-      className={`obs-glass-strong fixed right-4 bottom-20 z-30 inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/[0.14] text-sky-300 shadow-lg transition-all duration-200 hover:border-sky-400/45 hover:text-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 active:scale-[0.94] lg:right-5 lg:bottom-5 ${
+      className={`obs-glass-strong fixed right-4 bottom-20 z-30 inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/[0.14] text-[#D4D4D8] shadow-lg transition-all duration-200 hover:border-white/[0.24] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.94] lg:right-5 lg:bottom-5 ${
         visible
           ? 'translate-y-0 opacity-100'
           : 'pointer-events-none translate-y-2 opacity-0'

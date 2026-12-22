@@ -29,7 +29,7 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({
         className="obs-glass-strong animate-surface-in fixed right-3 bottom-[72px] left-3 z-40 mx-auto max-w-xl rounded-2xl border border-emerald-400/25 p-4 shadow-2xl lg:bottom-5"
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-2.5 text-xs leading-relaxed text-[#E6ECF5]">
+          <div className="flex items-start gap-2.5 text-xs leading-relaxed text-[#D4D4D8]">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
             <span>{importedNotice}</span>
           </div>
@@ -37,7 +37,7 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({
             <button
               type="button"
               onClick={onDismissNotice}
-              className="min-h-[38px] rounded-lg px-3 text-xs font-medium text-[#94A3B8] hover:bg-white/[0.06] hover:text-[#E6ECF5]"
+              className="min-h-[38px] rounded-lg px-3 text-xs font-medium text-[#A1A1AA] hover:bg-white/[0.06] hover:text-[#FAFAFA]"
             >
               Позже
             </button>
@@ -66,10 +66,10 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
-          <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-sky-400/25 bg-sky-400/10 text-sky-300">
+          <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.12] bg-white/[0.05] text-[#D4D4D8]">
             <Database className="h-4 w-4" aria-hidden="true" />
           </div>
-          <p className="text-xs leading-relaxed text-[#E6ECF5]">
+          <p className="text-xs leading-relaxed text-[#D4D4D8]">
             Сохранять ваш прогресс по билетам в браузере (cookie / localStorage)? Это также позволит создать облачный ID для переноса прогресса между телефоном и ПК.
           </p>
         </div>
@@ -78,14 +78,14 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({
           <button
             type="button"
             onClick={onSessionOnly}
-            className="min-h-[40px] flex-1 rounded-xl border border-white/[0.1] bg-white/[0.03] px-3 text-xs font-medium whitespace-nowrap text-[#94A3B8] transition-colors hover:bg-white/[0.07] hover:text-[#E6ECF5] sm:flex-none"
+            className="min-h-[40px] flex-1 rounded-xl border border-white/[0.1] bg-white/[0.03] px-3 text-xs font-medium whitespace-nowrap text-[#A1A1AA] transition-colors hover:bg-white/[0.07] hover:text-[#FAFAFA] sm:flex-none"
           >
             Только в этой сессии
           </button>
           <button
             type="button"
             onClick={onAccept}
-            className="min-h-[40px] flex-1 rounded-xl border border-sky-400/35 bg-sky-400/14 px-3.5 text-xs font-medium whitespace-nowrap text-sky-200 transition-colors hover:bg-sky-400/22 active:scale-[0.97] sm:flex-none"
+            className="min-h-[40px] flex-1 rounded-xl bg-[#FAFAFA] px-3.5 text-xs font-semibold whitespace-nowrap text-[#09090B] transition-colors hover:bg-white active:scale-[0.97] sm:flex-none"
           >
             Принять и сохранять
           </button>
