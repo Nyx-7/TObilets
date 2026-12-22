@@ -4,6 +4,7 @@ import { FLASHCARDS } from './data/flashcards';
 import type { ActiveTab, AppRoute, DisciplineSection, ExamData } from './types/exam';
 import { countQuestionStatuses } from './utils/examHelpers';
 import { buildRoutePath, parseRoute } from './utils/router';
+import { consumeJustUpdatedFlag } from './utils/swUpdater';
 import { useExamProgress } from './hooks/useExamProgress';
 import { SpaceBackground } from './components/SpaceBackground';
 import { Header } from './components/Header';
@@ -121,6 +122,15 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
   const [quizOpen, setQuizOpen] = useState<boolean>(false);
   const [syncOpen, setSyncOpen] = useState<boolean>(false);
+  const [appUpdatedToast, setAppUpdatedToast] = useState<string | null>(() =>
+    consumeJustUpdatedFlag() ? 'Приложение обновлено' : null,
+  );
+
+  useEffect(() => {
+    if (!appUpdatedToast) return;
+    const timer = window.setTimeout(() => setAppUpdatedToast(null), 4500);
+    return () => window.clearTimeout(timer);
+  }, [appUpdatedToast]);
 
   const searchTriggerRef = useRef<HTMLElement | null>(null);
   const quizTriggerRef = useRef<HTMLElement | null>(null);
@@ -470,10 +480,16 @@ export default function App() {
 
       <UpdateToast
         pendingUpdate={pendingRemoteUpdate}
-        toastMessage={toastMessage}
+        toastMessage={appUpdatedToast ?? toastMessage}
         onApplyUpdate={applyPendingRemoteUpdate}
         onDismissUpdate={dismissPendingRemoteUpdate}
-        onDismissToast={dismissToast}
+        onDismissToast={() => {
+          if (appUpdatedToast) {
+            setAppUpdatedToast(null);
+          } else {
+            dismissToast();
+          }
+        }}
       />
 
       <CookieConsentBanner

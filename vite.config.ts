@@ -46,7 +46,8 @@ export default defineConfig(() => {
           }
         },
       },
-      // Injects all hashed Vite /assets/* and static files into dist/sw.js for full offline PWA.
+      // Collects all dist assets, hashes actual file contents, emits version.json,
+      // and injects hash/precache list into dist/sw.js and dist/index.html.
       {
         name: 'inject-sw-precache',
         apply: 'build',
@@ -56,20 +57,44 @@ export default defineConfig(() => {
           }
           const distDir = path.resolve(__dirname, 'dist');
           const swPath = path.join(distDir, 'sw.js');
+          const indexPath = path.join(distDir, 'index.html');
           if (!fs.existsSync(distDir) || !fs.existsSync(swPath)) {
             return;
           }
-          const assets = Array.from(new Set(['/', ...collectDistAssets(distDir)])).sort();
-          const hash = crypto
-            .createHash('sha256')
-            .update(assets.join('|'))
-            .digest('hex')
-            .slice(0, 10);
+          const collected = collectDistAssets(distDir)
+            .filter((rel) => rel !== '/version.json')
+            .sort();
+          const assets = Array.from(new Set(['/', ...collected])).sort();
+
+          // Hash actual file contents so any change (HTML, manifest, icons, JS, CSS) forces a new SW version.
+          const hasher = crypto.createHash('sha256');
+          for (const rel of collected) {
+            const fullPath = path.join(distDir, rel.slice(1));
+            hasher.update(rel);
+            hasher.update('\0');
+            hasher.update(fs.readFileSync(fullPath));
+            hasher.update('\0');
+          }
+          const hash = hasher.digest('hex').slice(0, 12);
+
+          if (fs.existsSync(indexPath)) {
+            const htmlSource = fs
+              .readFileSync(indexPath, 'utf8')
+              .replaceAll('__APP_BUILD_HASH__', hash);
+            fs.writeFileSync(indexPath, htmlSource, 'utf8');
+          }
+
           const swSource = fs
             .readFileSync(swPath, 'utf8')
-            .replace('__BUILD_HASH__', hash)
+            .replaceAll('__BUILD_HASH__', hash)
             .replace('__PRECACHE_URLS__', JSON.stringify(assets));
           fs.writeFileSync(swPath, swSource, 'utf8');
+
+          const versionPayload = JSON.stringify({
+            hash,
+            builtAt: new Date().toISOString(),
+          });
+          fs.writeFileSync(path.join(distDir, 'version.json'), versionPayload, 'utf8');
         },
       },
     ],

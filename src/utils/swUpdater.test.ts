@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  isValidBuildHash,
+  parseVersionPayload,
+  shouldTriggerUpdateReload,
+} from './swUpdater.ts';
+
+test('isValidBuildHash accepts hex hashes and rejects placeholders', () => {
+  assert.equal(isValidBuildHash('a1b2c3d4e5f6'), true);
+  assert.equal(isValidBuildHash('__APP_BUILD_HASH__'), false);
+  assert.equal(isValidBuildHash('short'), false);
+  assert.equal(isValidBuildHash(null), false);
+});
+
+test('parseVersionPayload validates shape and trims valid hash', () => {
+  assert.deepEqual(
+    parseVersionPayload({ hash: ' 0123456789ab ', builtAt: '2026-12-22T00:00:00Z' }),
+    { hash: '0123456789ab', builtAt: '2026-12-22T00:00:00Z' },
+  );
+  assert.equal(parseVersionPayload({ hash: 'invalid' }), null);
+  assert.equal(parseVersionPayload(null), null);
+});
+
+test('shouldTriggerUpdateReload detects genuine update and prevents reload loops', () => {
+  assert.equal(shouldTriggerUpdateReload('aaaaaaaaaaaa', 'bbbbbbbbbbbb', null), true);
+  assert.equal(shouldTriggerUpdateReload('aaaaaaaaaaaa', 'aaaaaaaaaaaa', null), false);
+  assert.equal(shouldTriggerUpdateReload('aaaaaaaaaaaa', 'bbbbbbbbbbbb', 'bbbbbbbbbbbb'), false);
+  assert.equal(shouldTriggerUpdateReload('__APP_BUILD_HASH__', 'bbbbbbbbbbbb', null), false);
+  assert.equal(shouldTriggerUpdateReload('aaaaaaaaaaaa', 'invalid', null), false);
+});

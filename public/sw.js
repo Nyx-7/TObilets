@@ -1,13 +1,52 @@
-/* Service Worker for Baza - full offline SPA + NetworkOnly /api/* */
+/* Service Worker for Baza - full offline SPA, reliable updates, NetworkOnly /api/* */
 const CACHE_NAME = 'baza-cache-__BUILD_HASH__';
 const FONT_CACHE_NAME = 'baza-fonts-v1';
 const PRECACHE_URLS = __PRECACHE_URLS__;
+
+function isHashedAsset(pathname) {
+  return pathname.startsWith('/assets/');
+}
+
+function isNetworkFirstStatic(pathname) {
+  return (
+    pathname === '/manifest.webmanifest' ||
+    pathname === '/icon.svg' ||
+    pathname === '/apple-touch-icon.png' ||
+    pathname.startsWith('/pwa-')
+  );
+}
+
+async function precacheApp(cache) {
+  const results = await Promise.allSettled(
+    PRECACHE_URLS.map(async (url) => {
+      const request = isHashedAsset(url)
+        ? new Request(url, { cache: 'default' })
+        : new Request(url, { cache: 'reload' });
+      const response = await fetch(request);
+      if (!response.ok) {
+        throw new Error(`Precache failed: ${url} (${response.status})`);
+      }
+      await cache.put(url, response);
+    }),
+  );
+
+  // Only abort install if critical shell or JS/CSS bundle failed
+  for (let i = 0; i < results.length; i += 1) {
+    const result = results[i];
+    if (result.status === 'rejected') {
+      const url = PRECACHE_URLS[i];
+      if (url === '/' || url === '/index.html' || url.startsWith('/assets/')) {
+        throw result.reason;
+      }
+    }
+  }
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
+      .then((cache) => precacheApp(cache))
       .then(() => self.skipWaiting()),
   );
 });
@@ -23,8 +62,20 @@ self.addEventListener('activate', (event) => {
             .map((key) => caches.delete(key)),
         ),
       )
-      .then(() => self.clients.claim()),
+      .then(() => self.clients.claim())
+      .then(() => self.clients.matchAll({ type: 'window', includeUncontrolled: false }))
+      .then((clients) => {
+        for (const client of clients) {
+          client.postMessage({ type: 'SW_UPDATED', version: CACHE_NAME });
+        }
+      }),
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('fetch', (event) => {
@@ -35,9 +86,9 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Sync API must always bypass cache
-  if (url.pathname.startsWith('/api/')) {
-    event.respondWith(fetch(request));
+  // Sync API and version probe must always bypass cache
+  if (url.pathname.startsWith('/api/') || url.pathname === '/version.json') {
+    event.respondWith(fetch(request, { cache: 'no-store' }));
     return;
   }
 
@@ -69,26 +120,51 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // SPA navigation: network-first with cached index.html fallback (works for /d/:id/* deep links)
+  // SPA navigation: network-first bypassing HTTP cache, updating both '/' and '/index.html'
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: 'no-cache' })
         .then((response) => {
           if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy));
+            const copyForIndex = response.clone();
+            const copyForRoot = response.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put('/index.html', copyForIndex);
+              cache.put('/', copyForRoot);
+            });
           }
           return response;
         })
         .catch(async () => {
-          const cached = await caches.match('/index.html');
+          const cachedIndex = await caches.match('/index.html');
+          if (cachedIndex) return cachedIndex;
+          const cachedRoot = await caches.match('/');
+          return cachedRoot || Response.error();
+        }),
+    );
+    return;
+  }
+
+  // Unhashed manifest & icons: network-first so branding/manifest updates show up immediately
+  if (isNetworkFirstStatic(url.pathname)) {
+    event.respondWith(
+      fetch(request, { cache: 'no-cache' })
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(async () => {
+          const cached = await caches.match(request);
           return cached || Response.error();
         }),
     );
     return;
   }
 
-  // Hashed Vite assets & static files: cache-first, falling back to network + storing
+  // Hashed Vite assets & remaining static files: cache-first, only storing 200 OK responses
   event.respondWith(
     caches.match(request).then(async (cached) => {
       if (cached) return cached;
