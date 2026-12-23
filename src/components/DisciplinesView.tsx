@@ -18,7 +18,7 @@ interface DisciplinesViewProps {
   syncState: SyncState;
   onGoHome: () => void;
   onOpenDiscipline: (disciplineId: string, section: DisciplineSection) => void;
-  onOpenWelcome: () => void;
+  onOpenAbout: () => void;
   onOpenSync: () => void;
 }
 
@@ -28,7 +28,7 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({
   syncState,
   onGoHome,
   onOpenDiscipline,
-  onOpenWelcome,
+  onOpenAbout,
   onOpenSync,
 }) => {
   const [query, setQuery] = useState<string>('');
@@ -244,7 +244,7 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({
       <Footer
         syncId={syncId}
         syncState={syncState}
-        onOpenWelcome={onOpenWelcome}
+        onOpenAbout={onOpenAbout}
         onOpenSync={onOpenSync}
       />
     </div>

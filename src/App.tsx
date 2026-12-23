@@ -34,7 +34,8 @@ import { TopicsView } from './components/TopicsView';
 import { SearchOverlay } from './components/SearchOverlay';
 import { RandomQuizModal } from './components/RandomQuizModal';
 import { SyncModal } from './components/SyncModal';
-import { CookieConsentBanner } from './components/CookieConsentBanner';
+import { AboutModal } from './components/AboutModal';
+import { InstallGuideModal } from './components/InstallPwaButton';
 import { WelcomeModal } from './components/WelcomeModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { UpdateToast } from './components/UpdateToast';
@@ -163,14 +164,12 @@ export default function App() {
     masteredFlashcardIds,
     masteredFlashcardSet,
     fontSize,
-    consent,
     syncId,
     syncState,
     syncError,
     lastSyncedAt,
     autoApplyRemote,
     lastStudyRoute,
-    importedNotice,
     toastMessage,
     pendingRemoteUpdate,
     focusMode,
@@ -183,8 +182,6 @@ export default function App() {
     increaseFontSize,
     setFontSizeOption,
     acceptConsent,
-    declineToSession,
-    dismissImportedNotice,
     dismissToast,
     applyPendingRemoteUpdate,
     dismissPendingRemoteUpdate,
@@ -205,6 +202,7 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
   const [quizOpen, setQuizOpen] = useState<boolean>(false);
   const [syncOpen, setSyncOpen] = useState<boolean>(false);
+  const [aboutOpen, setAboutOpen] = useState<boolean>(false);
   const [disciplinesMenuOpen, setDisciplinesMenuOpen] = useState<boolean>(false);
   const [recentItems, setRecentItems] = useState<RecentStudyItem[]>(() => readRecentItems());
   const [recentSearches, setRecentSearches] = useState<string[]>(() => readRecentSearches());
@@ -246,11 +244,6 @@ export default function App() {
     }
     acceptConsent();
   }, [acceptConsent]);
-
-  const handleWelcomeSessionOnly = useCallback(() => {
-    setWelcomeOpen(false);
-    declineToSession();
-  }, [declineToSession]);
 
   const handleToggleBgAnimation = useCallback((enabled: boolean) => {
     setBgAnimationEnabled(enabled);
@@ -409,10 +402,10 @@ export default function App() {
           section: route.section as 'topics' | 'tickets',
           title,
         },
-        consent === 'accepted',
+        true,
       ),
     );
-  }, [route, activeData, activeDiscipline.code, consent]);
+  }, [route, activeData, activeDiscipline.code]);
 
   const activeTab: ActiveTab =
     route.page === 'home'
@@ -456,7 +449,8 @@ export default function App() {
     return out;
   }, [datasets]);
 
-  const anyModalOpen = searchOpen || quizOpen || syncOpen || welcomeOpen || disciplinesMenuOpen;
+  const anyModalOpen =
+    searchOpen || quizOpen || syncOpen || welcomeOpen || aboutOpen || disciplinesMenuOpen;
 
   const openGlobalSearch = useCallback(
     (el: HTMLElement | null) => {
@@ -473,7 +467,7 @@ export default function App() {
     [activeData, activeDisciplineId, loadDisciplineData, loadAllActiveDisciplines],
   );
 
-  // Global keyboard shortcuts: Ctrl/Cmd+K, '/', and 'F' (Focus Mode in Tickets/Topics)
+  // Global keyboard shortcuts: Ctrl/Cmd+K (layout-independent), '/', Ctrl+'/', and 'F' (Focus Mode)
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -485,23 +479,50 @@ export default function App() {
             target.isContentEditable),
       );
 
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      const lowerKey = event.key.toLowerCase();
+      const isKKey = event.code === 'KeyK' || lowerKey === 'k' || lowerKey === 'л';
+      const isSlashKey = event.code === 'Slash' || event.key === '/' || event.key === '.';
+
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && isKKey) {
         event.preventDefault();
-        openGlobalSearch(searchTriggerRef.current);
+        event.stopPropagation();
+        if (searchOpen) {
+          setSearchOpen(false);
+        } else {
+          setAboutOpen(false);
+          openGlobalSearch(searchTriggerRef.current);
+        }
         return;
       }
 
-      if (event.key === '/' && !isEditable && !anyModalOpen) {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.code === 'Slash') {
         event.preventDefault();
+        event.stopPropagation();
+        setAboutOpen(false);
         openGlobalSearch(searchTriggerRef.current);
         return;
       }
 
       if (
-        (event.key === 'f' || event.key === 'F' || event.key === 'а' || event.key === 'А') &&
+        (event.key === '/' || (isSlashKey && !event.shiftKey && event.key === '/')) &&
         !event.ctrlKey &&
         !event.metaKey &&
         !event.altKey &&
+        !isEditable &&
+        !anyModalOpen
+      ) {
+        event.preventDefault();
+        openGlobalSearch(searchTriggerRef.current);
+        return;
+      }
+
+      const isFKey = event.code === 'KeyF' || lowerKey === 'f' || lowerKey === 'а';
+      if (
+        isFKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        !event.shiftKey &&
         !isEditable &&
         !anyModalOpen &&
         (activeTab === 'questions' || activeTab === 'topics')
@@ -511,9 +532,9 @@ export default function App() {
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [anyModalOpen, activeTab, toggleFocusMode, openGlobalSearch]);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [anyModalOpen, activeTab, searchOpen, toggleFocusMode, openGlobalSearch]);
 
   const handleTabChange = useCallback(
     (tab: ActiveTab) => {
@@ -562,12 +583,9 @@ export default function App() {
     [navigate],
   );
 
-  const handleRecordSearch = useCallback(
-    (q: string) => {
-      setRecentSearches((prev) => pushRecentSearch(prev, q, consent === 'accepted'));
-    },
-    [consent],
-  );
+  const handleRecordSearch = useCallback((q: string) => {
+    setRecentSearches((prev) => pushRecentSearch(prev, q, true));
+  }, []);
 
   const handleSelectSearchResult = useCallback(
     (
@@ -702,10 +720,23 @@ export default function App() {
     setDisciplinesMenuOpen(false);
   }, []);
 
+  const openAbout = useCallback(() => {
+    setSearchOpen(false);
+    setQuizOpen(false);
+    setSyncOpen(false);
+    setDisciplinesMenuOpen(false);
+    setAboutOpen(true);
+  }, []);
+
+  const closeAbout = useCallback(() => {
+    setAboutOpen(false);
+  }, []);
+
   const openWelcome = useCallback(() => {
     setSearchOpen(false);
     setQuizOpen(false);
     setSyncOpen(false);
+    setAboutOpen(false);
     setDisciplinesMenuOpen(false);
     setWelcomeOpen(true);
   }, []);
@@ -828,7 +859,7 @@ export default function App() {
         onToggleBgAnimation={handleToggleBgAnimation}
         focusMode={focusMode}
         onToggleFocusMode={toggleFocusMode}
-        onOpenWelcome={openWelcome}
+        onOpenAbout={openAbout}
         readingProgress={activeTab === 'topics' || activeTab === 'questions' ? readingProgress : null}
         onOpenSearch={openGlobalSearch}
         onOpenSync={openSyncFromHeader}
@@ -842,12 +873,13 @@ export default function App() {
             recentItems={recentItems}
             syncId={syncId}
             syncState={syncState}
+            welcomeOpen={welcomeOpen}
             onNavigatePath={navigateByPath}
             onOpenDiscipline={handleOpenDiscipline}
             onOpenCatalog={handleOpenCatalog}
             onOpenSearch={openGlobalSearch}
             onOpenSync={openSync}
-            onOpenWelcome={openWelcome}
+            onOpenAbout={openAbout}
           />
         )}
 
@@ -859,7 +891,7 @@ export default function App() {
             onGoHome={handleGoHome}
             onOpenDiscipline={handleOpenDiscipline}
             onOpenSync={openSync}
-            onOpenWelcome={openWelcome}
+            onOpenAbout={openAbout}
           />
         )}
 
@@ -956,23 +988,21 @@ export default function App() {
           onDismissUpdate={dismissPendingRemoteUpdate}
           onDismissToast={handleDismissAppToast}
         />
-
-        {!welcomeOpen && (
-          <CookieConsentBanner
-            consent={consent}
-            importedNotice={importedNotice}
-            onAccept={acceptConsent}
-            onSessionOnly={declineToSession}
-            onDismissNotice={dismissImportedNotice}
-          />
-        )}
       </div>
 
       <WelcomeModal
         isOpen={welcomeOpen}
+        bgAnimationEnabled={bgAnimationEnabled}
         onStartWorking={handleWelcomeStart}
-        onSessionOnly={handleWelcomeSessionOnly}
       />
+
+      <AboutModal
+        isOpen={aboutOpen}
+        onClose={closeAbout}
+        onReplayWelcome={openWelcome}
+      />
+
+      <InstallGuideModal />
 
       <SearchOverlay
         isOpen={searchOpen}
@@ -1005,8 +1035,6 @@ export default function App() {
         isOpen={syncOpen}
         onClose={closeSync}
         triggerRef={syncTriggerRef}
-        consent={consent}
-        onAcceptConsent={acceptConsent}
         syncId={syncId}
         syncState={syncState}
         syncError={syncError}

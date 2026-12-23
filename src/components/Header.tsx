@@ -38,7 +38,7 @@ interface HeaderProps {
   onToggleBgAnimation: (enabled: boolean) => void;
   focusMode: boolean;
   onToggleFocusMode: () => void;
-  onOpenWelcome: () => void;
+  onOpenAbout: () => void;
   readingProgress?: number | null;
   onOpenSearch: (triggerEl: HTMLButtonElement | null) => void;
   onOpenSync: (triggerEl: HTMLButtonElement | null) => void;
@@ -122,7 +122,7 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleBgAnimation,
   focusMode,
   onToggleFocusMode,
-  onOpenWelcome,
+  onOpenAbout,
   readingProgress = null,
   onOpenSearch,
   onOpenSync,
@@ -231,7 +231,7 @@ export const Header: React.FC<HeaderProps> = ({
       showFocusMode={showFocusMode}
       focusMode={focusMode}
       onToggleFocusMode={onToggleFocusMode}
-      onOpenWelcome={onOpenWelcome}
+      onOpenAbout={onOpenAbout}
     />
   );
 

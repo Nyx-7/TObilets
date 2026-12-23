@@ -1,10 +1,13 @@
-import React, { useRef } from 'react';
-import { ArrowRight, Search } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { ArrowRight, Download, Search, X } from 'lucide-react';
 import type { DisciplineMeta, DisciplineSection, SyncState } from '../types/exam';
 import type { RecentStudyItem } from '../utils/recentHistory';
 import { getDisciplineDefaultSection } from '../data/disciplines';
+import { usePwaInstall } from '../hooks/usePwaInstall';
 import { BookshelfIcon } from './AnimatedIcons';
 import { Footer } from './Footer';
+
+const INSTALL_HINT_KEY = 'studium_install_hint_dismissed';
 
 interface HomeViewProps {
   defaultDiscipline: DisciplineMeta;
@@ -17,7 +20,8 @@ interface HomeViewProps {
   onOpenCatalog: () => void;
   onOpenSearch: (triggerEl: HTMLButtonElement | null) => void;
   onOpenSync: () => void;
-  onOpenWelcome: () => void;
+  onOpenAbout: () => void;
+  welcomeOpen?: boolean;
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({
@@ -31,10 +35,30 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onOpenCatalog,
   onOpenSearch,
   onOpenSync,
-  onOpenWelcome,
+  onOpenAbout,
+  welcomeOpen = false,
 }) => {
   const searchBtnRef = useRef<HTMLButtonElement>(null);
+  const { isInstalled, isIOS, isMobile, triggerInstall } = usePwaInstall();
+  const [hintDismissed, setHintDismissed] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem(INSTALL_HINT_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
   const visibleRecent = recentItems.slice(0, 2);
+  const showInstallHint = !isInstalled && !welcomeOpen && !hintDismissed;
+
+  const dismissInstallHint = () => {
+    setHintDismissed(true);
+    try {
+      window.localStorage.setItem(INSTALL_HINT_KEY, '1');
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   return (
     <div className="animate-page-in flex min-h-[calc(100vh-68px)] w-full flex-col justify-between">
@@ -146,13 +170,52 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </div>
             </div>
           )}
+
+          {/* Subtle dismissible PWA install capsule */}
+          {showInstallHint && (
+            <div className="mt-4 flex justify-center">
+              <div className="inline-flex max-w-full items-center gap-1 rounded-full border border-white/[0.10] bg-white/[0.035] p-1 pl-3 text-xs text-[#D4D4D8] backdrop-blur-md">
+                <button
+                  type="button"
+                  onClick={() => void triggerInstall(true)}
+                  className="group inline-flex min-w-0 items-center gap-2 py-0.5 text-left transition-colors hover:text-[#FAFAFA]"
+                >
+                  <Download
+                    className="h-3.5 w-3.5 shrink-0 text-[#A1A1AA] transition-transform duration-300 group-hover:translate-y-[1px] group-hover:text-[#FAFAFA]"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">
+                    <span className="sm:hidden">Установить для офлайна</span>
+                    <span className="hidden sm:inline">
+                      {isIOS
+                        ? 'Добавить Studium на экран «Домой»'
+                        : isMobile
+                          ? 'Установить Studium на телефон для офлайна'
+                          : 'Установить Studium как приложение'}
+                    </span>
+                  </span>
+                  <span className="hidden shrink-0 rounded-full bg-white/[0.08] px-2 py-0.5 font-medium text-[#FAFAFA] sm:inline">
+                    Установить
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={dismissInstallHint}
+                  aria-label="Скрыть подсказку установки"
+                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[#71717A] transition-colors hover:bg-white/[0.08] hover:text-[#FAFAFA]"
+                >
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
       <Footer
         syncId={syncId}
         syncState={syncState}
-        onOpenWelcome={onOpenWelcome}
+        onOpenAbout={onOpenAbout}
         onOpenSync={onOpenSync}
       />
     </div>

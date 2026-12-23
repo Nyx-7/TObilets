@@ -8,7 +8,6 @@ import {
   QrCode,
   RefreshCw,
   ScanLine,
-  ShieldCheck,
   Unlink,
   X,
 } from 'lucide-react';
@@ -20,8 +19,8 @@ interface SyncModalProps {
   isOpen: boolean;
   onClose: () => void;
   triggerRef: React.RefObject<HTMLElement | null>;
-  consent: ConsentState;
-  onAcceptConsent: () => void;
+  consent?: ConsentState;
+  onAcceptConsent?: () => void;
   syncId: string | null;
   syncState: SyncState;
   syncError: string | null;
@@ -123,8 +122,6 @@ export const SyncModal: React.FC<SyncModalProps> = ({
   isOpen,
   onClose,
   triggerRef,
-  consent,
-  onAcceptConsent,
   syncId,
   syncState,
   syncError,
@@ -243,7 +240,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
 
   // Lazy-load Cloudflare Turnstile ONLY when creating a new ID and site key is configured
   useEffect(() => {
-    if (!isOpen || tab !== 'cloud' || syncId || consent !== 'accepted' || !TURNSTILE_SITE_KEY) {
+    if (!isOpen || tab !== 'cloud' || syncId || !TURNSTILE_SITE_KEY) {
       return;
     }
 
@@ -298,7 +295,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
         turnstileWidgetIdRef.current = null;
       }
     };
-  }, [isOpen, tab, syncId, consent]);
+  }, [isOpen, tab, syncId]);
 
   if (!isOpen) {
     return null;
@@ -371,9 +368,6 @@ export const SyncModal: React.FC<SyncModalProps> = ({
     setScannerOpen(false);
     if (payload.type === 'sync') {
       setTab('cloud');
-      if (consent !== 'accepted') {
-        onAcceptConsent();
-      }
       void handleConnect(payload.value, 'merge');
     } else {
       setTab('offline');
@@ -566,34 +560,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
             )}
 
             {tab === 'cloud' && (
-              <>
-                {consent !== 'accepted' ? (
-                  <div className="px-5 py-5">
-                    <div className="flex items-start gap-3 text-xs leading-relaxed text-[#D4D4D8]">
-                      <ShieldCheck
-                        className="mt-0.5 h-4 w-4 shrink-0 text-[#FAFAFA]"
-                        aria-hidden="true"
-                      />
-                      <div>
-                        <p className="font-medium text-[#FAFAFA]">
-                          Разрешите сохранение в этом браузере
-                        </p>
-                        <p className="mt-1 text-[#A1A1AA]">
-                          Нужно, чтобы привязать код синхронизации и не вводить его после
-                          перезагрузки страницы.
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={onAcceptConsent}
-                      className="mt-4 inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#FAFAFA] px-4 text-xs font-semibold text-[#09090B] transition-colors hover:bg-[#E4E4E7]"
-                    >
-                      Разрешить сохранение
-                    </button>
-                  </div>
-                ) : (
-                  <div className="divide-y divide-white/[0.07]">
+              <div className="divide-y divide-white/[0.07]">
                     {syncState === 'error' && syncError && (
                       <div className="flex items-center justify-between gap-3 bg-rose-500/[0.07] px-5 py-3 text-xs text-rose-200">
                         <span className="min-w-0 leading-relaxed">{syncError}</span>
@@ -793,8 +760,6 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                       </div>
                     </div>
                   </div>
-                )}
-              </>
             )}
 
             {tab === 'offline' && (

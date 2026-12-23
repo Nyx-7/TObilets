@@ -6,14 +6,14 @@ import { InstallPwaButton } from './InstallPwaButton';
 interface FooterProps {
   syncId: string | null;
   syncState: SyncState;
-  onOpenWelcome: () => void;
+  onOpenAbout: () => void;
   onOpenSync: () => void;
 }
 
 export const Footer: React.FC<FooterProps> = ({
   syncId,
   syncState,
-  onOpenWelcome,
+  onOpenAbout,
   onOpenSync,
 }) => {
   const isSynced = Boolean(syncId && syncState !== 'error' && syncState !== 'unconfigured');
@@ -81,7 +81,7 @@ export const Footer: React.FC<FooterProps> = ({
         <div className="grid w-full grid-cols-3 items-center gap-1.5 border-t border-white/[0.06] pt-3 text-[11px] sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:justify-end sm:gap-x-5 sm:gap-y-2 sm:border-t-0 sm:pt-0 sm:text-xs">
           <button
             type="button"
-            onClick={onOpenWelcome}
+            onClick={onOpenAbout}
             className="justify-self-start whitespace-nowrap text-[#A1A1AA] transition-colors hover:text-[#FAFAFA] sm:justify-self-auto"
           >
             О платформе

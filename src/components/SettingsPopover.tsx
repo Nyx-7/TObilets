@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronRight, Cloud, CloudOff, Info, Maximize2, Sparkles, Wifi, WifiOff, X } from 'lucide-react';
+import { ChevronRight, Cloud, CloudOff, Download, Info, Maximize2, Sparkles, Wifi, WifiOff, X } from 'lucide-react';
 import type { SyncState } from '../types/exam';
+import { usePwaInstall } from '../hooks/usePwaInstall';
 
 interface SettingsPopoverProps {
   isOpen: boolean;
@@ -16,7 +17,7 @@ interface SettingsPopoverProps {
   showFocusMode: boolean;
   focusMode: boolean;
   onToggleFocusMode: () => void;
-  onOpenWelcome: () => void;
+  onOpenAbout: () => void;
 }
 
 interface ToggleSwitchProps {
@@ -62,8 +63,9 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
   showFocusMode,
   focusMode,
   onToggleFocusMode,
-  onOpenWelcome,
+  onOpenAbout,
 }) => {
+  const { isInstalled, isIOS, isMobile, triggerInstall } = usePwaInstall();
   const panelRef = useRef<HTMLDivElement>(null);
   const mobileSheetRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -225,6 +227,40 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
             aria-hidden="true"
           />
         </button>
+
+        {!isInstalled && (
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              void triggerInstall(true);
+            }}
+            className="group mt-1 flex w-full items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.10] bg-white/[0.04]">
+                <Download
+                  className="h-4 w-4 text-[#D4D4D8] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-y-[1.5px] group-hover:text-[#FAFAFA]"
+                  aria-hidden="true"
+                />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-[#FAFAFA]">Установить приложение</p>
+                <p className="mt-0.5 truncate text-[11px] text-[#71717A]">
+                  {isIOS
+                    ? 'На главный экран iPhone / iPad'
+                    : isMobile
+                      ? 'Иконка на телефон и работа офлайн'
+                      : 'Отдельное окно и работа офлайн'}
+                </p>
+              </div>
+            </div>
+            <ChevronRight
+              className="h-4 w-4 shrink-0 text-[#71717A] transition-transform group-hover:translate-x-0.5 group-hover:text-[#FAFAFA]"
+              aria-hidden="true"
+            />
+          </button>
+        )}
       </div>
 
       {/* 2. Starfield background animation toggle */}
@@ -275,7 +311,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
           type="button"
           onClick={() => {
             onClose();
-            onOpenWelcome();
+            onOpenAbout();
           }}
           className="group inline-flex items-center gap-1.5 text-xs font-medium text-[#D4D4D8] transition-colors hover:text-[#FAFAFA]"
         >

@@ -92,15 +92,9 @@ function removeKey(key: string): void {
 }
 
 function readConsentState(): ConsentState {
-  if (typeof window === 'undefined') return 'unknown';
-  try {
-    const ls = readString(KEYS.consent);
-    if (ls === 'accepted' || hasConsentCookie()) return 'accepted';
-    if (ls === 'session') return 'session';
-    return 'unknown';
-  } catch {
-    return 'unknown';
-  }
+  if (typeof window === 'undefined') return 'accepted';
+  // Progress auto-saves on device without blocking consent banners
+  return 'accepted';
 }
 
 function readStringArray(key: string): string[] {
@@ -211,7 +205,7 @@ export function useExamProgress({
   const [pendingRemoteUpdate, setPendingRemoteUpdate] = useState<PendingRemoteUpdate | null>(null);
   const [focusMode, setFocusMode] = useState<boolean>(false);
 
-  const canPersist = consent === 'accepted';
+  const canPersist = true;
   const pushTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const lastPollAtRef = useRef<number>(0);
@@ -319,8 +313,8 @@ export function useExamProgress({
   }, [fontSize, lastStudyRoute]);
 
   const declineToSession = useCallback(() => {
-    writeString(KEYS.consent, 'session');
-    setConsent('session');
+    // Keep auto-save enabled on device so progress is not unexpectedly lost
+    setConsent('accepted');
   }, []);
 
   const applyServerSnapshot = useCallback(
@@ -896,9 +890,7 @@ export function useExamProgress({
       initialHydratedRef.current = true;
       void fetchFromCloud(cleanedId, { mode: 'merge' }).then((res) => {
         if (res.ok) {
-          setImportedNotice(
-            `Прогресс загружен из облачного ID ${cleanedId}. Сохранить его в этом браузере?`,
-          );
+          showToast('Прогресс подключён');
         }
       });
     } else if (codeParam) {
@@ -907,12 +899,10 @@ export function useExamProgress({
 
       const res = applyOfflineCode(codeParam, 'merge');
       if (res.ok) {
-        setImportedNotice(
-          'Прогресс восстановлен по QR/офлайн-коду. Сохранить его в этом браузере?',
-        );
+        showToast('Прогресс перенесён');
       }
     }
-  }, [fetchFromCloud, applyOfflineCode]);
+  }, [fetchFromCloud, applyOfflineCode, showToast]);
 
   const activeProgress = disciplines[activeDisciplineId] ?? EMPTY_DISCIPLINE;
   const questionStatuses = activeProgress.questionStatuses;
