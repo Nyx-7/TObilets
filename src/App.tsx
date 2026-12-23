@@ -243,6 +243,9 @@ export default function App() {
   const quizTriggerRef = useRef<HTMLElement | null>(null);
   const syncTriggerRef = useRef<HTMLElement | null>(null);
   const readerScrollRef = useRef<HTMLElement | null>(null);
+  const [scrollVersion, setScrollVersion] = useState(0);
+  const routeItemIdRef = useRef<string | null>(route.itemId);
+  routeItemIdRef.current = route.itemId;
 
   const navigate = useCallback(
     (nextRoute: AppRoute, options: { replace?: boolean } = {}) => {
@@ -501,10 +504,10 @@ export default function App() {
           section: 'tickets',
           itemId: questionId,
         },
-        { replace: !route.itemId && Boolean(questionId) },
+        { replace: !routeItemIdRef.current && Boolean(questionId) },
       );
     },
-    [navigate, activeDisciplineId, route.itemId],
+    [navigate, activeDisciplineId],
   );
 
   const handleSelectTopic = useCallback(
@@ -516,10 +519,10 @@ export default function App() {
           section: 'topics',
           itemId: topicId,
         },
-        { replace: !route.itemId && Boolean(topicId) },
+        { replace: !routeItemIdRef.current && Boolean(topicId) },
       );
     },
-    [navigate, activeDisciplineId, route.itemId],
+    [navigate, activeDisciplineId],
   );
 
   const handleGoDisciplineRoot = useCallback(() => {
@@ -562,12 +565,84 @@ export default function App() {
   );
 
   const handleRegisterScrollRef = useCallback((ref: React.RefObject<HTMLElement | null>) => {
-    readerScrollRef.current = ref.current;
+    if (readerScrollRef.current !== ref.current) {
+      readerScrollRef.current = ref.current;
+      setScrollVersion((prev) => prev + 1);
+    }
   }, []);
 
   const clearHighlight = useCallback(() => {
     setHighlightQuery('');
   }, []);
+
+  const toggleDisciplinesMenu = useCallback(() => {
+    setDisciplinesMenuOpen((prev) => !prev);
+  }, []);
+
+  const closeDisciplinesMenu = useCallback(() => {
+    setDisciplinesMenuOpen(false);
+  }, []);
+
+  const openWelcome = useCallback(() => {
+    setSearchOpen(false);
+    setQuizOpen(false);
+    setSyncOpen(false);
+    setDisciplinesMenuOpen(false);
+    setWelcomeOpen(true);
+  }, []);
+
+  const openSyncFromHeader = useCallback((el: HTMLElement | null) => {
+    syncTriggerRef.current = el;
+    setSearchOpen(false);
+    setQuizOpen(false);
+    setDisciplinesMenuOpen(false);
+    setSyncOpen(true);
+  }, []);
+
+  const openSync = useCallback(() => {
+    setSearchOpen(false);
+    setQuizOpen(false);
+    setDisciplinesMenuOpen(false);
+    setSyncOpen(true);
+  }, []);
+
+  const openSearchFromNav = useCallback(() => {
+    openGlobalSearch(null);
+  }, [openGlobalSearch]);
+
+  const closeSearch = useCallback(() => {
+    setSearchOpen(false);
+  }, []);
+
+  const closeQuiz = useCallback(() => {
+    setQuizOpen(false);
+  }, []);
+
+  const closeSync = useCallback(() => {
+    setSyncOpen(false);
+  }, []);
+
+  const handleGoHome = useCallback(() => {
+    handleTabChange('home');
+  }, [handleTabChange]);
+
+  const handleOpenQuestionFull = useCallback(
+    (qId: string) => handleOpenQuestion(qId),
+    [handleOpenQuestion],
+  );
+
+  const handleOpenTopicDirect = useCallback(
+    (topicId: string) => handleOpenTopic(topicId),
+    [handleOpenTopic],
+  );
+
+  const handleDismissAppToast = useCallback(() => {
+    if (appUpdatedToast) {
+      setAppUpdatedToast(null);
+    } else {
+      dismissToast();
+    }
+  }, [appUpdatedToast, dismissToast]);
 
   const openRandomQuiz = useCallback(() => {
     setSearchOpen(false);
@@ -592,6 +667,20 @@ export default function App() {
 
   const impulseKey = `${route.page}:${route.disciplineId ?? ''}:${route.section ?? ''}:${route.itemId ?? ''}`;
 
+  const backToTopBottomClass =
+    activeTab === 'home'
+      ? 'right-4 bottom-4 lg:right-5 lg:bottom-5'
+      : activeTab === 'disciplines'
+        ? 'right-4 bottom-20 md:right-5 md:bottom-5'
+        : 'right-4 bottom-20 lg:right-5 lg:bottom-5';
+
+  const bottomStackClass =
+    activeTab === 'home'
+      ? 'bottom-4 lg:bottom-5'
+      : activeTab === 'disciplines'
+        ? 'bottom-[72px] md:bottom-5'
+        : 'bottom-[72px] lg:bottom-5';
+
   return (
     <>
       <SpaceBackground
@@ -606,8 +695,8 @@ export default function App() {
         activeDisciplineId={activeDisciplineId}
         activeDisciplineCode={activeDiscipline.code}
         disciplinesMenuOpen={disciplinesMenuOpen}
-        onToggleDisciplinesMenu={() => setDisciplinesMenuOpen((prev) => !prev)}
-        onCloseDisciplinesMenu={() => setDisciplinesMenuOpen(false)}
+        onToggleDisciplinesMenu={toggleDisciplinesMenu}
+        onCloseDisciplinesMenu={closeDisciplinesMenu}
         onSelectDiscipline={handleOpenDiscipline}
         onOpenCatalog={handleOpenCatalog}
         onSelectTab={handleTabChange}
@@ -620,22 +709,10 @@ export default function App() {
         onToggleBgAnimation={handleToggleBgAnimation}
         focusMode={focusMode}
         onToggleFocusMode={toggleFocusMode}
-        onOpenWelcome={() => {
-          setSearchOpen(false);
-          setQuizOpen(false);
-          setSyncOpen(false);
-          setDisciplinesMenuOpen(false);
-          setWelcomeOpen(true);
-        }}
+        onOpenWelcome={openWelcome}
         readingProgress={activeTab === 'topics' || activeTab === 'questions' ? readingProgress : null}
         onOpenSearch={openGlobalSearch}
-        onOpenSync={(el) => {
-          syncTriggerRef.current = el;
-          setSearchOpen(false);
-          setQuizOpen(false);
-          setDisciplinesMenuOpen(false);
-          setSyncOpen(true);
-        }}
+        onOpenSync={openSyncFromHeader}
       />
 
       <main className="flex flex-1 flex-col">
@@ -650,19 +727,8 @@ export default function App() {
             onOpenDiscipline={handleOpenDiscipline}
             onOpenCatalog={handleOpenCatalog}
             onOpenSearch={openGlobalSearch}
-            onOpenSync={() => {
-              setSearchOpen(false);
-              setQuizOpen(false);
-              setDisciplinesMenuOpen(false);
-              setSyncOpen(true);
-            }}
-            onOpenWelcome={() => {
-              setSearchOpen(false);
-              setQuizOpen(false);
-              setSyncOpen(false);
-              setDisciplinesMenuOpen(false);
-              setWelcomeOpen(true);
-            }}
+            onOpenSync={openSync}
+            onOpenWelcome={openWelcome}
           />
         )}
 
@@ -671,21 +737,10 @@ export default function App() {
             disciplines={DISCIPLINES}
             syncId={syncId}
             syncState={syncState}
-            onGoHome={() => handleTabChange('home')}
+            onGoHome={handleGoHome}
             onOpenDiscipline={handleOpenDiscipline}
-            onOpenSync={() => {
-              setSearchOpen(false);
-              setQuizOpen(false);
-              setDisciplinesMenuOpen(false);
-              setSyncOpen(true);
-            }}
-            onOpenWelcome={() => {
-              setSearchOpen(false);
-              setQuizOpen(false);
-              setSyncOpen(false);
-              setDisciplinesMenuOpen(false);
-              setWelcomeOpen(true);
-            }}
+            onOpenSync={openSync}
+            onOpenWelcome={openWelcome}
           />
         )}
 
@@ -695,7 +750,7 @@ export default function App() {
               data={activeData}
               disciplineCode={activeDiscipline.code}
               selectedQuestionId={route.itemId}
-              onGoHome={() => handleTabChange('home')}
+              onGoHome={handleGoHome}
               onGoDisciplineRoot={handleGoDisciplineRoot}
               onSelectQuestion={handleSelectQuestion}
               questionStatuses={questionStatuses}
@@ -725,7 +780,7 @@ export default function App() {
               disciplineCode={activeDiscipline.code}
               selectedTopicId={route.itemId}
               questionStatuses={questionStatuses}
-              onGoHome={() => handleTabChange('home')}
+              onGoHome={handleGoHome}
               onGoDisciplineRoot={handleGoDisciplineRoot}
               onSelectTopic={handleSelectTopic}
               onOpenQuestion={handleOpenQuestion}
@@ -736,6 +791,7 @@ export default function App() {
               onToggleFocusMode={toggleFocusMode}
               highlightQuery={highlightQuery}
               onClearHighlight={clearHighlight}
+              onRegisterScrollRef={handleRegisterScrollRef}
               onReadProgressChange={setReadingProgress}
             />
           ) : (
@@ -747,11 +803,11 @@ export default function App() {
             <PriorityView
               data={activeData}
               disciplineCode={activeDiscipline.code}
-              onGoHome={() => handleTabChange('home')}
+              onGoHome={handleGoHome}
               onGoDisciplineRoot={handleGoDisciplineRoot}
               masteredSet={masteredFlashcardSet}
               onSetFlashcardMastered={setFlashcardMastered}
-              onOpenTopic={(topicId) => handleOpenTopic(topicId)}
+              onOpenTopic={handleOpenTopicDirect}
               fontSize={fontSize}
               onDecreaseFont={decreaseFontSize}
               onIncreaseFont={increaseFontSize}
@@ -764,44 +820,44 @@ export default function App() {
       <Navigation
         activeTab={activeTab}
         onSelectTab={handleTabChange}
-        onOpenSearch={() => openGlobalSearch(null)}
-        onOpenSync={() => {
-          setSearchOpen(false);
-          setQuizOpen(false);
-          setDisciplinesMenuOpen(false);
-          setSyncOpen(true);
-        }}
+        onOpenSearch={openSearchFromNav}
+        onOpenSync={openSync}
       />
 
-      <BackToTop />
-      <OfflineIndicator />
-
-      <UpdateToast
-        appUpdateAvailable={appUpdateAvailable}
-        onConfirmAppUpdate={applyAppUpdate}
-        onDismissAppUpdate={dismissAppUpdate}
-        pendingUpdate={pendingRemoteUpdate}
-        toastMessage={appUpdatedToast ?? toastMessage}
-        onApplyUpdate={applyPendingRemoteUpdate}
-        onDismissUpdate={dismissPendingRemoteUpdate}
-        onDismissToast={() => {
-          if (appUpdatedToast) {
-            setAppUpdatedToast(null);
-          } else {
-            dismissToast();
-          }
-        }}
+      <BackToTop
+        scrollContainerRef={
+          activeTab === 'topics' || activeTab === 'questions' ? readerScrollRef : undefined
+        }
+        scrollResetKey={`${activeTab}:${scrollVersion}`}
+        bottomClassName={backToTopBottomClass}
       />
 
-      {!welcomeOpen && (
-        <CookieConsentBanner
-          consent={consent}
-          importedNotice={importedNotice}
-          onAccept={acceptConsent}
-          onSessionOnly={declineToSession}
-          onDismissNotice={dismissImportedNotice}
+      <div
+        className={`pointer-events-none fixed inset-x-3 ${bottomStackClass} z-40 mx-auto flex max-w-2xl flex-col items-center gap-2 lg:inset-x-5`}
+      >
+        <OfflineIndicator />
+
+        <UpdateToast
+          appUpdateAvailable={appUpdateAvailable}
+          onConfirmAppUpdate={applyAppUpdate}
+          onDismissAppUpdate={dismissAppUpdate}
+          pendingUpdate={pendingRemoteUpdate}
+          toastMessage={appUpdatedToast ?? toastMessage}
+          onApplyUpdate={applyPendingRemoteUpdate}
+          onDismissUpdate={dismissPendingRemoteUpdate}
+          onDismissToast={handleDismissAppToast}
         />
-      )}
+
+        {!welcomeOpen && (
+          <CookieConsentBanner
+            consent={consent}
+            importedNotice={importedNotice}
+            onAccept={acceptConsent}
+            onSessionOnly={declineToSession}
+            onDismissNotice={dismissImportedNotice}
+          />
+        )}
+      </div>
 
       <WelcomeModal
         isOpen={welcomeOpen}
@@ -818,7 +874,7 @@ export default function App() {
         recentSearches={recentSearches}
         recentItems={recentItems}
         onRecordSearch={handleRecordSearch}
-        onClose={() => setSearchOpen(false)}
+        onClose={closeSearch}
         onSelectResult={handleSelectSearchResult}
         onOpenDiscipline={handleOpenDiscipline}
         onNavigatePath={navigateByPath}
@@ -830,15 +886,15 @@ export default function App() {
         data={activeData}
         questionStatuses={questionStatuses}
         fontSize={fontSize}
-        onClose={() => setQuizOpen(false)}
+        onClose={closeQuiz}
         onSetStatus={setQuestionStatus}
-        onOpenQuestionFull={(qId) => handleOpenQuestion(qId)}
+        onOpenQuestionFull={handleOpenQuestionFull}
         triggerRef={quizTriggerRef}
       />
 
       <SyncModal
         isOpen={syncOpen}
-        onClose={() => setSyncOpen(false)}
+        onClose={closeSync}
         triggerRef={syncTriggerRef}
         consent={consent}
         onAcceptConsent={acceptConsent}

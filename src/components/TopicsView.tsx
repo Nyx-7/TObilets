@@ -51,6 +51,7 @@ interface TopicsViewProps {
   onToggleFocusMode: () => void;
   highlightQuery?: string;
   onClearHighlight: () => void;
+  onRegisterScrollRef?: (ref: React.RefObject<HTMLElement | null>) => void;
   onReadProgressChange?: (progress: number | null) => void;
 }
 
@@ -78,6 +79,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
   onToggleFocusMode,
   highlightQuery,
   onClearHighlight,
+  onRegisterScrollRef,
   onReadProgressChange,
 }) => {
   const [typeFilter, setTypeFilter] = useState<TopicTypeFilter>('all');
@@ -91,6 +93,12 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
       ? Boolean(selectedTopicId && window.location.pathname.includes('/topics/'))
       : false,
   );
+  const readerPaneRef = useRef<HTMLElement>(null);
+  const lastProgressRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    onRegisterScrollRef?.(readerPaneRef);
+  }, [onRegisterScrollRef]);
 
   const backlinksMap = useMemo(
     () => buildTopicToQuestionsMap(data.questions),
@@ -209,21 +217,40 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
   // Track reading progress + active TOC heading on scroll
   useEffect(() => {
     if (!activeTopic) {
-      setReadProgress(0);
-      onReadProgressChange?.(null);
+      if (lastProgressRef.current !== null) {
+        lastProgressRef.current = null;
+        setReadProgress(0);
+        onReadProgressChange?.(null);
+      }
       return;
     }
     const updateProgress = () => {
       const isMobileList = window.innerWidth < 1024 && !mobileDetailOpen;
       if (isMobileList) {
-        setReadProgress(0);
-        onReadProgressChange?.(null);
+        if (lastProgressRef.current !== null) {
+          lastProgressRef.current = null;
+          setReadProgress(0);
+          onReadProgressChange?.(null);
+        }
         return;
       }
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      const value = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
-      setReadProgress(value);
-      onReadProgressChange?.(value);
+      const paneEl = readerPaneRef.current;
+      const paneTop = paneEl ? paneEl.scrollTop : 0;
+      const paneMax = paneEl ? paneEl.scrollHeight - paneEl.clientHeight : 0;
+      const docMax = document.documentElement.scrollHeight - window.innerHeight;
+      const value =
+        paneMax > 20 && paneTop > 0
+          ? Math.min(1, Math.max(0, paneTop / paneMax))
+          : docMax > 0
+            ? Math.min(1, Math.max(0, window.scrollY / docMax))
+            : 0;
+
+      const prev = lastProgressRef.current;
+      if (prev === null || Math.abs(value - prev) > 0.002 || (value === 0 && prev !== 0) || (value === 1 && prev !== 1)) {
+        lastProgressRef.current = value;
+        setReadProgress(value);
+        onReadProgressChange?.(value);
+      }
 
       if (tocItems.length > 0) {
         let current = tocItems[0].id;
@@ -236,15 +263,18 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
             }
           }
         }
-        setActiveHeadingId(current);
+        setActiveHeadingId((prevHeading) => (prevHeading === current ? prevHeading : current));
       }
     };
     updateProgress();
+    const paneEl = readerPaneRef.current;
     window.addEventListener('scroll', updateProgress, { passive: true });
     window.addEventListener('resize', updateProgress, { passive: true });
+    paneEl?.addEventListener('scroll', updateProgress, { passive: true });
     return () => {
       window.removeEventListener('scroll', updateProgress);
       window.removeEventListener('resize', updateProgress);
+      paneEl?.removeEventListener('scroll', updateProgress);
     };
   }, [activeTopic, tocItems, mobileDetailOpen, onReadProgressChange]);
 
@@ -496,13 +526,14 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
 
       {/* Center Document Reader */}
       <article
+        ref={readerPaneRef}
         aria-label={activeTopic ? `Тема: ${activeTopic.title}` : 'Чтение темы'}
         className={`${
           mobileDetailOpen ? 'block' : 'hidden lg:block'
         } min-w-0 flex-1 pb-24 lg:pb-16`}
       >
-        {/* Mobile sticky reader bar (flush directly under 56px header) */}
-        <div className="obs-header-glass sticky top-[56px] z-20 flex items-center justify-between gap-2 border-b border-white/[0.08] px-3 py-1.5 lg:hidden">
+        {/* Mobile sticky reader bar (flush directly under 52px/56px header) */}
+        <div className="obs-header-glass sticky top-[52px] z-20 flex items-center justify-between gap-2 border-b border-white/[0.08] px-3 py-1.5 md:top-[56px] lg:hidden">
           <button
             type="button"
             onClick={() => {
@@ -558,10 +589,11 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                       setMobileDetailOpen(false);
                       onSelectTopic(null);
                     }}
-                    className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4 lg:cursor-default lg:no-underline lg:hover:text-[#A1A1AA]"
+                    className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4 lg:hidden"
                   >
                     Теория
                   </button>
+                  <span className="hidden lg:inline">Теория</span>
                   <span className="text-white/20">/</span>
                   <span className="font-mono text-[#E4E4E7] tabular-nums">
                     Тема {String(activeSeqNum).padStart(2, '0')}
@@ -733,6 +765,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
 
               <div className="mt-7">
                 <ContentRenderer
+                  key={activeTopic.id}
                   blocks={activeTopic.blocks}
                   idPrefix={`topic-${activeTopic.id}`}
                   fontSize={fontSize}

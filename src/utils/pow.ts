@@ -33,11 +33,14 @@ export async function fetchPowChallenge(): Promise<
 > {
   try {
     const res = await fetch('/api/sync?challenge=1', { cache: 'no-store' });
-    if (res.status === 503) {
+    if (res.status === 503 || res.status === 404) {
       return {
         ok: false,
         unconfigured: true,
-        error: 'Облачный Redis пока не подключён в Vercel. Используйте вкладку «Офлайн-перенос».',
+        error:
+          res.status === 404
+            ? 'Облачный сервер недоступен в этом режиме. Используйте вкладку «Офлайн-перенос».'
+            : 'Облачный Redis пока не подключён в Vercel. Используйте вкладку «Офлайн-перенос».',
       };
     }
     if (res.status === 429) {

@@ -291,7 +291,7 @@ export function useExamProgress({
 
   const setLastStudyRoute = useCallback((path: string) => {
     if (path.startsWith('/d/')) {
-      setLastStudyRouteState(path);
+      setLastStudyRouteState((prev) => (prev === path ? prev : path));
     }
   }, []);
 
@@ -488,9 +488,11 @@ export function useExamProgress({
     [showToast],
   );
 
+  const isUnconfigured = syncState === 'unconfigured';
+
   // Debounced auto-sync strictly when the user mutates progress AND payload hash actually changed
   useEffect(() => {
-    if (!syncId || !canPersist || syncState === 'unconfigured') return;
+    if (!syncId || !canPersist || isUnconfigured) return;
     if (!userMutatedRef.current) return;
 
     const currentHash = hashDisciplinesPayload(disciplines);
@@ -521,7 +523,7 @@ export function useExamProgress({
         window.clearTimeout(pushTimerRef.current);
       }
     };
-  }, [disciplines, syncId, canPersist, syncState, pushToCloud]);
+  }, [disciplines, syncId, canPersist, isUnconfigured, pushToCloud]);
 
   const fetchFromCloud = useCallback(
     async (
@@ -721,7 +723,7 @@ export function useExamProgress({
 
   // Background check for updates from other devices (visibility/focus throttled 10s + every 60s)
   useEffect(() => {
-    if (!syncId || !canPersist || syncState === 'unconfigured') return;
+    if (!syncId || !canPersist || isUnconfigured) return;
 
     const checkUpdates = (force = false) => {
       if (document.visibilityState !== 'visible') return;
@@ -752,7 +754,7 @@ export function useExamProgress({
       window.removeEventListener('focus', onFocus);
       window.clearInterval(intervalId);
     };
-  }, [syncId, canPersist, syncState, fetchFromCloud]);
+  }, [syncId, canPersist, isUnconfigured, fetchFromCloud]);
 
   const applyPendingRemoteUpdate = useCallback(() => {
     if (!pendingRemoteUpdate) return;
@@ -1020,6 +1022,13 @@ export function useExamProgress({
     [disciplines],
   );
 
+  const dismissImportedNotice = useCallback(() => setImportedNotice(null), []);
+  const dismissToast = useCallback(() => setToastMessage(null), []);
+  const connectCloudSync = useCallback(
+    (id: string, mode: 'merge' | 'replace' = 'merge') => fetchFromCloud(id, { mode }),
+    [fetchFromCloud],
+  );
+
   return {
     disciplines,
     getDisciplineProgress,
@@ -1049,13 +1058,12 @@ export function useExamProgress({
     setFontSizeOption,
     acceptConsent,
     declineToSession,
-    dismissImportedNotice: () => setImportedNotice(null),
-    dismissToast: () => setToastMessage(null),
+    dismissImportedNotice,
+    dismissToast,
     applyPendingRemoteUpdate,
     dismissPendingRemoteUpdate,
     createCloudSync,
-    connectCloudSync: (id: string, mode: 'merge' | 'replace' = 'merge') =>
-      fetchFromCloud(id, { mode }),
+    connectCloudSync,
     retrySync,
     disconnectCloudSync,
     applyOfflineCode,

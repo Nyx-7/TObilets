@@ -3,13 +3,19 @@ import { ArrowUp } from 'lucide-react';
 
 interface BackToTopProps {
   scrollContainerRef?: React.RefObject<HTMLElement | null>;
+  scrollResetKey?: string | number;
+  bottomClassName?: string;
 }
 
 /**
  * Floating back-to-top button that stays well above mobile bottom navigation
  * and never overlaps desktop pagination controls.
  */
-export const BackToTop: React.FC<BackToTopProps> = ({ scrollContainerRef }) => {
+export const BackToTop: React.FC<BackToTopProps> = ({
+  scrollContainerRef,
+  scrollResetKey,
+  bottomClassName = 'right-4 bottom-20 lg:right-5 lg:bottom-5',
+}) => {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -27,7 +33,7 @@ export const BackToTop: React.FC<BackToTopProps> = ({ scrollContainerRef }) => {
       window.removeEventListener('scroll', checkScroll);
       container?.removeEventListener('scroll', checkScroll);
     };
-  }, [scrollContainerRef]);
+  }, [scrollContainerRef, scrollResetKey]);
 
   const handleClick = () => {
     if (scrollContainerRef?.current && scrollContainerRef.current.scrollTop > 0) {
@@ -44,7 +50,7 @@ export const BackToTop: React.FC<BackToTopProps> = ({ scrollContainerRef }) => {
       onClick={handleClick}
       aria-label="Вернуться наверх"
       tabIndex={visible ? 0 : -1}
-      className={`obs-glass-strong fixed right-4 bottom-20 z-30 inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/[0.14] text-[#D4D4D8] shadow-lg transition-all duration-200 hover:border-white/[0.24] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.94] lg:right-5 lg:bottom-5 ${
+      className={`obs-glass-strong fixed ${bottomClassName} z-30 inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/[0.14] text-[#D4D4D8] shadow-lg transition-all duration-200 hover:border-white/[0.24] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.94] ${
         visible
           ? 'translate-y-0 opacity-100'
           : 'pointer-events-none translate-y-2 opacity-0'

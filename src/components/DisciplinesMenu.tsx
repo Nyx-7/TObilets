@@ -33,9 +33,22 @@ export const DisciplinesMenu: React.FC<DisciplinesMenuProps> = ({
   anchorRef,
 }) => {
   const [filterQuery, setFilterQuery] = useState<string>('');
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 768px)').matches : true,
+  );
   const panelRef = useRef<HTMLDivElement>(null);
   const mobileSheetRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 768px)');
+    const syncViewport = () => setIsDesktop(mq.matches);
+    syncViewport();
+    mq.addEventListener('change', syncViewport);
+    return () => mq.removeEventListener('change', syncViewport);
+  }, []);
 
   const activeDisciplines = useMemo(
     () => disciplines.filter((d) => d.status === 'active'),
@@ -66,7 +79,7 @@ export const DisciplinesMenu: React.FC<DisciplinesMenuProps> = ({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
       }
     };
 
@@ -81,20 +94,22 @@ export const DisciplinesMenu: React.FC<DisciplinesMenuProps> = ({
       if (mobileSheetRef.current && mobileSheetRef.current.contains(target)) {
         return;
       }
-      onClose();
+      onCloseRef.current();
     };
 
     window.addEventListener('keydown', onKeyDown);
     document.addEventListener('pointerdown', onPointerDown);
-    if (showFilter) {
-      requestAnimationFrame(() => searchRef.current?.focus());
+    let focusRaf = 0;
+    if (showFilter && isDesktop) {
+      focusRaf = requestAnimationFrame(() => searchRef.current?.focus());
     }
 
     return () => {
+      if (focusRaf) cancelAnimationFrame(focusRaf);
       window.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('pointerdown', onPointerDown);
     };
-  }, [isOpen, onClose, anchorRef, showFilter]);
+  }, [isOpen, anchorRef, showFilter, isDesktop]);
 
   if (!isOpen) {
     return null;
@@ -216,9 +231,15 @@ export const DisciplinesMenu: React.FC<DisciplinesMenuProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Выбор дисциплины"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onClose();
+        }
+      }}
     >
       <div
         ref={mobileSheetRef}
+        onClick={(e) => e.stopPropagation()}
         className="animate-surface-in w-full overflow-hidden rounded-t-2xl border-t border-white/[0.14] bg-[#0B0B0F]/95 shadow-2xl backdrop-blur-2xl"
       >
         <div className="flex justify-center pt-2.5 pb-1" aria-hidden="true">
@@ -246,14 +267,13 @@ export const DisciplinesMenu: React.FC<DisciplinesMenuProps> = ({
     </div>
   );
 
-  return (
-    <>
-      {/* Desktop / Tablet dropdown panel */}
+  if (isDesktop) {
+    return (
       <div
         ref={panelRef}
         role="dialog"
         aria-label="Выбор дисциплины"
-        className="animate-surface-in hidden w-[380px] max-w-md overflow-hidden rounded-xl border border-white/[0.12] bg-[#0B0B0F]/96 shadow-2xl backdrop-blur-2xl md:absolute md:top-[calc(100%+8px)] md:left-0 md:z-50 md:block"
+        className="animate-surface-in w-[380px] max-w-md overflow-hidden rounded-xl border border-white/[0.12] bg-[#0B0B0F]/96 shadow-2xl backdrop-blur-2xl md:absolute md:top-[calc(100%+8px)] md:left-0 md:z-50"
       >
         <div className="flex items-center justify-between border-b border-white/[0.07] px-3.5 py-2.5">
           <span className="font-mono text-[11px] font-medium tracking-wider text-[#A1A1AA] uppercase">
@@ -265,9 +285,8 @@ export const DisciplinesMenu: React.FC<DisciplinesMenuProps> = ({
         </div>
         {listContent}
       </div>
+    );
+  }
 
-      {/* Mobile bottom-sheet (< md) portaled out of sticky backdrop-blur header */}
-      {typeof document !== 'undefined' ? createPortal(mobileSheet, document.body) : null}
-    </>
-  );
+  return typeof document !== 'undefined' ? createPortal(mobileSheet, document.body) : null;
 };

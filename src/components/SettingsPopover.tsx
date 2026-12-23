@@ -66,11 +66,25 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
 }) => {
   const panelRef = useRef<HTMLDivElement>(null);
   const mobileSheetRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 768px)').matches : true,
+  );
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   );
   const [cacheReady, setCacheReady] = useState<boolean>(false);
   const [coords, setCoords] = useState<{ top: number; right: number } | null>(null);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 768px)');
+    const syncViewport = () => setIsDesktop(mq.matches);
+    syncViewport();
+    mq.addEventListener('change', syncViewport);
+    return () => mq.removeEventListener('change', syncViewport);
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -80,19 +94,24 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
     }
 
     const updatePosition = () => {
-      if (!anchorRef?.current) return;
+      if (!isDesktop || !anchorRef?.current) return;
       const rect = anchorRef.current.getBoundingClientRect();
-      setCoords({
-        top: Math.round(rect.bottom + 10),
-        right: Math.max(12, Math.round(window.innerWidth - rect.right)),
-      });
+      const nextTop = Math.round(rect.bottom + 10);
+      const nextRight = Math.max(12, Math.round(window.innerWidth - rect.right));
+      setCoords((prev) =>
+        prev && prev.top === nextTop && prev.right === nextRight
+          ? prev
+          : { top: nextTop, right: nextRight },
+      );
     };
-    updatePosition();
+    if (isDesktop) {
+      updatePosition();
+    }
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
       }
     };
     const onPointerDown = (e: PointerEvent) => {
@@ -100,7 +119,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
       if (anchorRef?.current && anchorRef.current.contains(target)) return;
       if (panelRef.current && panelRef.current.contains(target)) return;
       if (mobileSheetRef.current && mobileSheetRef.current.contains(target)) return;
-      onClose();
+      onCloseRef.current();
     };
     const onOnline = () => setIsOnline(true);
     const onOffline = () => setIsOnline(false);
@@ -109,18 +128,22 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
     document.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
-    window.addEventListener('resize', updatePosition);
-    window.addEventListener('scroll', updatePosition, true);
+    if (isDesktop) {
+      window.addEventListener('resize', updatePosition);
+      window.addEventListener('scroll', updatePosition, true);
+    }
 
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
-      window.removeEventListener('resize', updatePosition);
-      window.removeEventListener('scroll', updatePosition, true);
+      if (isDesktop) {
+        window.removeEventListener('resize', updatePosition);
+        window.removeEventListener('scroll', updatePosition, true);
+      }
     };
-  }, [isOpen, onClose, anchorRef]);
+  }, [isOpen, isDesktop, anchorRef]);
 
   if (!isOpen) {
     return null;
@@ -338,10 +361,5 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
     return null;
   }
 
-  return (
-    <>
-      {createPortal(desktopPanel, document.body)}
-      {createPortal(mobileSheet, document.body)}
-    </>
-  );
+  return createPortal(isDesktop ? desktopPanel : mobileSheet, document.body);
 };

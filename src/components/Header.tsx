@@ -208,16 +208,24 @@ export const Header: React.FC<HeaderProps> = ({
     </button>
   );
 
+  const closeSettings = React.useCallback(() => {
+    setSettingsOpen(false);
+  }, []);
+
+  const handleOpenSyncFromSettings = React.useCallback(() => {
+    onOpenSync(activeSettingsAnchorRef.current as HTMLButtonElement | null);
+  }, [onOpenSync]);
+
   // Mounted ONCE so desktop and mobile headers never spawn duplicate portals or competing pointerdown listeners
   const settingsPopoverElement = (
     <SettingsPopover
       isOpen={settingsOpen}
-      onClose={() => setSettingsOpen(false)}
+      onClose={closeSettings}
       anchorRef={activeSettingsAnchorRef}
       syncId={syncId}
       syncState={syncState}
       hasPendingUpdate={hasPendingUpdate}
-      onOpenSync={() => onOpenSync(activeSettingsAnchorRef.current as HTMLButtonElement | null)}
+      onOpenSync={handleOpenSyncFromSettings}
       bgAnimationEnabled={bgAnimationEnabled}
       onToggleBgAnimation={onToggleBgAnimation}
       showFocusMode={showFocusMode}

@@ -78,7 +78,7 @@ export const Footer: React.FC<FooterProps> = ({
         </div>
 
         {/* Bottom row on mobile (evenly distributed 3 columns) / Right block on desktop */}
-        <div className="grid w-full grid-cols-3 items-center gap-2 border-t border-white/[0.06] pt-3 text-xs sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:justify-end sm:gap-x-5 sm:gap-y-2 sm:border-t-0 sm:pt-0">
+        <div className="grid w-full grid-cols-3 items-center gap-1.5 border-t border-white/[0.06] pt-3 text-[11px] sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:justify-end sm:gap-x-5 sm:gap-y-2 sm:border-t-0 sm:pt-0 sm:text-xs">
           <button
             type="button"
             onClick={onOpenWelcome}
@@ -94,7 +94,7 @@ export const Footer: React.FC<FooterProps> = ({
             Синхронизация
           </button>
           <div className="justify-self-end sm:justify-self-auto">
-            <InstallPwaButton variant="link" />
+            <InstallPwaButton variant="link" className="px-2 py-1 text-[11px] sm:px-2.5 sm:py-1.5 sm:text-xs" />
           </div>
           <span className="hidden items-center gap-1.5 text-[#71717A] sm:inline-flex">
             <span className={`h-1.5 w-1.5 rounded-full ${dotClass}`} aria-hidden="true" />

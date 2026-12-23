@@ -50,6 +50,7 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
 }) => {
   const sizeClass = getFontSizeClass(fontSize);
   const [expandedTable, setExpandedTable] = useState<TableBlock | null>(null);
+  const tableTriggerRef = React.useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (!expandedTable) return;
@@ -79,10 +80,9 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
     };
   }, [expandedTable]);
 
-  const handleMobileTableOpen = (block: TableBlock) => {
-    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches) {
-      setExpandedTable(block);
-    }
+  const closeTableDrawer = () => {
+    setExpandedTable(null);
+    requestAnimationFrame(() => tableTriggerRef.current?.focus());
   };
 
   return (
@@ -93,7 +93,7 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
             <h1
               key={index}
               id={makeHeadingId(idPrefix, index)}
-              className="font-display mt-9 mb-4 scroll-mt-24 border-b border-white/[0.08] pb-2.5 text-[1.26em] font-semibold tracking-[-0.02em] text-[#FAFAFA] first:mt-1 text-balance"
+              className="font-display mt-9 mb-4 scroll-mt-28 border-b border-white/[0.08] pb-2.5 text-[1.26em] font-semibold tracking-[-0.02em] text-[#FAFAFA] first:mt-1 lg:scroll-mt-24 text-balance"
             >
               <HighlightedText text={block.text} query={highlightQuery} />
             </h1>
@@ -105,7 +105,7 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
             <h2
               key={index}
               id={makeHeadingId(idPrefix, index)}
-              className="font-display mt-7 mb-2.5 scroll-mt-24 text-[1.06em] font-semibold tracking-[-0.015em] text-[#F4F4F5]"
+              className="font-display mt-7 mb-2.5 scroll-mt-28 text-[1.06em] font-semibold tracking-[-0.015em] text-[#F4F4F5] lg:scroll-mt-24"
             >
               <HighlightedText text={block.text} query={highlightQuery} />
             </h2>
@@ -163,29 +163,31 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
           return (
             <div
               key={index}
-              className="my-6 w-full max-w-full overflow-hidden rounded-lg border border-white/[0.08] bg-[#0C0C0F]/80 max-md:cursor-pointer max-md:transition-colors max-md:active:border-white/[0.22] max-md:active:bg-[#111116]"
+              className="my-6 w-full max-w-full overflow-hidden rounded-lg border border-white/[0.08] bg-[#0C0C0F]/80"
             >
-              {/* Subtle mobile-only hint bar so users immediately see the table can expand */}
-              <button
-                type="button"
-                onClick={() => setExpandedTable(block)}
-                aria-label={`Развернуть таблицу полностью (${block.rows.length} строк)`}
-                className="group flex w-full items-center justify-between gap-2 border-b border-white/[0.07] bg-white/[0.025] px-3 py-2 text-left transition-colors hover:bg-white/[0.05] md:hidden"
-              >
-                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-wider text-[#A1A1AA] uppercase">
+              {/* Mobile-only header with compact Развернуть button so table text selects & scrolls freely */}
+              <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] bg-white/[0.025] px-3 py-1.5 md:hidden">
+                <span className="font-mono text-[10px] tracking-wider text-[#A1A1AA] uppercase">
+                  Таблица · {block.rows.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    tableTriggerRef.current = e.currentTarget;
+                    setExpandedTable(block);
+                  }}
+                  aria-label={`Развернуть таблицу полностью (${block.rows.length} строк)`}
+                  className="group inline-flex min-h-[28px] items-center gap-1.5 rounded-md border border-white/[0.10] bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-[#E4E4E7] transition-colors hover:border-white/[0.20] hover:bg-white/[0.08] hover:text-[#FAFAFA] active:scale-[0.97]"
+                >
                   <Maximize2
-                    className="h-3 w-3 shrink-0 text-[#71717A] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:text-[#FAFAFA]"
+                    className="h-3 w-3 shrink-0 text-[#A1A1AA] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:text-[#FAFAFA]"
                     aria-hidden="true"
                   />
-                  <span>Таблица · {block.rows.length}</span>
-                </span>
-                <span className="text-[11px] text-[#D4D4D8]">Нажмите, чтобы раскрыть</span>
-              </button>
+                  <span>Развернуть</span>
+                </button>
+              </div>
 
-              <div
-                onClick={() => handleMobileTableOpen(block)}
-                className="space-scroll w-full overflow-x-auto"
-              >
+              <div className="space-scroll w-full overflow-x-auto">
                 <table className="w-full min-w-[480px] border-collapse text-left text-[0.875em]">
                   <thead>
                     <tr className="border-b border-white/[0.08] bg-white/[0.04]">
@@ -235,7 +237,7 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label="Полный просмотр таблицы"
-            onClick={() => setExpandedTable(null)}
+            onClick={closeTableDrawer}
           >
             <div
               onClick={(e) => e.stopPropagation()}
@@ -270,7 +272,7 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
 
                   <button
                     type="button"
-                    onClick={() => setExpandedTable(null)}
+                    onClick={closeTableDrawer}
                     aria-label="Закрыть таблицу"
                     className="group inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.10] bg-white/[0.04] text-[#A1A1AA] transition-all hover:border-white/[0.22] hover:bg-white/[0.09] hover:text-[#FAFAFA] active:scale-95"
                   >

@@ -102,6 +102,12 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
   const listRef = useRef<HTMLDivElement>(null);
   const scopeWrapRef = useRef<HTMLDivElement>(null);
   const wasOpenRef = useRef<boolean>(false);
+  const onCloseRef = useRef(onClose);
+  const onRecordSearchRef = useRef(onRecordSearch);
+  const onSelectResultRef = useRef(onSelectResult);
+  onCloseRef.current = onClose;
+  onRecordSearchRef.current = onRecordSearch;
+  onSelectResultRef.current = onSelectResult;
 
   const activeDisciplines = useMemo(
     () => disciplines.filter((d) => d.status === 'active'),
@@ -185,7 +191,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
         if (scopeMenuOpen) {
           setScopeMenuOpen(false);
         } else {
-          onClose();
+          onCloseRef.current();
         }
         return;
       }
@@ -202,16 +208,16 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
         const picked = results[activeIndex];
         if (picked) {
           event.preventDefault();
-          onRecordSearch(trimmedQuery);
-          onSelectResult(picked.disciplineId, picked.kind, picked.id, trimmedQuery);
-          onClose();
+          onRecordSearchRef.current(trimmedQuery);
+          onSelectResultRef.current(picked.disciplineId, picked.kind, picked.id, trimmedQuery);
+          onCloseRef.current();
         }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, scopeMenuOpen, trimmedQuery, results, activeIndex, onClose, onRecordSearch, onSelectResult]);
+  }, [isOpen, scopeMenuOpen, trimmedQuery, results, activeIndex]);
 
   // Scroll highlighted item into view
   useEffect(() => {
@@ -247,9 +253,9 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
         }
       }}
     >
-      <div className="animate-palette-in flex max-h-[76vh] w-[min(680px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-white/[0.16] bg-[#0B0B10]/68 shadow-[0_24px_80px_rgba(0,0,0,0.62),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-2xl backdrop-saturate-150">
+      <div className="animate-palette-in flex max-h-[76vh] w-[min(680px,calc(100vw-24px))] flex-col rounded-2xl border border-white/[0.16] bg-[#0B0B10]/68 shadow-[0_24px_80px_rgba(0,0,0,0.62),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-2xl backdrop-saturate-150">
         {/* Input row */}
-        <div className="group/input flex h-14 items-center gap-3 border-b border-white/[0.08] px-4">
+        <div className="group/input flex h-14 shrink-0 items-center gap-3 rounded-t-2xl border-b border-white/[0.08] px-4">
           <Search
             className="h-[18px] w-[18px] shrink-0 text-[#A1A1AA] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-focus-within/input:scale-110 group-focus-within/input:rotate-[12deg] group-focus-within/input:text-[#FAFAFA]"
             aria-hidden="true"
@@ -320,7 +326,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
               <div
                 role="listbox"
                 aria-label="Область поиска по дисциплине"
-                className="animate-surface-in absolute top-[calc(100%+6px)] left-0 z-20 min-w-[210px] overflow-hidden rounded-xl border border-white/[0.15] bg-[#0B0B10]/76 p-1 shadow-2xl backdrop-blur-2xl backdrop-saturate-150"
+                className="animate-surface-in space-scroll absolute top-[calc(100%+6px)] left-0 z-30 max-h-[50vh] min-w-[210px] overflow-y-auto rounded-xl border border-white/[0.15] bg-[#0B0B10]/94 p-1 shadow-2xl backdrop-blur-2xl backdrop-saturate-150"
               >
                 <button
                   type="button"
@@ -583,7 +589,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
         </div>
 
         {/* Palette footer */}
-        <div className="flex items-center justify-between gap-3 border-t border-white/[0.08] bg-white/[0.02] px-4 py-2 text-[11px] text-[#71717A]">
+        <div className="flex shrink-0 items-center justify-between gap-3 rounded-b-2xl border-t border-white/[0.08] bg-white/[0.02] px-4 py-2 text-[11px] text-[#71717A]">
           <span className="truncate font-mono text-[10px]">
             ↑↓ Выбор · Enter Открыть · Esc Закрыть
           </span>

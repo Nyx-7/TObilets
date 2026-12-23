@@ -38,6 +38,8 @@ export const RandomQuizModal: React.FC<RandomQuizModalProps> = ({
   const [allMastered, setAllMastered] = useState<boolean>(false);
   const [revealed, setRevealed] = useState<boolean>(false);
   const wasOpenRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   const topicMap = useMemo(() => {
     const map = new Map<string, ExamTopic>();
@@ -73,12 +75,12 @@ export const RandomQuizModal: React.FC<RandomQuizModalProps> = ({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;

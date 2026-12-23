@@ -26,7 +26,7 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({
       <div
         role="region"
         aria-label="Сохранение импортированного прогресса"
-        className="obs-glass-strong animate-surface-in fixed right-3 bottom-[72px] left-3 z-40 mx-auto max-w-xl rounded-2xl border border-emerald-400/25 p-4 shadow-2xl lg:bottom-5"
+        className="obs-glass-strong animate-surface-in pointer-events-auto w-full max-w-xl rounded-2xl border border-emerald-400/25 p-4 shadow-2xl"
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-2.5 text-xs leading-relaxed text-[#D4D4D8]">
@@ -62,7 +62,7 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({
     <div
       role="region"
       aria-label="Согласие на сохранение прогресса"
-      className="obs-glass-strong animate-surface-in fixed right-3 bottom-[72px] left-3 z-40 mx-auto max-w-2xl rounded-2xl border border-white/[0.12] p-4 shadow-2xl lg:bottom-5"
+      className="obs-glass-strong animate-surface-in pointer-events-auto w-full max-w-2xl rounded-2xl border border-white/[0.12] p-4 shadow-2xl"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">

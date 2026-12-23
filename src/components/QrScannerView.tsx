@@ -61,6 +61,10 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({ isOpen, onClose, o
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
   const handledRef = useRef<boolean>(false);
+  const onCloseRef = useRef(onClose);
+  const onDetectedRef = useRef(onDetected);
+  onCloseRef.current = onClose;
+  onDetectedRef.current = onDetected;
 
   const [cameraState, setCameraState] = useState<'starting' | 'active' | 'denied' | 'unsupported'>(
     'starting',
@@ -87,9 +91,9 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({ isOpen, onClose, o
       if (handledRef.current) return;
       handledRef.current = true;
       stopCamera();
-      onDetected(payload);
+      onDetectedRef.current(payload);
     },
-    [onDetected, stopCamera],
+    [stopCamera],
   );
 
   useEffect(() => {
@@ -225,7 +229,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({ isOpen, onClose, o
       if (e.key === 'Escape') {
         e.preventDefault();
         stopCamera();
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -235,7 +239,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({ isOpen, onClose, o
       window.removeEventListener('keydown', onKeyDown);
       stopCamera();
     };
-  }, [isOpen, onClose, stopCamera, finishScan]);
+  }, [isOpen, stopCamera, finishScan]);
 
   const handleGalleryUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];

@@ -138,6 +138,8 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     [data.questions, category, priorityOnly, statusFilter, questionStatuses],
   );
 
+  const lastProgressRef = useRef<number | null>(null);
+
   useEffect(() => {
     setActiveTopicFilter('all');
     if (typeof window !== 'undefined') {
@@ -149,21 +151,40 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     const updateProgress = () => {
       const isMobileList = window.innerWidth < 1024 && !mobileDetailOpen;
       if (isMobileList || !selectedQuestionId) {
-        setReadProgress(0);
-        onReadProgressChange?.(null);
+        if (lastProgressRef.current !== null) {
+          lastProgressRef.current = null;
+          setReadProgress(0);
+          onReadProgressChange?.(null);
+        }
         return;
       }
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      const value = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
-      setReadProgress(value);
-      onReadProgressChange?.(value);
+      const paneEl = readerPaneRef.current;
+      const paneTop = paneEl ? paneEl.scrollTop : 0;
+      const paneMax = paneEl ? paneEl.scrollHeight - paneEl.clientHeight : 0;
+      const docMax = document.documentElement.scrollHeight - window.innerHeight;
+      const value =
+        paneMax > 20 && paneTop > 0
+          ? Math.min(1, Math.max(0, paneTop / paneMax))
+          : docMax > 0
+            ? Math.min(1, Math.max(0, window.scrollY / docMax))
+            : 0;
+
+      const prev = lastProgressRef.current;
+      if (prev === null || Math.abs(value - prev) > 0.002 || (value === 0 && prev !== 0) || (value === 1 && prev !== 1)) {
+        lastProgressRef.current = value;
+        setReadProgress(value);
+        onReadProgressChange?.(value);
+      }
     };
     updateProgress();
+    const paneEl = readerPaneRef.current;
     window.addEventListener('scroll', updateProgress, { passive: true });
     window.addEventListener('resize', updateProgress, { passive: true });
+    paneEl?.addEventListener('scroll', updateProgress, { passive: true });
     return () => {
       window.removeEventListener('scroll', updateProgress);
       window.removeEventListener('resize', updateProgress);
+      paneEl?.removeEventListener('scroll', updateProgress);
     };
   }, [selectedQuestionId, activeTopicFilter, mobileDetailOpen, onReadProgressChange]);
 
@@ -180,6 +201,9 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
         setMobileDetailOpen(true);
       }
       lastSelectedRef.current = selectedQuestionId;
+    } else if (!selectedQuestionId) {
+      setMobileDetailOpen(false);
+      lastSelectedRef.current = null;
     }
   }, [selectedQuestionId]);
 
@@ -517,11 +541,14 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
           mobileDetailOpen ? 'block' : 'hidden lg:block'
         } min-w-0 flex-1 pb-24 lg:pb-16`}
       >
-        {/* Mobile sticky reader bar (flush directly under 56px header) */}
-        <div className="obs-header-glass sticky top-[56px] z-20 flex items-center justify-between gap-2 border-b border-white/[0.08] px-3 py-1.5 lg:hidden">
+        {/* Mobile sticky reader bar (flush directly under 52px/56px header) */}
+        <div className="obs-header-glass sticky top-[52px] z-20 flex items-center justify-between gap-2 border-b border-white/[0.08] px-3 py-1.5 md:top-[56px] lg:hidden">
           <button
             type="button"
-            onClick={() => setMobileDetailOpen(false)}
+            onClick={() => {
+              setMobileDetailOpen(false);
+              onSelectQuestion(null);
+            }}
             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-2 text-sm font-medium text-[#FAFAFA] active:scale-[0.97]"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -604,10 +631,11 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                     setMobileDetailOpen(false);
                     onSelectQuestion(null);
                   }}
-                  className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4 lg:cursor-default lg:no-underline lg:hover:text-[#A1A1AA]"
+                  className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4 lg:hidden"
                 >
                   Билеты
                 </button>
+                <span className="hidden lg:inline">Билеты</span>
                 <span className="text-white/20">/</span>
                 <span className="font-mono text-[#E4E4E7] tabular-nums">
                   Билет #{formatQuestionNumber(selectedQuestion.number)}
@@ -831,6 +859,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                       </div>
 
                       <ContentRenderer
+                        key={`${selectedQuestion.id}-${topic.id}`}
                         blocks={topic.blocks}
                         idPrefix={`q-${selectedQuestion.id}-${topic.id}`}
                         fontSize={fontSize}

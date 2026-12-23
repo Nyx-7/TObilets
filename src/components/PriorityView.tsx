@@ -409,6 +409,7 @@ export const PriorityView: React.FC<PriorityViewProps> = ({
           </header>
 
           <ContentRenderer
+            key={cheatSheetTopic.id}
             blocks={cheatSheetTopic.blocks}
             idPrefix={`priority-${cheatSheetTopic.id}`}
             fontSize={fontSize}

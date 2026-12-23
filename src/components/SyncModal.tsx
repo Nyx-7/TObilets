@@ -157,6 +157,8 @@ export const SyncModal: React.FC<SyncModalProps> = ({
   const wasOpenRef = useRef(false);
   const turnstileRef = useRef<HTMLDivElement>(null);
   const turnstileWidgetIdRef = useRef<string | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   const origin =
     typeof window !== 'undefined' ? window.location.origin : 'https://tobilets.vercel.app';
@@ -196,12 +198,12 @@ export const SyncModal: React.FC<SyncModalProps> = ({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, scannerOpen, onClose]);
+  }, [isOpen, scannerOpen]);
 
   // Lazy-load qrcode only when QR is needed
   const shouldGenerateQr = isOpen && (!isMobileDevice || showQrOnMobile);
@@ -611,7 +613,10 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                         Облачная синхронизация пока не настроена на сервере. Используйте вкладку{' '}
                         <button
                           type="button"
-                          onClick={() => setTab('offline')}
+                          onClick={() => {
+                            setTab('offline');
+                            setFeedback(null);
+                          }}
                           className="underline hover:text-white"
                         >
                           «Офлайн-перенос»
