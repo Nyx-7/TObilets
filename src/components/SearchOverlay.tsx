@@ -245,8 +245,11 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
     >
       <div className="animate-palette-in flex max-h-[76vh] w-[min(680px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-white/[0.16] bg-[#0B0B10]/68 shadow-[0_24px_80px_rgba(0,0,0,0.62),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-2xl backdrop-saturate-150">
         {/* Input row */}
-        <div className="flex h-14 items-center gap-3 border-b border-white/[0.08] px-4">
-          <Search className="h-[18px] w-[18px] shrink-0 text-[#A1A1AA]" aria-hidden="true" />
+        <div className="group/input flex h-14 items-center gap-3 border-b border-white/[0.08] px-4">
+          <Search
+            className="h-[18px] w-[18px] shrink-0 text-[#A1A1AA] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-focus-within/input:scale-110 group-focus-within/input:rotate-[12deg] group-focus-within/input:text-[#FAFAFA]"
+            aria-hidden="true"
+          />
           <input
             ref={inputRef}
             type="text"
@@ -267,9 +270,12 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
               type="button"
               onClick={handleClear}
               aria-label="Очистить поиск"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#A1A1AA] transition-colors hover:bg-white/[0.08] hover:text-[#FAFAFA]"
+              className="group inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#A1A1AA] transition-colors hover:bg-white/[0.08] hover:text-[#FAFAFA]"
             >
-              <X className="h-4 w-4" aria-hidden="true" />
+              <X
+                className="h-4 w-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-90"
+                aria-hidden="true"
+              />
             </button>
           )}
           <button
@@ -533,8 +539,10 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
                       <div className="flex min-w-0 flex-1 items-start gap-3">
                         <MaterialIcon
                           type={item.materialType}
-                          className={`mt-0.5 h-4 w-4 shrink-0 ${
-                            isSelected ? 'text-[#FAFAFA]' : 'text-[#71717A]'
+                          className={`mt-0.5 h-4 w-4 shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                            isSelected
+                              ? 'scale-110 -rotate-[6deg] text-[#FAFAFA]'
+                              : 'text-[#71717A]'
                           }`}
                         />
                         <div className="min-w-0 flex-1">

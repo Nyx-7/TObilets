@@ -483,9 +483,12 @@ export const SyncModal: React.FC<SyncModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Закрыть окно синхронизации"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#A1A1AA] transition-colors hover:bg-white/[0.07] hover:text-[#FAFAFA]"
+              className="group inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#A1A1AA] transition-colors hover:bg-white/[0.07] hover:text-[#FAFAFA]"
             >
-              <X className="h-4 w-4" aria-hidden="true" />
+              <X
+                className="h-4 w-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-90"
+                aria-hidden="true"
+              />
             </button>
           </div>
 
@@ -509,11 +512,14 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                   setTab('cloud');
                   setFeedback(null);
                 }}
-                className={`relative z-10 inline-flex h-8 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition-colors ${
+                className={`group relative z-10 inline-flex h-8 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition-colors ${
                   tab === 'cloud' ? 'text-[#09090B]' : 'text-[#A1A1AA] hover:text-[#FAFAFA]'
                 }`}
               >
-                <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
+                <Cloud
+                  className="h-3.5 w-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-[1.5px] group-hover:scale-110"
+                  aria-hidden="true"
+                />
                 <span>Облачный код</span>
               </button>
               <button
@@ -524,11 +530,14 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                   setTab('offline');
                   setFeedback(null);
                 }}
-                className={`relative z-10 inline-flex h-8 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition-colors ${
+                className={`group relative z-10 inline-flex h-8 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition-colors ${
                   tab === 'offline' ? 'text-[#09090B]' : 'text-[#A1A1AA] hover:text-[#FAFAFA]'
                 }`}
               >
-                <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                <QrCode
+                  className="h-3.5 w-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:rotate-[6deg]"
+                  aria-hidden="true"
+                />
                 <span>Офлайн-перенос</span>
               </button>
             </div>

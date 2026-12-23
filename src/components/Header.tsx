@@ -187,13 +187,16 @@ export const Header: React.FC<HeaderProps> = ({
       aria-haspopup="dialog"
       aria-label={syncId ? `Настройки и синхронизация (${syncId})` : 'Настройки и синхронизация'}
       title="Настройки и синхронизация"
-      className={`relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.97] ${
+      className={`group relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.97] ${
         settingsOpen
           ? 'border-white/[0.22] bg-white/[0.10] text-[#FAFAFA]'
           : 'border-transparent text-[#A1A1AA] hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-[#FAFAFA]'
       }`}
     >
-      <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+      <SlidersHorizontal
+        className="h-4 w-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:rotate-[16deg]"
+        aria-hidden="true"
+      />
       {showSyncBadge && (
         <span
           className={`absolute top-0.5 right-0.5 h-1.5 w-1.5 rounded-full ring-2 ring-[#0B0B0F] ${syncDotClass}`}
@@ -239,13 +242,12 @@ export const Header: React.FC<HeaderProps> = ({
               aria-label="На главную"
               title="Главная"
               aria-current={activeTab === 'home' ? 'page' : undefined}
-              className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.97] ${
-                activeTab === 'home'
-                  ? 'border-white/[0.16] bg-white/[0.08] text-[#FAFAFA]'
-                  : 'border-transparent text-[#A1A1AA] hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-[#FAFAFA]'
-              }`}
+              className="group inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-transparent text-[#A1A1AA] transition-colors hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.97]"
             >
-              <Home className="h-4 w-4" aria-hidden="true" />
+              <Home
+                className="h-4 w-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-[1.5px] group-hover:scale-110"
+                aria-hidden="true"
+              />
             </button>
 
             <button
@@ -258,17 +260,20 @@ export const Header: React.FC<HeaderProps> = ({
               aria-expanded={disciplinesMenuOpen}
               aria-haspopup="dialog"
               aria-label="Открыть меню дисциплин"
-              className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] ${
+              className={`group inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] ${
                 disciplinesMenuOpen || activeTab === 'disciplines'
                   ? 'border-white/[0.18] bg-white/[0.09] text-[#FAFAFA]'
                   : 'border-transparent text-[#D4D4D8] hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-[#FAFAFA]'
               }`}
             >
-              <Library className="h-3.5 w-3.5 shrink-0 text-[#A1A1AA]" aria-hidden="true" />
+              <Library
+                className="h-3.5 w-3.5 shrink-0 text-[#A1A1AA] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:-rotate-[8deg] group-hover:text-[#FAFAFA]"
+                aria-hidden="true"
+              />
               <span>Дисциплины</span>
               <ChevronDown
-                className={`h-3.5 w-3.5 shrink-0 text-[#71717A] transition-transform ${
-                  disciplinesMenuOpen ? 'rotate-180 text-[#FAFAFA]' : ''
+                className={`h-3.5 w-3.5 shrink-0 text-[#71717A] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  disciplinesMenuOpen ? 'rotate-180 text-[#FAFAFA]' : 'group-hover:translate-y-[1px]'
                 }`}
                 aria-hidden="true"
               />
@@ -301,9 +306,12 @@ export const Header: React.FC<HeaderProps> = ({
                 onOpenSearch(searchBtnRef.current);
               }}
               aria-label="Открыть поиск (Ctrl+K)"
-              className="inline-flex h-8 items-center gap-2 rounded-lg border border-transparent px-2.5 text-xs font-medium whitespace-nowrap text-[#D4D4D8] transition-colors hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98]"
+              className="group inline-flex h-8 items-center gap-2 rounded-lg border border-transparent px-2.5 text-xs font-medium whitespace-nowrap text-[#D4D4D8] transition-colors hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98]"
             >
-              <Search className="h-3.5 w-3.5 shrink-0 text-[#A1A1AA]" aria-hidden="true" />
+              <Search
+                className="h-3.5 w-3.5 shrink-0 text-[#A1A1AA] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:rotate-[12deg] group-hover:text-[#FAFAFA]"
+                aria-hidden="true"
+              />
               <span>Поиск</span>
               <kbd className="rounded border border-white/[0.12] bg-white/[0.05] px-1.5 py-0.5 font-mono text-[10px] leading-none text-[#71717A]">
                 Ctrl K
@@ -326,9 +334,12 @@ export const Header: React.FC<HeaderProps> = ({
                 onOpenSearch(mobileSearchBtnRef.current);
               }}
               aria-label="Открыть поиск"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#A1A1AA] transition-colors hover:bg-white/[0.06] hover:text-[#FAFAFA] active:scale-[0.96]"
+              className="group inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#A1A1AA] transition-colors hover:bg-white/[0.06] hover:text-[#FAFAFA] active:scale-[0.96]"
             >
-              <Search className="h-4 w-4" aria-hidden="true" />
+              <Search
+                className="h-4 w-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:rotate-[12deg]"
+                aria-hidden="true"
+              />
             </button>
           </div>
           <div className="flex items-center justify-center">{wordmark}</div>
@@ -361,13 +372,16 @@ export const Header: React.FC<HeaderProps> = ({
               aria-expanded={disciplinesMenuOpen}
               aria-haspopup="dialog"
               aria-label="Открыть меню дисциплин"
-              className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] ${
+              className={`group inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] ${
                 disciplinesMenuOpen
                   ? 'border-white/[0.22] bg-white/[0.09] text-[#FAFAFA]'
                   : 'border-transparent text-[#D4D4D8] hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-[#FAFAFA]'
               }`}
             >
-              <Library className="h-3.5 w-3.5 shrink-0 text-[#A1A1AA]" aria-hidden="true" />
+              <Library
+                className="h-3.5 w-3.5 shrink-0 text-[#A1A1AA] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:-rotate-[8deg] group-hover:text-[#FAFAFA]"
+                aria-hidden="true"
+              />
               <span className="hidden xl:inline">Дисциплины</span>
               {activeDisciplineCode && (
                 <>
@@ -380,8 +394,8 @@ export const Header: React.FC<HeaderProps> = ({
                 </>
               )}
               <ChevronDown
-                className={`h-3.5 w-3.5 shrink-0 text-[#71717A] transition-transform ${
-                  disciplinesMenuOpen ? 'rotate-180 text-[#FAFAFA]' : ''
+                className={`h-3.5 w-3.5 shrink-0 text-[#71717A] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  disciplinesMenuOpen ? 'rotate-180 text-[#FAFAFA]' : 'group-hover:translate-y-[1px]'
                 }`}
                 aria-hidden="true"
               />
@@ -415,6 +429,12 @@ export const Header: React.FC<HeaderProps> = ({
                   : tab.id === 'questions' && totalQuestions > 0
                     ? totalQuestions
                     : null;
+              const iconAnimClass =
+                tab.id === 'priority'
+                  ? 'group-hover:rotate-[72deg] group-hover:scale-110'
+                  : tab.id === 'topics'
+                    ? 'group-hover:-rotate-[7deg] group-hover:scale-110'
+                    : 'group-hover:-translate-y-[1.5px] group-hover:scale-110';
 
               return (
                 <button
@@ -423,13 +443,16 @@ export const Header: React.FC<HeaderProps> = ({
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => onSelectTab(tab.id)}
-                  className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium whitespace-nowrap transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] ${
+                  className={`group inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium whitespace-nowrap transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] ${
                     isActive
                       ? 'bg-white/[0.11] text-[#FAFAFA] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
                       : 'text-[#A1A1AA] hover:bg-white/[0.04] hover:text-[#FAFAFA]'
                   }`}
                 >
-                  <Icon className="h-[14px] w-[14px] shrink-0" aria-hidden={true} />
+                  <Icon
+                    className={`h-[14px] w-[14px] shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${iconAnimClass}`}
+                    aria-hidden={true}
+                  />
                   <span>{tab.label}</span>
                   {count !== null && (
                     <span
@@ -458,9 +481,12 @@ export const Header: React.FC<HeaderProps> = ({
             }}
             aria-label="Открыть поиск (Ctrl+K)"
             title="Поиск по материалам (Ctrl+K или /)"
-            className="hidden h-8 items-center gap-2 rounded-lg border border-white/[0.10] bg-white/[0.035] px-2.5 text-xs text-[#A1A1AA] transition-colors hover:border-white/[0.20] hover:bg-white/[0.07] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] md:inline-flex"
+            className="group hidden h-8 items-center gap-2 rounded-lg border border-white/[0.10] bg-white/[0.035] px-2.5 text-xs text-[#A1A1AA] transition-colors hover:border-white/[0.20] hover:bg-white/[0.07] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] md:inline-flex"
           >
-            <Search className="h-3.5 w-3.5 shrink-0 text-[#71717A]" aria-hidden="true" />
+            <Search
+              className="h-3.5 w-3.5 shrink-0 text-[#71717A] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:rotate-[12deg] group-hover:text-[#FAFAFA]"
+              aria-hidden="true"
+            />
             <span className="hidden xl:inline">Поиск</span>
             <kbd className="rounded border border-white/[0.11] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] leading-none text-[#71717A]">
               Ctrl K
@@ -475,9 +501,12 @@ export const Header: React.FC<HeaderProps> = ({
               onOpenSearch(mobileSearchBtnRef.current);
             }}
             aria-label="Открыть поиск"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#A1A1AA] transition-colors hover:bg-white/[0.06] hover:text-[#FAFAFA] md:hidden"
+            className="group inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#A1A1AA] transition-colors hover:bg-white/[0.06] hover:text-[#FAFAFA] md:hidden"
           >
-            <Search className="h-4 w-4" aria-hidden="true" />
+            <Search
+              className="h-4 w-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:rotate-[12deg]"
+              aria-hidden="true"
+            />
           </button>
 
           {settingsButton(settingsBtnRef)}

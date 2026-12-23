@@ -185,7 +185,10 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.12] bg-white/[0.05] px-2.5 py-1 font-mono text-[11px] font-medium text-[#FAFAFA]">
-                        <BookOpen className="h-3 w-3 text-[#A1A1AA]" aria-hidden="true" />
+                        <BookOpen
+                          className="h-3 w-3 text-[#A1A1AA] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:-rotate-[8deg] group-hover:text-[#FAFAFA]"
+                          aria-hidden="true"
+                        />
                         <span>{disc.code}</span>
                       </span>
                       <span className="text-[11px] text-[#71717A]">{disc.direction}</span>
@@ -216,9 +219,12 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({
                       )}
 
                       <div className="flex items-center justify-end">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#FAFAFA] transition-transform group-hover:translate-x-0.5">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#FAFAFA]">
                           <span>Открыть</span>
-                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          <ArrowRight
+                            className="h-3.5 w-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1"
+                            aria-hidden="true"
+                          />
                         </span>
                       </div>
                     </div>

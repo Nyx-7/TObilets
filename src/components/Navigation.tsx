@@ -62,7 +62,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                 type="button"
                 onClick={item.onClick}
                 aria-current={item.active ? 'page' : undefined}
-                className={`relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors active:scale-[0.96] ${
+                className={`group relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors active:scale-[0.96] ${
                   item.active ? 'text-[#FAFAFA]' : 'text-[#A1A1AA]'
                 }`}
               >
@@ -72,7 +72,10 @@ export const Navigation: React.FC<NavigationProps> = ({
                     className="absolute top-0 h-[2px] w-8 rounded-full bg-[#FAFAFA]"
                   />
                 )}
-                <Icon className="h-[18px] w-[18px]" aria-hidden={true} />
+                <Icon
+                  className="h-[18px] w-[18px] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-[1.5px] group-active:scale-90"
+                  aria-hidden={true}
+                />
                 <span>{item.label}</span>
               </button>
             );
@@ -109,7 +112,7 @@ export const Navigation: React.FC<NavigationProps> = ({
               type="button"
               onClick={() => onSelectTab(tab.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors active:scale-[0.96] sm:text-[11px] ${
+              className={`group relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors active:scale-[0.96] sm:text-[11px] ${
                 isActive ? 'text-[#FAFAFA]' : 'text-[#A1A1AA]'
               }`}
             >
@@ -119,7 +122,10 @@ export const Navigation: React.FC<NavigationProps> = ({
                   className="absolute top-0 h-[2px] w-8 rounded-full bg-[#FAFAFA]"
                 />
               )}
-              <Icon className="h-[18px] w-[18px]" aria-hidden={true} />
+              <Icon
+                className="h-[18px] w-[18px] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-[1.5px] group-active:scale-90"
+                aria-hidden={true}
+              />
               <span>{tab.label}</span>
             </button>
           );

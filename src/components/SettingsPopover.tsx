@@ -165,9 +165,15 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
           <div className="flex min-w-0 items-center gap-3">
             <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.10] bg-white/[0.04]">
               {syncState === 'error' ? (
-                <CloudOff className="h-4 w-4 text-[#F87171]" aria-hidden="true" />
+                <CloudOff
+                  className="h-4 w-4 text-[#F87171] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-[1.5px] group-hover:scale-110"
+                  aria-hidden="true"
+                />
               ) : (
-                <Cloud className="h-4 w-4 text-[#D4D4D8]" aria-hidden="true" />
+                <Cloud
+                  className="h-4 w-4 text-[#D4D4D8] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-[1.5px] group-hover:scale-110"
+                  aria-hidden="true"
+                />
               )}
               <span
                 className={`absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full ring-2 ring-[#0B0B0F] ${syncDotClass}`}
@@ -199,10 +205,13 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
       </div>
 
       {/* 2. Starfield background animation toggle */}
-      <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+      <div className="group flex items-center justify-between gap-3 px-4 py-3.5">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 text-xs font-medium text-[#E4E4E7]">
-            <Sparkles className="h-3.5 w-3.5 text-[#A1A1AA]" aria-hidden="true" />
+            <Sparkles
+              className="h-3.5 w-3.5 text-[#A1A1AA] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-115 group-hover:rotate-[18deg] group-hover:text-[#FAFAFA]"
+              aria-hidden="true"
+            />
             <span>Анимация звёздного фона</span>
           </div>
           <p className="mt-0.5 text-[11px] text-[#71717A]">
@@ -218,9 +227,12 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
 
       {/* 3. Focus mode toggle (only inside discipline) */}
       {showFocusMode && (
-        <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+        <div className="group flex items-center justify-between gap-3 px-4 py-3.5">
           <div className="flex min-w-0 items-center gap-2 text-xs font-medium text-[#E4E4E7]">
-            <Maximize2 className="h-3.5 w-3.5 text-[#A1A1AA]" aria-hidden="true" />
+            <Maximize2
+              className="h-3.5 w-3.5 text-[#A1A1AA] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-115 group-hover:text-[#FAFAFA]"
+              aria-hidden="true"
+            />
             <span>Режим фокуса</span>
             <kbd className="rounded border border-white/[0.12] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-[#A1A1AA]">
               F
@@ -242,9 +254,12 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
             onClose();
             onOpenWelcome();
           }}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#D4D4D8] transition-colors hover:text-[#FAFAFA]"
+          className="group inline-flex items-center gap-1.5 text-xs font-medium text-[#D4D4D8] transition-colors hover:text-[#FAFAFA]"
         >
-          <Info className="h-3.5 w-3.5 text-[#A1A1AA]" aria-hidden="true" />
+          <Info
+            className="h-3.5 w-3.5 text-[#A1A1AA] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:-rotate-[10deg] group-hover:text-[#FAFAFA]"
+            aria-hidden="true"
+          />
           <span>О платформе</span>
         </button>
 
@@ -288,9 +303,12 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Закрыть настройки"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#A1A1AA] hover:bg-white/[0.06] hover:text-[#FAFAFA]"
+            className="group inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#A1A1AA] hover:bg-white/[0.06] hover:text-[#FAFAFA]"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            <X
+              className="h-4 w-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-90"
+              aria-hidden="true"
+            />
           </button>
         </div>
         {bodyContent}

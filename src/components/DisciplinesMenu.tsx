@@ -232,9 +232,12 @@ export const DisciplinesMenu: React.FC<DisciplinesMenuProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Закрыть список дисциплин"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#A1A1AA] hover:bg-white/[0.06] hover:text-[#FAFAFA]"
+            className="group inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#A1A1AA] hover:bg-white/[0.06] hover:text-[#FAFAFA]"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            <X
+              className="h-4 w-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-90"
+              aria-hidden="true"
+            />
           </button>
         </div>
         {listContent}

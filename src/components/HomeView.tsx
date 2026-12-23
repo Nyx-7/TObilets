@@ -63,7 +63,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             >
               <span className="inline-flex min-w-0 items-center gap-3">
                 <Search
-                  className="h-4 w-4 shrink-0 text-[#71717A] transition-colors group-hover:text-[#D4D4D8]"
+                  className="h-4 w-4 shrink-0 text-[#71717A] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:rotate-[12deg] group-hover:text-[#D4D4D8]"
                   aria-hidden="true"
                 />
                 <span className="truncate">Поиск по темам, терминам и билетам...</span>
@@ -79,9 +79,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <button
               type="button"
               onClick={onOpenCatalog}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#FAFAFA] px-5 py-2.5 text-sm font-medium text-[#09090B] transition-colors hover:bg-[#E4E4E7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 active:scale-[0.98] sm:w-auto"
+              className="group inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#FAFAFA] px-5 py-2.5 text-sm font-medium text-[#09090B] transition-colors hover:bg-[#E4E4E7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 active:scale-[0.98] sm:w-auto"
             >
-              <Library className="h-4 w-4" aria-hidden="true" />
+              <Library
+                className="h-4 w-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:-rotate-[8deg]"
+                aria-hidden="true"
+              />
               <span>Дисциплины</span>
             </button>
 
@@ -89,19 +92,25 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigatePath(lastStudyRoute)}
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-white/[0.12] bg-white/[0.05] px-5 py-2.5 text-sm font-medium text-[#FAFAFA] backdrop-blur-md transition-colors hover:border-white/[0.22] hover:bg-white/[0.10] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] sm:w-auto"
+                className="group inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-white/[0.12] bg-white/[0.05] px-5 py-2.5 text-sm font-medium text-[#FAFAFA] backdrop-blur-md transition-colors hover:border-white/[0.22] hover:bg-white/[0.10] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] sm:w-auto"
               >
                 <span>Продолжить</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                <ArrowRight
+                  className="h-4 w-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1"
+                  aria-hidden="true"
+                />
               </button>
             ) : (
               <button
                 type="button"
                 onClick={() => onOpenDiscipline(defaultDiscipline.id, 'topics')}
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-white/[0.12] bg-white/[0.05] px-5 py-2.5 text-sm font-medium text-[#FAFAFA] backdrop-blur-md transition-colors hover:border-white/[0.22] hover:bg-white/[0.10] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] sm:w-auto"
+                className="group inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-white/[0.12] bg-white/[0.05] px-5 py-2.5 text-sm font-medium text-[#FAFAFA] backdrop-blur-md transition-colors hover:border-white/[0.22] hover:bg-white/[0.10] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] sm:w-auto"
               >
                 <span>Открыть {defaultDiscipline.code}</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                <ArrowRight
+                  className="h-4 w-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1"
+                  aria-hidden="true"
+                />
               </button>
             )}
           </div>
@@ -121,12 +130,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onNavigatePath(item.path)}
-                      className="inline-flex max-w-[260px] items-center gap-1 truncate text-[#D4D4D8] transition-colors hover:text-[#FAFAFA]"
+                      className="group inline-flex max-w-[260px] items-center gap-1 truncate text-[#D4D4D8] transition-colors hover:text-[#FAFAFA]"
                     >
                       <span className="truncate">
                         {item.disciplineCode} · {item.title}
                       </span>
-                      <ArrowRight className="h-3 w-3 shrink-0 text-[#71717A]" aria-hidden="true" />
+                      <ArrowRight
+                        className="h-3 w-3 shrink-0 text-[#71717A] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0.5 group-hover:text-[#FAFAFA]"
+                        aria-hidden="true"
+                      />
                     </button>
                   </React.Fragment>
                 ))}
