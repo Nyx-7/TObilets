@@ -233,7 +233,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
 
   return (
     <div
-      className="animate-backdrop-in fixed inset-0 z-50 flex items-start justify-center bg-black/65 px-3 pt-[10vh] pb-6 backdrop-blur-md sm:px-6 sm:pt-[12vh]"
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-start justify-center bg-black/42 px-3 pt-[10vh] pb-6 backdrop-blur-[10px] sm:px-6 sm:pt-[12vh]"
       role="dialog"
       aria-modal="true"
       aria-label="Поиск по дисциплинам, лекциям, практикам и билетам"
@@ -243,7 +243,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
         }
       }}
     >
-      <div className="animate-palette-in flex max-h-[76vh] w-[min(680px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-white/[0.13] bg-[#0D0D12]/90 shadow-[0_24px_80px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.09)] backdrop-blur-2xl">
+      <div className="animate-palette-in flex max-h-[76vh] w-[min(680px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-white/[0.16] bg-[#0B0B10]/68 shadow-[0_24px_80px_rgba(0,0,0,0.62),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-2xl backdrop-saturate-150">
         {/* Input row */}
         <div className="flex h-14 items-center gap-3 border-b border-white/[0.08] px-4">
           <Search className="h-[18px] w-[18px] shrink-0 text-[#A1A1AA]" aria-hidden="true" />
@@ -283,7 +283,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
         </div>
 
         {/* Single-row filter bar: discipline scope + material type chips */}
-        <div className="flex items-center gap-2 border-b border-white/[0.07] bg-white/[0.015] px-3 py-2 sm:px-4">
+        <div className="flex items-center gap-2 border-b border-white/[0.08] bg-white/[0.025] px-3 py-2 sm:px-4">
           {/* Discipline scope dropdown chip */}
           <div ref={scopeWrapRef} className="relative shrink-0">
             <button
@@ -306,7 +306,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
               <div
                 role="listbox"
                 aria-label="Область поиска по дисциплине"
-                className="animate-surface-in absolute top-[calc(100%+6px)] left-0 z-20 min-w-[210px] overflow-hidden rounded-xl border border-white/[0.13] bg-[#0B0B10]/96 p-1 shadow-2xl backdrop-blur-2xl"
+                className="animate-surface-in absolute top-[calc(100%+6px)] left-0 z-20 min-w-[210px] overflow-hidden rounded-xl border border-white/[0.15] bg-[#0B0B10]/76 p-1 shadow-2xl backdrop-blur-2xl backdrop-saturate-150"
               >
                 <button
                   type="button"
@@ -561,7 +561,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
         </div>
 
         {/* Palette footer */}
-        <div className="flex items-center justify-between gap-3 border-t border-white/[0.07] bg-white/[0.02] px-4 py-2 text-[11px] text-[#71717A]">
+        <div className="flex items-center justify-between gap-3 border-t border-white/[0.08] bg-white/[0.02] px-4 py-2 text-[11px] text-[#71717A]">
           <span className="truncate font-mono text-[10px]">
             ↑↓ Выбор · Enter Открыть · Esc Закрыть
           </span>

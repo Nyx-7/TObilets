@@ -2,8 +2,6 @@ import React, { useRef, useState } from 'react';
 import {
   BookOpen,
   ChevronDown,
-  Cloud,
-  CloudOff,
   FileText,
   Library,
   Search,
@@ -14,7 +12,6 @@ import type {
   ActiveTab,
   DisciplineMeta,
   DisciplineSection,
-  FontSizeOption,
   SyncState,
 } from '../types/exam';
 import { APP_NAME } from '../config/brand';
@@ -38,8 +35,6 @@ interface HeaderProps {
   syncId: string | null;
   syncState: SyncState;
   hasPendingUpdate: boolean;
-  fontSize: FontSizeOption;
-  onSetFontSize: (size: FontSizeOption) => void;
   bgAnimationEnabled: boolean;
   onToggleBgAnimation: (enabled: boolean) => void;
   focusMode: boolean;
@@ -104,8 +99,6 @@ export const Header: React.FC<HeaderProps> = ({
   syncId,
   syncState,
   hasPendingUpdate,
-  fontSize,
-  onSetFontSize,
   bgAnimationEnabled,
   onToggleBgAnimation,
   focusMode,
@@ -117,7 +110,6 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const searchBtnRef = useRef<HTMLButtonElement>(null);
   const mobileSearchBtnRef = useRef<HTMLButtonElement>(null);
-  const syncBtnRef = useRef<HTMLButtonElement>(null);
   const disciplinesBtnRef = useRef<HTMLButtonElement>(null);
   const settingsBtnRef = useRef<HTMLButtonElement>(null);
   const mobileSettingsBtnRef = useRef<HTMLButtonElement>(null);
@@ -126,20 +118,18 @@ export const Header: React.FC<HeaderProps> = ({
   const isFloatingBar = activeTab === 'home' || activeTab === 'disciplines';
   const showFocusMode = activeTab === 'topics' || activeTab === 'questions';
 
+  const showSyncBadge =
+    syncState === 'error' ||
+    hasPendingUpdate ||
+    syncState === 'conflict' ||
+    Boolean(syncId && syncState !== 'unconfigured');
+
   const syncDotClass =
     syncState === 'error'
       ? 'bg-[#F87171]'
       : hasPendingUpdate || syncState === 'conflict'
         ? 'bg-[#EAB308]'
-        : syncId && syncState !== 'unconfigured'
-          ? 'bg-[#34D399]'
-          : 'bg-[#71717A]';
-
-  const shortSyncLabel = syncId
-    ? syncId.length > 10
-      ? `${syncId.slice(0, 7)}…`
-      : syncId
-    : '';
+        : 'bg-[#34D399]';
 
   const wordmark = (
     <button
@@ -160,50 +150,6 @@ export const Header: React.FC<HeaderProps> = ({
     </button>
   );
 
-  const syncButton = (
-    <button
-      ref={syncBtnRef}
-      type="button"
-      onClick={() => {
-        setSettingsOpen(false);
-        onCloseDisciplinesMenu();
-        onOpenSync(syncBtnRef.current);
-      }}
-      aria-label={syncId ? `Синхронизация подключена: ${syncId}` : 'Синхронизация прогресса'}
-      title={
-        syncState === 'error'
-          ? 'Ошибка синхронизации - нажмите для повтора'
-          : hasPendingUpdate
-            ? 'Есть обновлённые данные с другого устройства'
-            : syncId
-              ? `Синхронизация: ${syncId}`
-              : 'Синхронизация и перенос прогресса'
-      }
-      className="inline-flex h-8 min-w-[34px] items-center justify-center gap-1.5 rounded-lg border border-transparent px-2 text-xs font-medium text-[#D4D4D8] transition-colors hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.97]"
-    >
-      <span className="relative inline-flex items-center">
-        {syncState === 'error' ? (
-          <CloudOff className="h-4 w-4 text-[#F87171]" aria-hidden="true" />
-        ) : (
-          <Cloud className="h-4 w-4 text-[#A1A1AA]" aria-hidden="true" />
-        )}
-        <span
-          className={`absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full ring-2 ring-[#07070A] ${syncDotClass}`}
-          aria-hidden="true"
-        />
-      </span>
-      {shortSyncLabel && (
-        <span
-          className={`hidden font-mono text-[11px] sm:inline ${
-            syncState !== 'error' ? 'text-[#34D399]' : 'text-[#F87171]'
-          }`}
-        >
-          {shortSyncLabel}
-        </span>
-      )}
-    </button>
-  );
-
   const settingsControl = (btnRef: React.RefObject<HTMLButtonElement | null>) => (
     <div className="relative">
       <button
@@ -215,23 +161,31 @@ export const Header: React.FC<HeaderProps> = ({
         }}
         aria-expanded={settingsOpen}
         aria-haspopup="dialog"
-        aria-label="Настройки чтения и фона"
-        title="Настройки чтения и фона"
-        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.97] ${
+        aria-label={syncId ? `Настройки и синхронизация (${syncId})` : 'Настройки и синхронизация'}
+        title="Настройки и синхронизация"
+        className={`relative inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.97] ${
           settingsOpen
             ? 'border-white/[0.22] bg-white/[0.10] text-[#FAFAFA]'
             : 'border-transparent text-[#A1A1AA] hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-[#FAFAFA]'
         }`}
       >
         <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+        {showSyncBadge && (
+          <span
+            className={`absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full ring-2 ring-[#0B0B0F] ${syncDotClass}`}
+            aria-hidden="true"
+          />
+        )}
       </button>
 
       <SettingsPopover
         isOpen={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         anchorRef={btnRef}
-        fontSize={fontSize}
-        onSetFontSize={onSetFontSize}
+        syncId={syncId}
+        syncState={syncState}
+        hasPendingUpdate={hasPendingUpdate}
+        onOpenSync={() => onOpenSync(btnRef.current)}
         bgAnimationEnabled={bgAnimationEnabled}
         onToggleBgAnimation={onToggleBgAnimation}
         showFocusMode={showFocusMode}
@@ -245,13 +199,10 @@ export const Header: React.FC<HeaderProps> = ({
   if (isFloatingBar) {
     return (
       <>
-        {/* Desktop Floating Glass Island (md+) */}
-        <header className="sticky top-3 z-40 mx-auto hidden w-fit max-w-[calc(100%-24px)] items-center gap-1 rounded-2xl border border-white/[0.11] bg-[#0B0B0F]/72 px-2.5 py-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl md:flex">
-          {wordmark}
-
-          <span aria-hidden="true" className="mx-1 h-3.5 w-px bg-white/[0.14]" />
-
-          <div className="relative flex items-center gap-1">
+        {/* Desktop Floating Glass Island (md+) — STUDIUM strictly centered */}
+        <header className="sticky top-3 z-40 mx-auto hidden w-[min(640px,calc(100%-32px))] grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-2xl border border-white/[0.11] bg-[#0B0B0F]/72 px-2.5 py-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl md:grid">
+          {/* Left: Дисциплины dropdown */}
+          <div className="relative flex items-center justify-start">
             <button
               ref={disciplinesBtnRef}
               type="button"
@@ -287,7 +238,15 @@ export const Header: React.FC<HeaderProps> = ({
               onClose={onCloseDisciplinesMenu}
               anchorRef={disciplinesBtnRef}
             />
+          </div>
 
+          {/* Center: STUDIUM logo + wordmark */}
+          <div className="flex items-center justify-center border-x border-white/[0.10] px-3 sm:px-5">
+            {wordmark}
+          </div>
+
+          {/* Right: Поиск + Настройки (включая синхронизацию) + PWA */}
+          <div className="flex items-center justify-end gap-1">
             <button
               ref={searchBtnRef}
               type="button"
@@ -305,21 +264,15 @@ export const Header: React.FC<HeaderProps> = ({
                 Ctrl K
               </kbd>
             </button>
-          </div>
 
-          <span aria-hidden="true" className="mx-1 h-3.5 w-px bg-white/[0.14]" />
-
-          <div className="flex items-center gap-1">
-            {syncButton}
             {settingsControl(settingsBtnRef)}
             <InstallPwaButton />
           </div>
         </header>
 
         {/* Mobile compact top strip (< md) */}
-        <header className="sticky top-0 z-40 flex h-[52px] w-full items-center justify-between border-b border-white/[0.08] bg-[#07070A]/82 px-3 backdrop-blur-xl md:hidden">
-          {wordmark}
-          <div className="flex items-center gap-1">
+        <header className="sticky top-0 z-40 grid h-[52px] w-full grid-cols-[1fr_auto_1fr] items-center border-b border-white/[0.08] bg-[#07070A]/82 px-3 backdrop-blur-xl md:hidden">
+          <div className="flex items-center justify-start">
             <button
               ref={mobileSearchBtnRef}
               type="button"
@@ -332,7 +285,9 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Search className="h-4 w-4" aria-hidden="true" />
             </button>
-            {syncButton}
+          </div>
+          <div className="flex items-center justify-center">{wordmark}</div>
+          <div className="flex items-center justify-end">
             {settingsControl(mobileSettingsBtnRef)}
           </div>
         </header>
@@ -478,7 +433,6 @@ export const Header: React.FC<HeaderProps> = ({
             <Search className="h-4 w-4" aria-hidden="true" />
           </button>
 
-          {syncButton}
           {settingsControl(settingsBtnRef)}
           <div className="hidden md:block">
             <InstallPwaButton />

@@ -1,14 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Info, Maximize2, Sparkles, Wifi, WifiOff, X } from 'lucide-react';
-import type { FontSizeOption } from '../types/exam';
+import { ChevronRight, Cloud, CloudOff, Info, Maximize2, Sparkles, Wifi, WifiOff, X } from 'lucide-react';
+import type { SyncState } from '../types/exam';
 
 interface SettingsPopoverProps {
   isOpen: boolean;
   onClose: () => void;
   anchorRef?: React.RefObject<HTMLElement | null>;
-  fontSize: FontSizeOption;
-  onSetFontSize: (size: FontSizeOption) => void;
+  syncId: string | null;
+  syncState: SyncState;
+  hasPendingUpdate: boolean;
+  onOpenSync: () => void;
   bgAnimationEnabled: boolean;
   onToggleBgAnimation: (enabled: boolean) => void;
   showFocusMode: boolean;
@@ -16,12 +18,6 @@ interface SettingsPopoverProps {
   onToggleFocusMode: () => void;
   onOpenWelcome: () => void;
 }
-
-const FONT_OPTIONS: Array<{ id: FontSizeOption; label: string }> = [
-  { id: 'sm', label: 'Мелкий' },
-  { id: 'md', label: 'Обычный' },
-  { id: 'lg', label: 'Крупный' },
-];
 
 interface ToggleSwitchProps {
   checked: boolean;
@@ -57,8 +53,10 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
   isOpen,
   onClose,
   anchorRef,
-  fontSize,
-  onSetFontSize,
+  syncId,
+  syncState,
+  hasPendingUpdate,
+  onOpenSync,
   bgAnimationEnabled,
   onToggleBgAnimation,
   showFocusMode,
@@ -72,6 +70,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   );
   const [cacheReady, setCacheReady] = useState<boolean>(false);
+  const [coords, setCoords] = useState<{ top: number; right: number } | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -79,6 +78,16 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
     if ('serviceWorker' in navigator) {
       setCacheReady(Boolean(navigator.serviceWorker.controller));
     }
+
+    const updatePosition = () => {
+      if (!anchorRef?.current) return;
+      const rect = anchorRef.current.getBoundingClientRect();
+      setCoords({
+        top: Math.round(rect.bottom + 10),
+        right: Math.max(12, Math.round(window.innerWidth - rect.right)),
+      });
+    };
+    updatePosition();
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -100,12 +109,16 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
     document.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
 
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
     };
   }, [isOpen, onClose, anchorRef]);
 
@@ -113,45 +126,76 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
     return null;
   }
 
-  const activeFontIndex = Math.max(
-    0,
-    FONT_OPTIONS.findIndex((opt) => opt.id === fontSize),
-  );
+  const syncDotClass =
+    syncState === 'error'
+      ? 'bg-[#F87171]'
+      : hasPendingUpdate || syncState === 'conflict'
+        ? 'bg-[#EAB308]'
+        : syncId && syncState !== 'unconfigured'
+          ? 'bg-[#34D399]'
+          : 'bg-[#71717A]';
+
+  const shortSyncId = syncId
+    ? syncId.length > 10
+      ? `${syncId.slice(0, 7)}…`
+      : syncId
+    : '';
+
+  const syncSubtitle =
+    syncState === 'error'
+      ? 'Ошибка - нажмите для повтора'
+      : hasPendingUpdate || syncState === 'conflict'
+        ? 'Есть обновления с другого устройства'
+        : syncId && syncState !== 'unconfigured'
+          ? `Подключена · ${shortSyncId}`
+          : 'Перенос по ID или QR-коду';
 
   const bodyContent = (
     <div className="divide-y divide-white/[0.07]">
-      {/* 1. Font size 3-segment control */}
-      <div className="px-4 py-3.5">
-        <div className="mb-2.5 flex items-center justify-between">
-          <span className="text-xs font-medium text-[#E4E4E7]">Размер текста конспектов</span>
-        </div>
-        <div
-          role="group"
-          aria-label="Размер текста конспектов"
-          className="relative grid grid-cols-3 rounded-lg bg-white/[0.05] p-0.5"
+      {/* 1. Sync progress row (moved from navbar) */}
+      <div className="p-2">
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            onOpenSync();
+          }}
+          className="group flex w-full items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
         >
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc((100%-4px)/3)] rounded-md bg-[#FAFAFA] transition-transform duration-200"
-            style={{ transform: `translateX(${activeFontIndex * 100}%)` }}
-          />
-          {FONT_OPTIONS.map((opt) => {
-            const active = fontSize === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => onSetFontSize(opt.id)}
-                aria-pressed={active}
-                className={`relative z-10 h-8 rounded-md text-xs font-medium transition-colors ${
-                  active ? 'text-[#09090B]' : 'text-[#A1A1AA] hover:text-[#FAFAFA]'
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.10] bg-white/[0.04]">
+              {syncState === 'error' ? (
+                <CloudOff className="h-4 w-4 text-[#F87171]" aria-hidden="true" />
+              ) : (
+                <Cloud className="h-4 w-4 text-[#D4D4D8]" aria-hidden="true" />
+              )}
+              <span
+                className={`absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full ring-2 ring-[#0B0B0F] ${syncDotClass}`}
+                aria-hidden="true"
+              />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-[#FAFAFA]">Синхронизация</p>
+              <p
+                className={`mt-0.5 truncate text-[11px] ${
+                  syncState === 'error'
+                    ? 'text-[#F87171]'
+                    : hasPendingUpdate || syncState === 'conflict'
+                      ? 'text-[#EAB308]'
+                      : syncId && syncState !== 'unconfigured'
+                        ? 'text-[#34D399]'
+                        : 'text-[#71717A]'
                 }`}
               >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
+                {syncSubtitle}
+              </p>
+            </div>
+          </div>
+          <ChevronRight
+            className="h-4 w-4 shrink-0 text-[#71717A] transition-transform group-hover:translate-x-0.5 group-hover:text-[#FAFAFA]"
+            aria-hidden="true"
+          />
+        </button>
       </div>
 
       {/* 2. Starfield background animation toggle */}
@@ -223,7 +267,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
       className="animate-backdrop-in fixed inset-0 z-50 flex items-end bg-black/70 backdrop-blur-sm md:hidden"
       role="dialog"
       aria-modal="true"
-      aria-label="Настройки чтения и фона"
+      aria-label="Настройки"
     >
       <div
         ref={mobileSheetRef}
@@ -249,23 +293,31 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
     </div>
   );
 
+  const desktopPanel = (
+    <div
+      ref={panelRef}
+      role="dialog"
+      aria-label="Настройки"
+      style={coords ? { top: `${coords.top}px`, right: `${coords.right}px` } : undefined}
+      className="animate-surface-in fixed z-50 hidden origin-top-right overflow-hidden rounded-2xl border border-white/[0.14] bg-[#0B0B0F]/82 shadow-[0_24px_64px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-2xl backdrop-saturate-150 md:block md:w-[304px]"
+    >
+      <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-2.5">
+        <span className="font-mono text-[11px] font-medium tracking-wider text-[#A1A1AA] uppercase">
+          Настройки
+        </span>
+      </div>
+      {bodyContent}
+    </div>
+  );
+
+  if (typeof document === 'undefined') {
+    return null;
+  }
+
   return (
     <>
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-label="Настройки чтения и фона"
-        className="animate-surface-in hidden origin-top-right overflow-hidden rounded-2xl border border-white/[0.12] bg-[#0B0B0F]/94 shadow-[0_20px_60px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl md:absolute md:top-[calc(100%+10px)] md:right-0 md:z-50 md:block md:w-[300px]"
-      >
-        <div className="flex items-center justify-between border-b border-white/[0.07] px-4 py-2.5">
-          <span className="font-mono text-[11px] font-medium tracking-wider text-[#A1A1AA] uppercase">
-            Настройки
-          </span>
-        </div>
-        {bodyContent}
-      </div>
-
-      {typeof document !== 'undefined' ? createPortal(mobileSheet, document.body) : null}
+      {createPortal(desktopPanel, document.body)}
+      {createPortal(mobileSheet, document.body)}
     </>
   );
 };

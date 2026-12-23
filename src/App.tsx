@@ -616,8 +616,6 @@ export default function App() {
         syncId={syncId}
         syncState={syncState}
         hasPendingUpdate={Boolean(pendingRemoteUpdate)}
-        fontSize={fontSize}
-        onSetFontSize={setFontSizeOption}
         bgAnimationEnabled={bgAnimationEnabled}
         onToggleBgAnimation={handleToggleBgAnimation}
         focusMode={focusMode}
