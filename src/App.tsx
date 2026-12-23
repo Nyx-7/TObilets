@@ -10,12 +10,20 @@ import {
   dismissAppUpdate,
   subscribeAppUpdate,
 } from './utils/swUpdater';
-import { pushRecentItem, readRecentItems, type RecentStudyItem } from './utils/recentHistory';
+import {
+  pushRecentItem,
+  pushRecentSearch,
+  readRecentItems,
+  readRecentSearches,
+  type RecentStudyItem,
+} from './utils/recentHistory';
+import type { SearchableDisciplineEntry } from './utils/search';
 import { useExamProgress } from './hooks/useExamProgress';
 import { SpaceBackground } from './components/SpaceBackground';
 import { Header } from './components/Header';
 import { Navigation } from './components/Navigation';
 import { HomeView } from './components/HomeView';
+import { DisciplinesView } from './components/DisciplinesView';
 import { QuestionsView } from './components/QuestionsView';
 import { TopicsView } from './components/TopicsView';
 import { PriorityView } from './components/PriorityView';
@@ -43,6 +51,9 @@ export default function App() {
   // Dynamic lazy-loaded discipline datasets cache
   const [datasets, setDatasets] = useState<Record<string, ExamData>>({});
   const [loadingDiscipline, setLoadingDiscipline] = useState<boolean>(false);
+  const [loadingAllDatasets, setLoadingAllDatasets] = useState<boolean>(false);
+  const datasetsRef = useRef<Record<string, ExamData>>({});
+  datasetsRef.current = datasets;
   const activeData = datasets[activeDisciplineId] ?? null;
 
   const loadDisciplineData = useCallback(async (disciplineId: string): Promise<ExamData | null> => {
@@ -71,6 +82,37 @@ export default function App() {
     }
   }, []);
 
+  const loadAllActiveDisciplines = useCallback(async () => {
+    const activeList = DISCIPLINES.filter(
+      (d) => d.status === 'active' && d.loader && !datasetsRef.current[d.id],
+    );
+    if (activeList.length === 0) return;
+    setLoadingAllDatasets(true);
+    try {
+      const loadedPairs = await Promise.all(
+        activeList.map(async (disc) => {
+          try {
+            const mod = await disc.loader!();
+            return [disc.id, mod.default] as const;
+          } catch {
+            return null;
+          }
+        }),
+      );
+      setDatasets((prev) => {
+        const next = { ...prev };
+        for (const pair of loadedPairs) {
+          if (pair) {
+            next[pair[0]] = pair[1];
+          }
+        }
+        return next;
+      });
+    } finally {
+      setLoadingAllDatasets(false);
+    }
+  }, []);
+
   // Load active discipline dataset immediately (and warm default dataset on Home)
   useEffect(() => {
     if (!datasets[activeDisciplineId]) {
@@ -90,7 +132,6 @@ export default function App() {
     fontSize,
     consent,
     syncId,
-    syncRev,
     syncState,
     syncError,
     lastSyncedAt,
@@ -107,6 +148,7 @@ export default function App() {
     setFlashcardMastered,
     decreaseFontSize,
     increaseFontSize,
+    setFontSizeOption,
     acceptConsent,
     declineToSession,
     dismissImportedNotice,
@@ -131,6 +173,7 @@ export default function App() {
   const [syncOpen, setSyncOpen] = useState<boolean>(false);
   const [disciplinesMenuOpen, setDisciplinesMenuOpen] = useState<boolean>(false);
   const [recentItems, setRecentItems] = useState<RecentStudyItem[]>(() => readRecentItems());
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => readRecentSearches());
   const [welcomeOpen, setWelcomeOpen] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     try {
@@ -285,11 +328,13 @@ export default function App() {
   const activeTab: ActiveTab =
     route.page === 'home'
       ? 'home'
-      : route.section === 'topics'
-        ? 'topics'
-        : route.section === 'priority'
-          ? 'priority'
-          : 'questions';
+      : route.page === 'disciplines'
+        ? 'disciplines'
+        : route.section === 'topics'
+          ? 'topics'
+          : route.section === 'priority'
+            ? 'priority'
+            : 'questions';
 
   const counts = useMemo(() => {
     if (activeData) {
@@ -304,9 +349,25 @@ export default function App() {
     return {
       mastered,
       learning,
-      total: activeDiscipline.stats.questions,
+      total: activeDiscipline.stats.questions ?? 0,
     };
   }, [activeData, questionStatuses, activeDiscipline]);
+
+  const searchEntries = useMemo<SearchableDisciplineEntry[]>(() => {
+    const out: SearchableDisciplineEntry[] = [];
+    for (const disc of DISCIPLINES) {
+      if (disc.status !== 'active') continue;
+      const data = datasets[disc.id];
+      if (!data) continue;
+      out.push({
+        disciplineId: disc.id,
+        disciplineCode: disc.code,
+        disciplineTitle: disc.title,
+        data,
+      });
+    }
+    return out;
+  }, [datasets]);
 
   const anyModalOpen = searchOpen || quizOpen || syncOpen || welcomeOpen || disciplinesMenuOpen;
 
@@ -319,9 +380,10 @@ export default function App() {
       if (!activeData) {
         void loadDisciplineData(activeDisciplineId);
       }
+      void loadAllActiveDisciplines();
       setSearchOpen(true);
     },
-    [activeData, activeDisciplineId, loadDisciplineData],
+    [activeData, activeDisciplineId, loadDisciplineData, loadAllActiveDisciplines],
   );
 
   // Global keyboard shortcuts: Ctrl/Cmd+K, '/', and 'F' (Focus Mode in Tickets/Topics)
@@ -371,6 +433,8 @@ export default function App() {
       setHighlightQuery('');
       if (tab === 'home') {
         navigate({ page: 'home', disciplineId: null, section: null, itemId: null });
+      } else if (tab === 'disciplines') {
+        navigate({ page: 'disciplines', disciplineId: null, section: null, itemId: null });
       } else {
         const section: DisciplineSection =
           tab === 'topics' ? 'topics' : tab === 'priority' ? 'priority' : 'tickets';
@@ -386,10 +450,43 @@ export default function App() {
     [navigate, activeDisciplineId],
   );
 
+  const handleOpenCatalog = useCallback(() => {
+    setHighlightQuery('');
+    setDisciplinesMenuOpen(false);
+    navigate({ page: 'disciplines', disciplineId: null, section: null, itemId: null });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [navigate]);
+
   const handleOpenDiscipline = useCallback(
     (disciplineId: string, section: DisciplineSection) => {
       setHighlightQuery('');
       navigate({ page: 'discipline', disciplineId, section, itemId: null });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [navigate],
+  );
+
+  const handleRecordSearch = useCallback(
+    (q: string) => {
+      setRecentSearches((prev) => pushRecentSearch(prev, q, consent === 'accepted'));
+    },
+    [consent],
+  );
+
+  const handleSelectSearchResult = useCallback(
+    (
+      disciplineId: string,
+      kind: 'topic' | 'question',
+      itemId: string,
+      query: string,
+    ) => {
+      setHighlightQuery(query);
+      navigate({
+        page: 'discipline',
+        disciplineId,
+        section: kind === 'question' ? 'tickets' : 'topics',
+        itemId,
+      });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
     [navigate],
@@ -512,17 +609,26 @@ export default function App() {
         onToggleDisciplinesMenu={() => setDisciplinesMenuOpen((prev) => !prev)}
         onCloseDisciplinesMenu={() => setDisciplinesMenuOpen(false)}
         onSelectDiscipline={handleOpenDiscipline}
+        onOpenCatalog={handleOpenCatalog}
         onSelectTab={handleTabChange}
         totalQuestions={counts.total}
-        totalTopics={activeData?.topics.length ?? activeDiscipline.stats.topics}
+        totalTopics={activeData?.topics.length ?? activeDiscipline.stats.topics ?? 0}
         syncId={syncId}
         syncState={syncState}
         hasPendingUpdate={Boolean(pendingRemoteUpdate)}
         fontSize={fontSize}
-        onDecreaseFont={decreaseFontSize}
-        onIncreaseFont={increaseFontSize}
+        onSetFontSize={setFontSizeOption}
         bgAnimationEnabled={bgAnimationEnabled}
         onToggleBgAnimation={handleToggleBgAnimation}
+        focusMode={focusMode}
+        onToggleFocusMode={toggleFocusMode}
+        onOpenWelcome={() => {
+          setSearchOpen(false);
+          setQuizOpen(false);
+          setSyncOpen(false);
+          setDisciplinesMenuOpen(false);
+          setWelcomeOpen(true);
+        }}
         readingProgress={activeTab === 'topics' || activeTab === 'questions' ? readingProgress : null}
         onOpenSearch={openGlobalSearch}
         onOpenSync={(el) => {
@@ -544,8 +650,31 @@ export default function App() {
             syncState={syncState}
             onNavigatePath={navigateByPath}
             onOpenDiscipline={handleOpenDiscipline}
-            onOpenDisciplinesMenu={() => setDisciplinesMenuOpen(true)}
+            onOpenCatalog={handleOpenCatalog}
             onOpenSearch={openGlobalSearch}
+            onOpenSync={() => {
+              setSearchOpen(false);
+              setQuizOpen(false);
+              setDisciplinesMenuOpen(false);
+              setSyncOpen(true);
+            }}
+            onOpenWelcome={() => {
+              setSearchOpen(false);
+              setQuizOpen(false);
+              setSyncOpen(false);
+              setDisciplinesMenuOpen(false);
+              setWelcomeOpen(true);
+            }}
+          />
+        )}
+
+        {activeTab === 'disciplines' && (
+          <DisciplinesView
+            disciplines={DISCIPLINES}
+            syncId={syncId}
+            syncState={syncState}
+            onGoHome={() => handleTabChange('home')}
+            onOpenDiscipline={handleOpenDiscipline}
             onOpenSync={() => {
               setSearchOpen(false);
               setQuizOpen(false);
@@ -634,7 +763,17 @@ export default function App() {
           ))}
       </main>
 
-      <Navigation activeTab={activeTab} onSelectTab={handleTabChange} />
+      <Navigation
+        activeTab={activeTab}
+        onSelectTab={handleTabChange}
+        onOpenSearch={() => openGlobalSearch(null)}
+        onOpenSync={() => {
+          setSearchOpen(false);
+          setQuizOpen(false);
+          setDisciplinesMenuOpen(false);
+          setSyncOpen(true);
+        }}
+      />
 
       <BackToTop />
       <OfflineIndicator />
@@ -674,10 +813,17 @@ export default function App() {
 
       <SearchOverlay
         isOpen={searchOpen}
-        data={activeData}
+        entries={searchEntries}
+        disciplines={DISCIPLINES}
+        loadingEntries={loadingAllDatasets || loadingDiscipline}
+        defaultDisciplineScope={route.page === 'discipline' ? activeDisciplineId : null}
+        recentSearches={recentSearches}
+        recentItems={recentItems}
+        onRecordSearch={handleRecordSearch}
         onClose={() => setSearchOpen(false)}
-        onSelectQuestion={handleOpenQuestion}
-        onSelectTopic={handleOpenTopic}
+        onSelectResult={handleSelectSearchResult}
+        onOpenDiscipline={handleOpenDiscipline}
+        onNavigatePath={navigateByPath}
         triggerRef={searchTriggerRef}
       />
 
@@ -699,7 +845,6 @@ export default function App() {
         consent={consent}
         onAcceptConsent={acceptConsent}
         syncId={syncId}
-        syncRev={syncRev}
         syncState={syncState}
         syncError={syncError}
         lastSyncedAt={lastSyncedAt}

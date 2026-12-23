@@ -6,6 +6,7 @@ import {
   escapeRegExp,
   parseQuestionNumberQuery,
   searchExamData,
+  searchMultiDisciplines,
   splitByHighlight,
 } from './search';
 
@@ -122,4 +123,38 @@ test('buildSnippet truncates long text around match with ellipsis', () => {
   assert.ok(snippet.startsWith('…'));
   assert.ok(snippet.endsWith('…'));
   assert.ok(snippet.includes('трансформатор'));
+});
+
+test('searchMultiDisciplines normalizes ё/е and ranks exact ticket number first', () => {
+  const res = searchMultiDisciplines(
+    [
+      {
+        disciplineId: 'mdk-01-01',
+        disciplineCode: 'МДК 01.01',
+        disciplineTitle: 'ТО электрооборудования',
+        data: SAMPLE_DATA,
+      },
+    ],
+    'дутьё',
+  );
+  assert.equal(res.items.length, 1);
+  assert.equal(res.items[0].id, 't1');
+  assert.equal(res.items[0].badge, 'МДК 01.01 · Лекция');
+
+  const ticketRes = searchMultiDisciplines(
+    [
+      {
+        disciplineId: 'mdk-01-01',
+        disciplineCode: 'МДК 01.01',
+        disciplineTitle: 'ТО электрооборудования',
+        data: SAMPLE_DATA,
+      },
+    ],
+    '#14',
+    { type: 'ticket' },
+  );
+  assert.equal(ticketRes.items.length, 1);
+  assert.equal(ticketRes.items[0].id, 'q14');
+  assert.equal(ticketRes.items[0].badge, 'МДК 01.01 · Билет #14');
+  assert.equal(ticketRes.typeCounts.ticket, 1);
 });

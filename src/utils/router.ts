@@ -17,6 +17,9 @@ export function parseRoute(pathname: string): AppRoute {
   if (cleaned === '/') {
     return { page: 'home', disciplineId: null, section: null, itemId: null };
   }
+  if (cleaned === '/disciplines') {
+    return { page: 'disciplines', disciplineId: null, section: null, itemId: null };
+  }
 
   const parts = cleaned.split('/').filter(Boolean);
   if (parts[0] === 'd' && parts.length >= 2) {
@@ -48,6 +51,9 @@ export function parseRoute(pathname: string): AppRoute {
 }
 
 export function buildRoutePath(route: AppRoute): string {
+  if (route.page === 'disciplines') {
+    return '/disciplines';
+  }
   if (route.page === 'home' || !route.disciplineId) {
     return '/';
   }

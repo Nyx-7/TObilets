@@ -76,7 +76,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"
+          "value": "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"
         },
         {
           "key": "Strict-Transport-Security",
@@ -96,7 +96,7 @@
         },
         {
           "key": "Permissions-Policy",
-          "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+          "value": "camera=(self), microphone=(), geolocation=(), payment=(), usb=()"
         }
       ]
     },
@@ -124,8 +124,27 @@
    - В `vite.config.ts`: `build.sourcemap = false`.
    - Удалять все вызовы `console.log`, `console.debug`, `console.info`, `debugger` в production-сборке (через настройки минификатора Vite 8 / Oxc / esbuild).
 2. **Защита от XSS:**
-   - Категорически запрещены `dangerouslySetInnerHTML`, `innerHTML`, `eval`, `new Function`, динамическая вставка скриптов. Весь контент из JSON и поисковая подсветка рендерятся исключительно безопасными React-элементами.
+   - Категорически запрещены `dangerouslySetInnerHTML`, `innerHTML`, `eval`, `new Function`, динамическая вставка скриптов (за исключением ленивой загрузки официального скрипта `https://challenges.cloudflare.com/turnstile/v0/api.js` по явному действию пользователя в модальном окне создания ID). Весь контент из JSON и поисковая подсветка рендерятся исключительно безопасными React-элементами.
 3. **Защита секретов и чистота `localStorage`:**
-   - Никакие серверные токены (`UPSTASH_REDIS_REST_TOKEN`, `SYNC_PEPPER`) не должны иметь префикс `VITE_` и не должны попадать в клиентский бандл.
-   - Не хранить в `localStorage` ничего лишнего - только минимальный JSON прогресса, флаг согласия, `syncId` и настройки чтения (`fontSize`).
+   - Никакие серверные токены (`UPSTASH_REDIS_REST_TOKEN`, `SYNC_PEPPER`, `TURNSTILE_SECRET_KEY`) не должны иметь префикс `VITE_` и не должны попадать в клиентский бандл.
+   - Не хранить в `localStorage` ничего лишнего - только минимальный JSON прогресса, флаг согласия, `syncId`, настройки чтения (`fontSize`), историю поиска и недавние материалы.
    - После обработки `?sync=...` или `?code=...` из URL **мгновенно очищать строку запроса** через `window.history.replaceState`, чтобы Sync ID не оставался в истории браузера, вкладках и случайных скриншотах.
+
+---
+
+## 6. Антиспам-каптча, Proof-of-Work и защита от флуда ID (`action: 'create'`)
+
+При создании нового облачного ID (и только при создании - обычные сохранения и вход по существующему ID остаются мгновенными) применяются оба слоя защиты:
+
+1. **Слой A: Cloudflare Turnstile (`theme: 'dark'`)**
+   - Если задан `VITE_TURNSTILE_SITE_KEY`, на клиенте лениво подгружается `https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit` и отправляется `turnstileToken` в `POST /api/sync`.
+   - Если задан `TURNSTILE_SECRET_KEY`, сервер обязательно проверяет токен через `https://challenges.cloudflare.com/turnstile/v0/siteverify` (при неудаче - `403 Forbidden`).
+2. **Слой B: Серверный Challenge-Response Proof-of-Work (SHA-256) + Honeypot**
+   - `GET /api/sync?challenge=1` (rate-limit: 15/мин на IP) выдаёт подписанный HMAC-SHA256 вызов `{ nonce, difficulty: 16, exp, sig }`.
+   - Клиент решает задачу в `src/utils/pow.ts` через `crypto.subtle.digest('SHA-256', ...)` асинхронно с уступкой главному потоку каждые 500 итераций.
+   - При `action: 'create'` сервер проверяет honeypot, подпись `sig`, срок `exp`, одноразовость `nonce` (`SET pow:used:<nonce> 1 NX EX 180`) и количество ведущих нулевых бит SHA-256.
+3. **Жёсткие лимиты создания ID в Redis (OWASP API4):**
+   - Не более **3 новых ID за 10 минут** и **10 новых ID в сутки** с одного хешированного IP (`rl:create10m:<ipHash>`, `rl:create24h:<ipHash>`).
+   - Глобальный предохранитель: не более **300 новых ID в час** на весь сервис (`rl:global:create1h`).
+4. **Запрет утечки метаданных:**
+   - В ответах `/api/sync` и UI не раскрываются внутренние ключи Redis, IP, стектрейсы и технические номера ревизий `rev`.

@@ -3,15 +3,20 @@ import { createPortal } from 'react-dom';
 import { ArrowRight, Search, X } from 'lucide-react';
 import type { DisciplineMeta, DisciplineSection } from '../types/exam';
 
+import { formatDisciplineStats } from '../data/disciplines';
+
 interface DisciplinesMenuProps {
   isOpen: boolean;
   disciplines: DisciplineMeta[];
   activeDisciplineId: string | null;
   onSelectDiscipline: (disciplineId: string, section: DisciplineSection) => void;
+  onOpenCatalog: () => void;
   onClose: () => void;
   /** Optional anchor ref on desktop to ignore pointerdown on the trigger button itself */
   anchorRef?: React.RefObject<HTMLElement | null>;
 }
+
+const MAX_QUICK_ITEMS = 5;
 
 /**
  * Monochrome glass Disciplines selector:
@@ -23,6 +28,7 @@ export const DisciplinesMenu: React.FC<DisciplinesMenuProps> = ({
   disciplines,
   activeDisciplineId,
   onSelectDiscipline,
+  onOpenCatalog,
   onClose,
   anchorRef,
 }) => {
@@ -39,13 +45,16 @@ export const DisciplinesMenu: React.FC<DisciplinesMenuProps> = ({
 
   const filteredDisciplines = useMemo(() => {
     const q = filterQuery.trim().toLowerCase();
-    if (!q) return activeDisciplines;
-    return activeDisciplines.filter(
-      (d) =>
-        d.code.toLowerCase().includes(q) ||
-        d.title.toLowerCase().includes(q) ||
-        (d.teacher && d.teacher.toLowerCase().includes(q)),
-    );
+    const list = !q
+      ? activeDisciplines
+      : activeDisciplines.filter(
+          (d) =>
+            d.code.toLowerCase().includes(q) ||
+            d.title.toLowerCase().includes(q) ||
+            d.direction.toLowerCase().includes(q) ||
+            (d.teacher && d.teacher.toLowerCase().includes(q)),
+        );
+    return list.slice(0, MAX_QUICK_ITEMS);
   }, [activeDisciplines, filterQuery]);
 
   useEffect(() => {
@@ -129,6 +138,7 @@ export const DisciplinesMenu: React.FC<DisciplinesMenuProps> = ({
           <ul className="space-y-1">
             {filteredDisciplines.map((disc) => {
               const isCurrent = activeDisciplineId === disc.id;
+              const statsLabel = formatDisciplineStats(disc.stats);
               return (
                 <li key={disc.id}>
                   <button
@@ -163,10 +173,11 @@ export const DisciplinesMenu: React.FC<DisciplinesMenuProps> = ({
                       <p className="mt-1 text-sm leading-snug font-medium text-[#FAFAFA]">
                         {disc.title}
                       </p>
-                      <p className="mt-1.5 font-mono text-[11px] text-[#A1A1AA] tabular-nums">
-                        {disc.stats.topics} тем · {disc.stats.practices} ПР · {disc.stats.labs} ЛР ·{' '}
-                        {disc.stats.questions} билетов
-                      </p>
+                      {statsLabel && (
+                        <p className="mt-1.5 font-mono text-[11px] text-[#A1A1AA] tabular-nums">
+                          {statsLabel}
+                        </p>
+                      )}
                     </div>
                     <ArrowRight
                       className="mt-1 h-4 w-4 shrink-0 text-[#71717A] transition-transform group-hover:translate-x-0.5 group-hover:text-[#FAFAFA]"
@@ -180,10 +191,21 @@ export const DisciplinesMenu: React.FC<DisciplinesMenuProps> = ({
         )}
       </div>
 
-      <div className="border-t border-white/[0.07] px-3.5 py-2.5">
-        <p className="text-[11px] text-[#71717A]">
-          Новые дисциплины добавляются по мере наполнения
-        </p>
+      <div className="border-t border-white/[0.07] p-1.5">
+        <button
+          type="button"
+          onClick={() => {
+            onOpenCatalog();
+            onClose();
+          }}
+          className="group flex h-10 w-full items-center justify-between rounded-lg px-3 text-xs font-medium text-[#E4E4E7] transition-colors hover:bg-white/[0.07] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+        >
+          <span>Открыть все дисциплины</span>
+          <ArrowRight
+            className="h-3.5 w-3.5 text-[#A1A1AA] transition-transform group-hover:translate-x-0.5 group-hover:text-[#FAFAFA]"
+            aria-hidden="true"
+          />
+        </button>
       </div>
     </>
   );

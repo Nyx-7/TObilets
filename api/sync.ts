@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 // Minimal structural types so TypeScript 7 compiles cleanly without `@vercel/node` or `vite/client`.
 interface ApiRequest {
@@ -32,13 +32,22 @@ const SYNC_ID_LEGACY_RE = /^[A-Z]{2}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4,6}$/;
 const DISCIPLINE_ID_RE = /^[a-z0-9-]{2,40}$/;
 const QUESTION_KEY_RE = /^q\d{1,3}$/;
 const FLASHCARD_ID_RE = /^[a-zA-Z0-9_-]{1,40}$/;
+const NONCE_HEX_RE = /^[a-f0-9]{32}$/i;
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 const MAX_BODY_BYTES = 16 * 1024;
 const TTL_SECONDS = 15552000; // 180 days
 const RATE_WINDOW_SECONDS = 60;
 const RATE_LIMIT_DEFAULT = 30;
-const RATE_LIMIT_CREATE = 5;
+const RATE_LIMIT_CHALLENGE = 15;
+const CREATE_LIMIT_10M = 3;
+const CREATE_WINDOW_10M = 10 * 60;
+const CREATE_LIMIT_24H = 10;
+const CREATE_WINDOW_24H = 24 * 60 * 60;
+const CREATE_LIMIT_GLOBAL_1H = 300;
+const CREATE_WINDOW_GLOBAL_1H = 60 * 60;
+const POW_DIFFICULTY = 16;
+const POW_TTL_SECONDS = 180;
 const MAX_REV = 1_000_000;
 const DEFAULT_DISCIPLINE = 'mdk-01-01';
 
@@ -70,6 +79,50 @@ function sha256Hex(input: string): string {
   return createHash('sha256').update(input).digest('hex');
 }
 
+function sha256Bytes(input: string): Buffer {
+  return createHash('sha256').update(input).digest();
+}
+
+function getPowSecret(config: { token: string }): string {
+  const pepper = process.env.SYNC_PEPPER?.trim();
+  if (pepper) return sha256Hex(`studium-pow:${pepper}`);
+  return sha256Hex(`studium-pow:${config.token}`);
+}
+
+function signPowChallenge(secret: string, nonce: string, difficulty: number, exp: number): string {
+  return createHmac('sha256', secret)
+    .update(`${nonce}:${difficulty}:${exp}`)
+    .digest('hex');
+}
+
+function countLeadingZeroBits(buf: Buffer): number {
+  let bits = 0;
+  for (let i = 0; i < buf.length; i += 1) {
+    const byte = buf[i];
+    if (byte === 0) {
+      bits += 8;
+      continue;
+    }
+    for (let bit = 7; bit >= 0; bit -= 1) {
+      if ((byte & (1 << bit)) === 0) bits += 1;
+      else return bits;
+    }
+  }
+  return bits;
+}
+
+export function verifyPowSolution(
+  nonce: string,
+  counter: number,
+  difficulty: number,
+): boolean {
+  if (!NONCE_HEX_RE.test(nonce)) return false;
+  if (!Number.isInteger(counter) || counter < 0 || counter > 50_000_000) return false;
+  if (!Number.isInteger(difficulty) || difficulty < 1 || difficulty > 28) return false;
+  const digest = sha256Bytes(`${nonce}:${counter}`);
+  return countLeadingZeroBits(digest) >= difficulty;
+}
+
 function hashSyncIdKey(normalizedId: string): string {
   const pepper = process.env.SYNC_PEPPER ?? '';
   return `sync:v2:${sha256Hex(`${pepper}:${normalizedId}`)}`;
@@ -92,7 +145,7 @@ export function isValidSyncIdFormat(id: string): boolean {
 function isOriginAllowed(req: ApiRequest): boolean {
   const origin = getHeader(req, 'origin');
   if (!origin) {
-    return true; // Same-origin GET or server/CLI requests without Origin header
+    return true;
   }
   let originHost = '';
   try {
@@ -121,12 +174,17 @@ function isOriginAllowed(req: ApiRequest): boolean {
   return false;
 }
 
-function getClientIpHash(req: ApiRequest): string {
+function getRawClientIp(req: ApiRequest): string {
   const forwarded = getHeader(req, 'x-forwarded-for');
-  const rawIp =
+  return (
     (forwarded ? forwarded.split(',')[0].trim() : '') ||
     getHeader(req, 'x-real-ip').trim() ||
-    'unknown';
+    ''
+  );
+}
+
+function getClientIpHash(req: ApiRequest): string {
+  const rawIp = getRawClientIp(req) || 'unknown';
   const pepper = process.env.SYNC_PEPPER ?? 'baza-rl';
   return sha256Hex(`${pepper}:ip:${rawIp}`).slice(0, 24);
 }
@@ -169,26 +227,105 @@ async function redisCommand(
   return { ok: true, result: json.result, status: res.status };
 }
 
-async function enforceRateLimit(
+async function enforceSingleLimit(
   config: { url: string; token: string },
-  ipHash: string,
-  bucket: 'default' | 'create',
+  key: string,
+  limit: number,
+  windowSeconds: number,
 ): Promise<boolean> {
-  const limit = bucket === 'create' ? RATE_LIMIT_CREATE : RATE_LIMIT_DEFAULT;
-  const key = `rl:${bucket}:${ipHash}`;
   const res = await redisPipeline(config, [
     ['INCR', key],
-    ['EXPIRE', key, RATE_WINDOW_SECONDS, 'NX'],
+    ['EXPIRE', key, windowSeconds, 'NX'],
   ]);
   if (!res.ok) {
-    return true; // Fail open on transient Redis issues so legitimate users aren't locked out
+    return true;
   }
   const count = Number(res.results?.[0]?.result ?? 0);
   if (count === 1) {
-    // Ensure TTL is always set even if NX isn't supported by an older Redis flavor
-    void redisCommand(config, ['EXPIRE', key, RATE_WINDOW_SECONDS]);
+    void redisCommand(config, ['EXPIRE', key, windowSeconds]);
   }
   return count <= limit;
+}
+
+async function enforceCreateLimits(
+  config: { url: string; token: string },
+  ipHash: string,
+): Promise<{ allowed: boolean; retryAfter: number; message: string }> {
+  const globalOk = await enforceSingleLimit(
+    config,
+    'rl:global:create1h',
+    CREATE_LIMIT_GLOBAL_1H,
+    CREATE_WINDOW_GLOBAL_1H,
+  );
+  if (!globalOk) {
+    return {
+      allowed: false,
+      retryAfter: 600,
+      message: 'Сервис временно ограничил создание новых ID. Попробуйте чуть позже.',
+    };
+  }
+
+  const per10mOk = await enforceSingleLimit(
+    config,
+    `rl:create10m:${ipHash}`,
+    CREATE_LIMIT_10M,
+    CREATE_WINDOW_10M,
+  );
+  if (!per10mOk) {
+    return {
+      allowed: false,
+      retryAfter: 600,
+      message: 'Слишком много новых ID с вашего адреса. Подождите 10 минут.',
+    };
+  }
+
+  const per24hOk = await enforceSingleLimit(
+    config,
+    `rl:create24h:${ipHash}`,
+    CREATE_LIMIT_24H,
+    CREATE_WINDOW_24H,
+  );
+  if (!per24hOk) {
+    return {
+      allowed: false,
+      retryAfter: 3600,
+      message: 'Достигнут суточный лимит создания новых ID. Повторите завтра.',
+    };
+  }
+
+  return { allowed: true, retryAfter: 0, message: '' };
+}
+
+async function verifyTurnstileToken(
+  token: unknown,
+  remoteIp: string,
+): Promise<boolean> {
+  const secret = process.env.TURNSTILE_SECRET_KEY?.trim();
+  if (!secret) {
+    return true; // Optional layer until Cloudflare keys are configured in Vercel
+  }
+  if (typeof token !== 'string' || token.trim().length < 10 || token.length > 4096) {
+    return false;
+  }
+
+  const body = new URLSearchParams({
+    secret,
+    response: token.trim(),
+  });
+  if (remoteIp) {
+    body.set('remoteip', remoteIp);
+  }
+
+  const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: body.toString(),
+  });
+  if (!res.ok) {
+    return false;
+  }
+  const data = (await res.json()) as { success?: unknown };
+  return data.success === true;
 }
 
 export function hasForbiddenKeys(value: unknown, depth = 0): boolean {
@@ -240,7 +377,6 @@ function sanitizeDisciplineProgress(raw: unknown): DisciplineProgressV2 | null {
     }
   }
 
-  // Convert back to plain object for clean JSON serialization
   return {
     questionStatuses: { ...questionStatuses },
     masteredFlashcardIds,
@@ -291,7 +427,6 @@ export function validateAndBuildV2Payload(
     };
   }
 
-  // Legacy v1 read-migration only (never accepted for unversioned new writes unless allowLegacy)
   if (options.allowLegacy && ('questionStatuses' in obj || 'masteredFlashcardIds' in obj)) {
     const migrated = sanitizeDisciplineProgress(obj);
     if (!migrated) return null;
@@ -331,7 +466,6 @@ async function readStoredProgress(
     }
   }
 
-  // Fallback read of legacy unhashed key (tobilets:<ID>) for seamless backward compatibility
   const legacyKey = `tobilets:${normalizedId}`;
   const legacyRes = await redisCommand(config, ['GET', legacyKey]);
   if (!legacyRes.ok) {
@@ -345,7 +479,6 @@ async function readStoredProgress(
     const parsed = JSON.parse(legacyRes.result);
     const migrated = validateAndBuildV2Payload(parsed, { allowLegacy: true });
     if (migrated) {
-      // Transparently migrate into hashed v2 key and remove plaintext legacy key
       await redisPipeline(config, [
         ['SET', hashedKey, JSON.stringify(migrated), 'EX', TTL_SECONDS],
         ['DEL', legacyKey],
@@ -401,7 +534,37 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   const ipHash = getClientIpHash(req);
 
   if (req.method === 'GET') {
-    const allowed = await enforceRateLimit(config, ipHash, 'default');
+    const rawChallenge = Array.isArray(req.query?.challenge)
+      ? req.query?.challenge[0]
+      : req.query?.challenge;
+
+    // Layer B: issue HMAC-signed SHA-256 Proof-of-Work challenge for creating new IDs
+    if (rawChallenge === '1') {
+      const challengeOk = await enforceSingleLimit(
+        config,
+        `rl:challenge:${ipHash}`,
+        RATE_LIMIT_CHALLENGE,
+        RATE_WINDOW_SECONDS,
+      );
+      if (!challengeOk) {
+        res.setHeader('Retry-After', String(RATE_WINDOW_SECONDS));
+        res.status(429).json({ error: 'Слишком много запросов. Повторите через минуту.' });
+        return;
+      }
+      const nonce = randomBytes(16).toString('hex');
+      const exp = Date.now() + POW_TTL_SECONDS * 1000;
+      const secret = getPowSecret(config);
+      const sig = signPowChallenge(secret, nonce, POW_DIFFICULTY, exp);
+      res.status(200).json({ nonce, difficulty: POW_DIFFICULTY, exp, sig });
+      return;
+    }
+
+    const allowed = await enforceSingleLimit(
+      config,
+      `rl:default:${ipHash}`,
+      RATE_LIMIT_DEFAULT,
+      RATE_WINDOW_SECONDS,
+    );
     if (!allowed) {
       res.setHeader('Retry-After', String(RATE_WINDOW_SECONDS));
       res.status(429).json({ error: 'Слишком много запросов. Повторите через минуту.' });
@@ -481,11 +644,92 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
 
   const payloadObj = parsedBody as Record<string, unknown>;
   const action = payloadObj.action === 'create' ? 'create' : 'update';
-  const allowed = await enforceRateLimit(config, ipHash, action === 'create' ? 'create' : 'default');
-  if (!allowed) {
-    res.setHeader('Retry-After', String(RATE_WINDOW_SECONDS));
-    res.status(429).json({ error: 'Слишком много запросов. Повторите через минуту.' });
-    return;
+
+  if (action === 'create') {
+    // Honeypot check (real clients always leave this empty/omitted)
+    if (typeof payloadObj.website === 'string' && payloadObj.website.trim().length > 0) {
+      res.status(400).json({ error: 'Запрос отклонён.' });
+      return;
+    }
+
+    // Strict per-IP and global create rate limits
+    const createLimit = await enforceCreateLimits(config, ipHash);
+    if (!createLimit.allowed) {
+      res.setHeader('Retry-After', String(createLimit.retryAfter));
+      res.status(429).json({ error: createLimit.message });
+      return;
+    }
+
+    // Layer A: Cloudflare Turnstile verification (active whenever TURNSTILE_SECRET_KEY is configured)
+    const turnstileOk = await verifyTurnstileToken(
+      payloadObj.turnstileToken,
+      getRawClientIp(req),
+    );
+    if (!turnstileOk) {
+      res.status(403).json({ error: 'Подтвердите, что вы не робот, и попробуйте снова.' });
+      return;
+    }
+
+    // Layer B: HMAC-signed SHA-256 Proof-of-Work + one-time nonce replay guard
+    const pow = payloadObj.pow as Record<string, unknown> | undefined;
+    if (!pow || typeof pow !== 'object') {
+      res.status(403).json({ error: 'Не пройдена антибот-проверка. Попробуйте снова.' });
+      return;
+    }
+    const nonce = typeof pow.nonce === 'string' ? pow.nonce : '';
+    const exp = typeof pow.exp === 'number' ? pow.exp : 0;
+    const difficulty = typeof pow.difficulty === 'number' ? pow.difficulty : 0;
+    const sig = typeof pow.sig === 'string' ? pow.sig : '';
+    const counter = typeof pow.counter === 'number' ? pow.counter : -1;
+
+    if (
+      !NONCE_HEX_RE.test(nonce) ||
+      !Number.isFinite(exp) ||
+      exp < Date.now() ||
+      difficulty < POW_DIFFICULTY ||
+      !/^[a-f0-9]{64}$/i.test(sig)
+    ) {
+      res.status(403).json({ error: 'Срок антибот-проверки истёк. Повторите создание ID.' });
+      return;
+    }
+
+    const expectedSig = signPowChallenge(getPowSecret(config), nonce, difficulty, exp);
+    const sigBuf = Buffer.from(sig.toLowerCase(), 'hex');
+    const expBuf = Buffer.from(expectedSig.toLowerCase(), 'hex');
+    if (sigBuf.length !== expBuf.length || !timingSafeEqual(sigBuf, expBuf)) {
+      res.status(403).json({ error: 'Недействительная подпись проверки.' });
+      return;
+    }
+
+    if (!verifyPowSolution(nonce, counter, difficulty)) {
+      res.status(403).json({ error: 'Некорректное решение антибот-проверки.' });
+      return;
+    }
+
+    const usedRes = await redisCommand(config, [
+      'SET',
+      `pow:used:${nonce.toLowerCase()}`,
+      '1',
+      'NX',
+      'EX',
+      POW_TTL_SECONDS,
+    ]);
+    if (usedRes.ok && usedRes.result !== 'OK') {
+      res.status(403).json({ error: 'Эта проверка уже использована. Повторите попытку.' });
+      return;
+    }
+  } else {
+    const allowed = await enforceSingleLimit(
+      config,
+      `rl:default:${ipHash}`,
+      RATE_LIMIT_DEFAULT,
+      RATE_WINDOW_SECONDS,
+    );
+    if (!allowed) {
+      res.setHeader('Retry-After', String(RATE_WINDOW_SECONDS));
+      res.status(429).json({ error: 'Слишком много запросов. Повторите через минуту.' });
+      return;
+    }
   }
 
   const id = normalizeId(payloadObj.id);

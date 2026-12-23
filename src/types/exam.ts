@@ -41,10 +41,12 @@ export interface ExamData {
 }
 
 export interface DisciplineStats {
-  questions: number;
-  topics: number;
-  practices: number;
-  labs: number;
+  topics?: number;
+  lectures?: number;
+  practices?: number;
+  labs?: number;
+  independent?: number;
+  questions?: number;
 }
 
 export interface DisciplineMeta {
@@ -52,6 +54,7 @@ export interface DisciplineMeta {
   code: string;
   title: string;
   shortTitle: string;
+  direction: string;
   description: string;
   teacher?: string;
   semester?: string;
@@ -60,7 +63,7 @@ export interface DisciplineMeta {
   loader?: () => Promise<{ default: ExamData }>;
 }
 
-export type ActiveTab = 'home' | 'questions' | 'topics' | 'priority';
+export type ActiveTab = 'home' | 'disciplines' | 'questions' | 'topics' | 'priority';
 export type DisciplineSection = 'tickets' | 'topics' | 'priority';
 export type FontSizeOption = 'sm' | 'md' | 'lg';
 export type QuestionStatus = 'none' | 'learning' | 'mastered';
@@ -104,7 +107,7 @@ export interface PendingRemoteUpdate {
 }
 
 export interface AppRoute {
-  page: 'home' | 'discipline';
+  page: 'home' | 'disciplines' | 'discipline';
   disciplineId: string | null;
   section: DisciplineSection | null;
   itemId: string | null;

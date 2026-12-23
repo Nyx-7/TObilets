@@ -24,6 +24,7 @@ import {
   sanitizeFlashcardIds,
   sanitizeQuestionStatuses,
 } from '../utils/progressCodec';
+import { fetchPowChallenge, solvePowChallenge, type PowSolution } from '../utils/pow';
 
 const KEYS = {
   // v2 minimal storage keys
@@ -346,7 +347,13 @@ export function useExamProgress({
     async (
       targetId: string,
       payloadDisciplines: Record<string, DisciplineProgress>,
-      options: { action?: 'create' | 'update'; baseRev?: number } = {},
+      options: {
+        action?: 'create' | 'update';
+        baseRev?: number;
+        pow?: PowSolution;
+        turnstileToken?: string;
+        website?: string;
+      } = {},
     ): Promise<{ ok: boolean; conflict?: boolean; error?: string }> => {
       const normalized = normalizeSyncId(targetId);
       if (!isValidSyncId(normalized)) {
@@ -357,7 +364,7 @@ export function useExamProgress({
       setSyncState('saving');
       setSyncError(null);
 
-      const body = {
+      const body: Record<string, unknown> = {
         action: options.action ?? 'update',
         id: normalized,
         baseRev: options.baseRev ?? syncRevRef.current,
@@ -368,6 +375,11 @@ export function useExamProgress({
           disciplines: sanitizeDisciplinesMap(payloadDisciplines),
         },
       };
+      if (options.action === 'create') {
+        if (options.pow) body.pow = options.pow;
+        if (options.turnstileToken) body.turnstileToken = options.turnstileToken;
+        body.website = options.website ?? '';
+      }
 
       try {
         const res = await fetch('/api/sync', {
@@ -774,21 +786,50 @@ export function useExamProgress({
     }
   }, [syncState]);
 
-  const createCloudSync = useCallback(async () => {
-    const newId = generateSyncId('TO');
-    const res = await pushToCloud(newId, disciplinesRef.current, {
-      action: 'create',
-      baseRev: 0,
-    });
-    if (res.ok) {
-      setSyncId(newId);
-      syncIdRef.current = newId;
-      initialHydratedRef.current = true;
-      showToast(`Облачный ID создан: ${newId}`);
-      return { ok: true, id: newId };
-    }
-    return { ok: false, id: null, error: res.error };
-  }, [pushToCloud, showToast]);
+  const createCloudSync = useCallback(
+    async (options: { turnstileToken?: string; website?: string } = {}) => {
+      const newId = generateSyncId('TO');
+      setSyncState('saving');
+      setSyncError(null);
+
+      let pow: PowSolution | undefined;
+      try {
+        const challengeRes = await fetchPowChallenge();
+        if (!challengeRes.ok) {
+          if (challengeRes.unconfigured) {
+            setSyncState('unconfigured');
+          } else {
+            setSyncState('error');
+          }
+          setSyncError(challengeRes.error);
+          return { ok: false, id: null, error: challengeRes.error };
+        }
+        pow = await solvePowChallenge(challengeRes.challenge);
+      } catch {
+        const msg = 'Не удалось выполнить проверку безопасности. Попробуйте ещё раз.';
+        setSyncState('error');
+        setSyncError(msg);
+        return { ok: false, id: null, error: msg };
+      }
+
+      const res = await pushToCloud(newId, disciplinesRef.current, {
+        action: 'create',
+        baseRev: 0,
+        pow,
+        turnstileToken: options.turnstileToken,
+        website: options.website ?? '',
+      });
+      if (res.ok) {
+        setSyncId(newId);
+        syncIdRef.current = newId;
+        initialHydratedRef.current = true;
+        showToast(`Облачный ID создан: ${newId}`);
+        return { ok: true, id: newId };
+      }
+      return { ok: false, id: null, error: res.error };
+    },
+    [pushToCloud, showToast],
+  );
 
   const retrySync = useCallback(async () => {
     if (!syncIdRef.current) return false;
@@ -959,6 +1000,12 @@ export function useExamProgress({
     });
   }, []);
 
+  const setFontSizeOption = useCallback((size: FontSizeOption) => {
+    if (VALID_FONT_SIZES.includes(size)) {
+      setFontSize(size);
+    }
+  }, []);
+
   const toggleFocusMode = useCallback(() => {
     setFocusMode((prev) => !prev);
   }, []);
@@ -999,6 +1046,7 @@ export function useExamProgress({
     setFlashcardMastered,
     decreaseFontSize,
     increaseFontSize,
+    setFontSizeOption,
     acceptConsent,
     declineToSession,
     dismissImportedNotice: () => setImportedNotice(null),

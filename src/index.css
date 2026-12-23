@@ -189,12 +189,27 @@ body,
   }
 }
 
+@keyframes palette-drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .animate-backdrop-in {
   animation: surface-fade-in 180ms var(--ease-ui) both;
 }
 
 .animate-surface-in {
   animation: surface-rise-in 200ms var(--ease-ui) both;
+}
+
+.animate-palette-in {
+  animation: palette-drop-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-page-in {

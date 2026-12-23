@@ -12,7 +12,7 @@ interface HomeViewProps {
   syncState: SyncState;
   onNavigatePath: (path: string) => void;
   onOpenDiscipline: (disciplineId: string, section: DisciplineSection) => void;
-  onOpenDisciplinesMenu: () => void;
+  onOpenCatalog: () => void;
   onOpenSearch: (triggerEl: HTMLButtonElement | null) => void;
   onOpenSync: () => void;
   onOpenWelcome: () => void;
@@ -26,7 +26,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   syncState,
   onNavigatePath,
   onOpenDiscipline,
-  onOpenDisciplinesMenu,
+  onOpenCatalog,
   onOpenSearch,
   onOpenSync,
   onOpenWelcome,
@@ -35,7 +35,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const visibleRecent = recentItems.slice(0, 2);
 
   return (
-    <div className="animate-page-in flex min-h-[calc(100vh-56px)] w-full flex-col justify-between">
+    <div className="animate-page-in flex min-h-[calc(100vh-68px)] w-full flex-col justify-between">
       {/* Centered cinematic single-screen menu with generous cosmic air */}
       <div className="flex flex-1 flex-col items-center justify-center px-4 py-12 sm:px-6 lg:py-16">
         <div className="mx-auto w-full max-w-[680px] text-center">
@@ -78,7 +78,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <div className="mt-5 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <button
               type="button"
-              onClick={onOpenDisciplinesMenu}
+              onClick={onOpenCatalog}
               className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#FAFAFA] px-5 py-2.5 text-sm font-medium text-[#09090B] transition-colors hover:bg-[#E4E4E7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 active:scale-[0.98] sm:w-auto"
             >
               <Library className="h-4 w-4" aria-hidden="true" />
