@@ -3,7 +3,6 @@ import {
   BookOpen,
   ChevronDown,
   FileText,
-  Home,
   Library,
   Search,
   SlidersHorizontal,
@@ -153,7 +152,7 @@ export const Header: React.FC<HeaderProps> = ({
         ? 'bg-[#EAB308]'
         : 'bg-[#34D399]';
 
-  const wordmark = (
+  const renderWordmark = (pill = false) => (
     <button
       type="button"
       onClick={() => {
@@ -163,7 +162,9 @@ export const Header: React.FC<HeaderProps> = ({
       }}
       aria-label={`${APP_NAME} - на главную`}
       title="На главную страницу"
-      className="group inline-flex h-9 shrink-0 items-center gap-2 rounded-lg px-2 text-left transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98]"
+      className={`group inline-flex h-8 shrink-0 items-center gap-2 text-left transition-colors hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] ${
+        pill ? 'rounded-full px-3' : 'rounded-lg px-2'
+      }`}
     >
       <FolioMark size={18} />
       <span className="font-display text-[13px] font-semibold tracking-[0.22em] text-[#FAFAFA] uppercase">
@@ -178,7 +179,7 @@ export const Header: React.FC<HeaderProps> = ({
     setSettingsOpen((prev) => !prev);
   };
 
-  const settingsButton = (btnRef: React.RefObject<HTMLButtonElement | null>) => (
+  const settingsButton = (btnRef: React.RefObject<HTMLButtonElement | null>, pill = false) => (
     <button
       ref={btnRef}
       type="button"
@@ -187,7 +188,9 @@ export const Header: React.FC<HeaderProps> = ({
       aria-haspopup="dialog"
       aria-label={syncId ? `Настройки и синхронизация (${syncId})` : 'Настройки и синхронизация'}
       title="Настройки и синхронизация"
-      className={`group relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.97] ${
+      className={`group relative inline-flex h-8 w-8 shrink-0 items-center justify-center border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.97] ${
+        pill ? 'rounded-full' : 'rounded-lg'
+      } ${
         settingsOpen
           ? 'border-white/[0.22] bg-white/[0.10] text-[#FAFAFA]'
           : 'border-transparent text-[#A1A1AA] hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-[#FAFAFA]'
@@ -199,7 +202,7 @@ export const Header: React.FC<HeaderProps> = ({
       />
       {showSyncBadge && (
         <span
-          className={`absolute top-0.5 right-0.5 h-1.5 w-1.5 rounded-full ring-2 ring-[#0B0B0F] ${syncDotClass}`}
+          className={`absolute ${pill ? 'top-1 right-1' : 'top-0.5 right-0.5'} h-1.5 w-1.5 rounded-full ring-2 ring-[#0B0B0F] ${syncDotClass}`}
           aria-hidden="true"
         />
       )}
@@ -228,28 +231,10 @@ export const Header: React.FC<HeaderProps> = ({
   if (isFloatingBar) {
     return (
       <>
-        {/* Desktop Floating Glass Island (md+) — STUDIUM dead center with controls snug beside it */}
-        <header className="sticky top-3 z-40 mx-auto hidden w-fit max-w-[calc(100%-24px)] grid-cols-[1fr_auto_1fr] items-center rounded-2xl border border-white/[0.11] bg-[#0B0B0F]/72 px-2 py-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl md:grid">
-          {/* Left: Home icon + Дисциплины mirroring right side for true symmetry */}
-          <div className="relative flex items-center justify-end gap-1 pr-2">
-            <button
-              type="button"
-              onClick={() => {
-                setSettingsOpen(false);
-                onCloseDisciplinesMenu();
-                onSelectTab('home');
-              }}
-              aria-label="На главную"
-              title="Главная"
-              aria-current={activeTab === 'home' ? 'page' : undefined}
-              className="group inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-transparent text-[#A1A1AA] transition-colors hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.97]"
-            >
-              <Home
-                className="h-4 w-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-[1.5px] group-hover:scale-110"
-                aria-hidden="true"
-              />
-            </button>
-
+        {/* Desktop Floating Glass Capsule (md+) */}
+        <header className="sticky top-3 z-40 mx-auto hidden h-11 max-w-[calc(100%-24px)] items-center gap-1 self-center rounded-full border border-white/[0.11] bg-[#09090D]/78 p-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.10)] backdrop-blur-2xl md:inline-flex">
+          {/* 1) Дисциплины */}
+          <div className="relative flex items-center">
             <button
               ref={disciplinesBtnRef}
               type="button"
@@ -260,7 +245,7 @@ export const Header: React.FC<HeaderProps> = ({
               aria-expanded={disciplinesMenuOpen}
               aria-haspopup="dialog"
               aria-label="Открыть меню дисциплин"
-              className={`group inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] ${
+              className={`group inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] ${
                 disciplinesMenuOpen || activeTab === 'disciplines'
                   ? 'border-white/[0.18] bg-white/[0.09] text-[#FAFAFA]'
                   : 'border-transparent text-[#D4D4D8] hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-[#FAFAFA]'
@@ -290,37 +275,37 @@ export const Header: React.FC<HeaderProps> = ({
             />
           </div>
 
-          {/* Center: STUDIUM logo + wordmark */}
-          <div className="flex items-center justify-center border-x border-white/[0.10] px-2.5 sm:px-3.5">
-            {wordmark}
-          </div>
+          {/* 2) Left divider */}
+          <span aria-hidden="true" className="mx-1.5 h-4 w-px shrink-0 bg-white/[0.10]" />
 
-          {/* Right: Поиск + Настройки snug against right divider */}
-          <div className="flex items-center justify-start gap-1 pl-2">
-            <button
-              ref={searchBtnRef}
-              type="button"
-              onClick={() => {
-                setSettingsOpen(false);
-                onCloseDisciplinesMenu();
-                onOpenSearch(searchBtnRef.current);
-              }}
-              aria-label="Открыть поиск (Ctrl+K)"
-              className="group inline-flex h-8 items-center gap-2 rounded-lg border border-transparent px-2.5 text-xs font-medium whitespace-nowrap text-[#D4D4D8] transition-colors hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98]"
-            >
-              <Search
-                className="h-3.5 w-3.5 shrink-0 text-[#A1A1AA] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:rotate-[12deg] group-hover:text-[#FAFAFA]"
-                aria-hidden="true"
-              />
-              <span>Поиск</span>
-              <kbd className="rounded border border-white/[0.12] bg-white/[0.05] px-1.5 py-0.5 font-mono text-[10px] leading-none text-[#71717A]">
-                Ctrl K
-              </kbd>
-            </button>
+          {/* 3) Center brand */}
+          {renderWordmark(true)}
 
-            {settingsButton(settingsBtnRef)}
-            <InstallPwaButton />
-          </div>
+          {/* 4) Right divider */}
+          <span aria-hidden="true" className="mx-1.5 h-4 w-px shrink-0 bg-white/[0.10]" />
+
+          {/* 5) Поиск (no Ctrl K badge) */}
+          <button
+            ref={searchBtnRef}
+            type="button"
+            onClick={() => {
+              setSettingsOpen(false);
+              onCloseDisciplinesMenu();
+              onOpenSearch(searchBtnRef.current);
+            }}
+            aria-label="Открыть поиск (Ctrl+K)"
+            title="Поиск по материалам (Ctrl+K)"
+            className="group inline-flex h-8 items-center gap-1.5 rounded-full border border-transparent px-3 text-xs font-medium whitespace-nowrap text-[#D4D4D8] transition-colors hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98]"
+          >
+            <Search
+              className="h-3.5 w-3.5 shrink-0 text-[#A1A1AA] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:rotate-[12deg] group-hover:text-[#FAFAFA]"
+              aria-hidden="true"
+            />
+            <span>Поиск</span>
+          </button>
+
+          {/* 6) Round Settings button (concentric with capsule edge) */}
+          {settingsButton(settingsBtnRef, true)}
         </header>
 
         {/* Mobile compact top strip (< md) */}
@@ -342,9 +327,9 @@ export const Header: React.FC<HeaderProps> = ({
               />
             </button>
           </div>
-          <div className="flex items-center justify-center">{wordmark}</div>
+          <div className="flex items-center justify-center">{renderWordmark(false)}</div>
           <div className="flex items-center justify-end">
-            {settingsButton(mobileSettingsBtnRef)}
+            {settingsButton(mobileSettingsBtnRef, false)}
           </div>
         </header>
 
@@ -358,7 +343,7 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="flex h-full w-full items-center justify-between gap-2 px-3 sm:px-5 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-4 lg:px-6 xl:px-8">
         {/* Left: STUDIUM | Disciplines · Code */}
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
-          {wordmark}
+          {renderWordmark(false)}
           <span aria-hidden="true" className="hidden h-3.5 w-px bg-white/[0.14] sm:inline-block" />
 
           <div className="relative hidden sm:block">
