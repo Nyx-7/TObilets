@@ -351,13 +351,9 @@ export const InstallPwaButton: React.FC<InstallPwaButtonProps> = ({
         onClick={handleInstall}
         aria-label="Установить приложение"
         title="Установить как приложение (PWA)"
-        className={`group inline-flex items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-[#E4E4E7] transition-colors hover:border-white/[0.24] hover:bg-white/[0.09] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.97] ${className}`}
+        className={`whitespace-nowrap text-[#A1A1AA] transition-colors hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${className}`}
       >
-        <Download
-          className="h-3.5 w-3.5 shrink-0 text-[#A1A1AA] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-y-[1.5px] group-hover:text-[#FAFAFA]"
-          aria-hidden="true"
-        />
-        <span>Установить</span>
+        Установить
       </button>
     );
   }

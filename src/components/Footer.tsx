@@ -94,7 +94,7 @@ export const Footer: React.FC<FooterProps> = ({
             Синхронизация
           </button>
           <div className="justify-self-end sm:justify-self-auto">
-            <InstallPwaButton variant="link" className="px-2 py-1 text-[11px] sm:px-2.5 sm:py-1.5 sm:text-xs" />
+            <InstallPwaButton variant="link" />
           </div>
           <span className="hidden items-center gap-1.5 text-[#71717A] sm:inline-flex">
             <span className={`h-1.5 w-1.5 rounded-full ${dotClass}`} aria-hidden="true" />
