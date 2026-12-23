@@ -3,6 +3,7 @@ import {
   BookOpen,
   ChevronDown,
   FileText,
+  Home,
   Library,
   Search,
   SlidersHorizontal,
@@ -226,8 +227,27 @@ export const Header: React.FC<HeaderProps> = ({
       <>
         {/* Desktop Floating Glass Island (md+) — STUDIUM dead center with controls snug beside it */}
         <header className="sticky top-3 z-40 mx-auto hidden w-fit max-w-[calc(100%-24px)] grid-cols-[1fr_auto_1fr] items-center rounded-2xl border border-white/[0.11] bg-[#0B0B0F]/72 px-2 py-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl md:grid">
-          {/* Left: Дисциплины snug against left divider */}
-          <div className="relative flex items-center justify-end pr-2">
+          {/* Left: Home icon + Дисциплины mirroring right side for true symmetry */}
+          <div className="relative flex items-center justify-end gap-1 pr-2">
+            <button
+              type="button"
+              onClick={() => {
+                setSettingsOpen(false);
+                onCloseDisciplinesMenu();
+                onSelectTab('home');
+              }}
+              aria-label="На главную"
+              title="Главная"
+              aria-current={activeTab === 'home' ? 'page' : undefined}
+              className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.97] ${
+                activeTab === 'home'
+                  ? 'border-white/[0.16] bg-white/[0.08] text-[#FAFAFA]'
+                  : 'border-transparent text-[#A1A1AA] hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-[#FAFAFA]'
+              }`}
+            >
+              <Home className="h-4 w-4" aria-hidden="true" />
+            </button>
+
             <button
               ref={disciplinesBtnRef}
               type="button"
