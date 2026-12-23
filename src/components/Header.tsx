@@ -31,6 +31,7 @@ interface HeaderProps {
   onSelectTab: (tab: ActiveTab) => void;
   totalQuestions: number;
   totalTopics: number;
+  availableTabs?: { topics: boolean; questions: boolean; priority: boolean };
   syncId: string | null;
   syncState: SyncState;
   hasPendingUpdate: boolean;
@@ -115,6 +116,7 @@ export const Header: React.FC<HeaderProps> = ({
   onSelectTab,
   totalQuestions,
   totalTopics,
+  availableTabs = { topics: true, questions: true, priority: true },
   syncId,
   syncState,
   hasPendingUpdate,
@@ -422,7 +424,7 @@ export const Header: React.FC<HeaderProps> = ({
             aria-label="Разделы дисциплины"
             className="flex items-center gap-0.5 rounded-xl border border-white/[0.09] bg-white/[0.03] p-0.5"
           >
-            {DISCIPLINE_TABS.map((tab) => {
+            {DISCIPLINE_TABS.filter((tab) => availableTabs[tab.id]).map((tab) => {
               const isActive = activeTab === tab.id;
               const Icon = tab.icon;
               const count =

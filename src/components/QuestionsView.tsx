@@ -249,15 +249,29 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     return relatedTopics.filter((t) => t.id === activeTopicFilter);
   }, [relatedTopics, activeTopicFilter]);
 
+  const directBlocks = useMemo(
+    () => (selectedQuestion?.blocks && selectedQuestion.blocks.length > 0 ? selectedQuestion.blocks : []),
+    [selectedQuestion],
+  );
+  const hasDirectBlocks = directBlocks.length > 0;
+
+  const directHeadingCount = useMemo(
+    () => directBlocks.filter((b) => b.type === 'h1').length,
+    [directBlocks],
+  );
+
   const answerTocItems = useMemo(() => {
     if (!selectedQuestion) return [];
     const all: Array<{ id: string; text: string; level: 1 | 2 }> = [];
+    if (hasDirectBlocks) {
+      all.push(...extractTopicToc(directBlocks, `q-${selectedQuestion.id}-direct`));
+    }
     for (const topic of visibleTopics) {
       const items = extractTopicToc(topic.blocks, `q-${selectedQuestion.id}-${topic.id}`);
       all.push(...items);
     }
     return all;
-  }, [selectedQuestion, visibleTopics]);
+  }, [selectedQuestion, hasDirectBlocks, directBlocks, visibleTopics]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -759,9 +773,15 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                     })}
                   </div>
 
-                  <span className="font-mono text-xs tabular-nums text-[#71717A]">
-                    Тем в ответе: {relatedTopics.length}
-                  </span>
+                  {relatedTopics.length > 0 ? (
+                    <span className="font-mono text-xs tabular-nums text-[#71717A]">
+                      Тем в ответе: {relatedTopics.length}
+                    </span>
+                  ) : hasDirectBlocks && directHeadingCount > 1 ? (
+                    <span className="font-mono text-xs tabular-nums text-[#71717A]">
+                      Вопросов в билете: {directHeadingCount}
+                    </span>
+                  ) : null}
                 </div>
               </header>
 
@@ -814,59 +834,73 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 </div>
               )}
 
-              {/* Topic prose flow */}
+              {/* Answer prose flow (direct question.blocks and/or linked topics) */}
               <div className="mt-6 space-y-12">
-                {visibleTopics.length === 0 ? (
+                {!hasDirectBlocks && visibleTopics.length === 0 ? (
                   <p className="text-sm text-[#A1A1AA]">
-                    К этому билету пока не привязаны темы конспекта.
+                    К этому билету пока не добавлен текст ответа.
                   </p>
                 ) : (
-                  visibleTopics.map((topic, idx) => (
-                    <section
-                      key={topic.id}
-                      className={idx > 0 ? 'border-t border-white/[0.08] pt-8' : ''}
-                    >
-                      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2 text-xs">
-                            <span className="font-mono font-medium text-[#D4D4D8] tabular-nums">
-                              ТЕМА {String(topic.order).padStart(2, '0')}
-                            </span>
-                            {topic.tags.map((tag) => (
-                              <span
-                                key={tag}
-                                className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium ${getTagBadgeClass(
-                                  classifyTopicTag(tag),
-                                )}`}
-                              >
-                                {tag}
+                  <>
+                    {hasDirectBlocks && (
+                      <section aria-label="Текст ответа на билет">
+                        <ContentRenderer
+                          key={selectedQuestion.id}
+                          blocks={directBlocks}
+                          idPrefix={`q-${selectedQuestion.id}-direct`}
+                          fontSize={fontSize}
+                          highlightQuery={highlightQuery}
+                        />
+                      </section>
+                    )}
+
+                    {visibleTopics.map((topic, idx) => (
+                      <section
+                        key={topic.id}
+                        className={hasDirectBlocks || idx > 0 ? 'border-t border-white/[0.08] pt-8' : ''}
+                      >
+                        <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2 text-xs">
+                              <span className="font-mono font-medium text-[#D4D4D8] tabular-nums">
+                                ТЕМА {String(topic.order).padStart(2, '0')}
                               </span>
-                            ))}
+                              {topic.tags.map((tag) => (
+                                <span
+                                  key={tag}
+                                  className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium ${getTagBadgeClass(
+                                    classifyTopicTag(tag),
+                                  )}`}
+                                >
+                                  {tag}
+                                </span>
+                              ))}
+                            </div>
+                            <p className="mt-1 text-xs text-[#A1A1AA]">
+                              {cleanTopicSubtitle(topic.subtitle)}
+                            </p>
                           </div>
-                          <p className="mt-1 text-xs text-[#A1A1AA]">
-                            {cleanTopicSubtitle(topic.subtitle)}
-                          </p>
+
+                          <button
+                            type="button"
+                            onClick={() => onOpenTopic(topic.id, highlightQuery)}
+                            className="inline-flex min-h-[34px] shrink-0 items-center gap-1 self-start text-xs font-medium text-[#A1A1AA] transition-colors hover:text-[#FAFAFA]"
+                          >
+                            <span>Открыть тему</span>
+                            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => onOpenTopic(topic.id, highlightQuery)}
-                          className="inline-flex min-h-[34px] shrink-0 items-center gap-1 self-start text-xs font-medium text-[#A1A1AA] transition-colors hover:text-[#FAFAFA]"
-                        >
-                          <span>Открыть тему</span>
-                          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      </div>
-
-                      <ContentRenderer
-                        key={`${selectedQuestion.id}-${topic.id}`}
-                        blocks={topic.blocks}
-                        idPrefix={`q-${selectedQuestion.id}-${topic.id}`}
-                        fontSize={fontSize}
-                        highlightQuery={highlightQuery}
-                      />
-                    </section>
-                  ))
+                        <ContentRenderer
+                          key={`${selectedQuestion.id}-${topic.id}`}
+                          blocks={topic.blocks}
+                          idPrefix={`q-${selectedQuestion.id}-${topic.id}`}
+                          fontSize={fontSize}
+                          highlightQuery={highlightQuery}
+                        />
+                      </section>
+                    ))}
+                  </>
                 )}
               </div>
 
@@ -946,30 +980,32 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             </button>
           </div>
 
-          <div className="mt-6 border-t border-white/[0.08] pt-5">
-            <p className="font-mono text-[11px] font-medium tracking-wider text-[#A1A1AA] uppercase">
-              Связанные темы ({relatedTopics.length})
-            </p>
-            <ul className="mt-2.5 space-y-1">
-              {relatedTopics.map((topic) => (
-                <li key={topic.id}>
-                  <button
-                    type="button"
-                    onClick={() => onOpenTopic(topic.id)}
-                    className="flex w-full items-start justify-between gap-2 rounded-md px-2 py-2 text-left text-xs leading-snug text-[#D4D4D8] transition-colors hover:bg-white/[0.05] hover:text-[#FAFAFA]"
-                  >
-                    <span className="line-clamp-2">
-                      <span className="mr-1.5 font-mono text-[#A1A1AA]">
-                        {String(topic.order).padStart(2, '0')}
+          {relatedTopics.length > 0 && (
+            <div className="mt-6 border-t border-white/[0.08] pt-5">
+              <p className="font-mono text-[11px] font-medium tracking-wider text-[#A1A1AA] uppercase">
+                Связанные темы ({relatedTopics.length})
+              </p>
+              <ul className="mt-2.5 space-y-1">
+                {relatedTopics.map((topic) => (
+                  <li key={topic.id}>
+                    <button
+                      type="button"
+                      onClick={() => onOpenTopic(topic.id)}
+                      className="flex w-full items-start justify-between gap-2 rounded-md px-2 py-2 text-left text-xs leading-snug text-[#D4D4D8] transition-colors hover:bg-white/[0.05] hover:text-[#FAFAFA]"
+                    >
+                      <span className="line-clamp-2">
+                        <span className="mr-1.5 font-mono text-[#A1A1AA]">
+                          {String(topic.order).padStart(2, '0')}
+                        </span>
+                        {topic.title}
                       </span>
-                      {topic.title}
-                    </span>
-                    <ExternalLink className="mt-0.5 h-3 w-3 shrink-0 text-[#71717A]" aria-hidden="true" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
+                      <ExternalLink className="mt-0.5 h-3 w-3 shrink-0 text-[#71717A]" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {answerTocItems.length > 0 && (
             <div className="mt-6 border-t border-white/[0.08] pt-5">

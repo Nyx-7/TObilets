@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { ArrowRight, Search } from 'lucide-react';
 import type { DisciplineMeta, DisciplineSection, SyncState } from '../types/exam';
 import type { RecentStudyItem } from '../utils/recentHistory';
+import { getDisciplineDefaultSection } from '../data/disciplines';
 import { BookshelfIcon } from './AnimatedIcons';
 import { Footer } from './Footer';
 
@@ -101,7 +102,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
             ) : (
               <button
                 type="button"
-                onClick={() => onOpenDiscipline(defaultDiscipline.id, 'topics')}
+                onClick={() =>
+                  onOpenDiscipline(defaultDiscipline.id, getDisciplineDefaultSection(defaultDiscipline))
+                }
                 className="group inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-white/[0.12] bg-white/[0.05] px-5 py-2.5 text-sm font-medium text-[#FAFAFA] backdrop-blur-md transition-colors hover:border-white/[0.22] hover:bg-white/[0.10] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] sm:w-auto"
               >
                 <span>Открыть {defaultDiscipline.code}</span>

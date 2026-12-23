@@ -13,6 +13,7 @@ export interface ExamQuestion {
   isPriority: boolean;
   priorityTag: string | null;
   relatedTopicIds: string[];
+  blocks?: ContentBlock[];
 }
 
 export interface ExamTopic {
@@ -26,7 +27,23 @@ export interface ExamTopic {
   blocks: ContentBlock[];
 }
 
+export interface ExamDisciplineHeader {
+  id?: string;
+  code?: string;
+  title?: string;
+  shortTitle?: string;
+  direction?: string;
+  description?: string;
+  teacher?: string;
+  semester?: string;
+  order?: number;
+  defaultTab?: 'topics' | 'questions';
+  stats?: DisciplineStats;
+}
+
 export interface ExamData {
+  schemaVersion?: number;
+  discipline?: ExamDisciplineHeader;
   meta: {
     title: string;
     subtitle: string;
@@ -38,6 +55,7 @@ export interface ExamData {
   categories: string[];
   questions: ExamQuestion[];
   topics: ExamTopic[];
+  flashcards?: Flashcard[];
 }
 
 export interface DisciplineStats {
@@ -58,6 +76,8 @@ export interface DisciplineMeta {
   description: string;
   teacher?: string;
   semester?: string;
+  order?: number;
+  defaultTab?: 'topics' | 'questions';
   status: 'active' | 'coming_soon';
   stats: DisciplineStats;
   loader?: () => Promise<{ default: ExamData }>;
@@ -68,8 +88,8 @@ export type DisciplineSection = 'tickets' | 'topics' | 'priority';
 export type FontSizeOption = 'sm' | 'md' | 'lg';
 export type QuestionStatus = 'none' | 'learning' | 'mastered';
 export type LearnStatusFilter = 'all' | 'none' | 'learning' | 'mastered';
-export type TopicTypeFilter = 'all' | 'lecture' | 'practice' | 'lab' | 'priority' | 'notes';
-export type FlashcardCategory = 'Трансформаторы' | 'СИЗ' | 'ПР №11 (Такелаж)';
+export type TopicTypeFilter = 'all' | 'lecture' | 'practice' | 'lab' | 'independent' | 'priority' | 'notes';
+export type FlashcardCategory = 'Трансформаторы' | 'СИЗ' | 'ПР №11 (Такелаж)' | (string & {});
 export type ConsentState = 'unknown' | 'accepted' | 'session';
 export type SyncState =
   | 'idle'

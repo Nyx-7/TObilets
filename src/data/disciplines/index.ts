@@ -1,8 +1,8 @@
-import type { DisciplineMeta, ExamData } from '../../types/exam';
+import type { DisciplineMeta, DisciplineSection } from '../../types/exam';
 
 export const DEFAULT_DISCIPLINE_ID = 'mdk-01-01';
 
-export const DISCIPLINES: DisciplineMeta[] = [
+const NODE_FALLBACK_DISCIPLINES: DisciplineMeta[] = [
   {
     id: 'mdk-01-01',
     code: 'МДК 01.01',
@@ -13,6 +13,8 @@ export const DISCIPLINES: DisciplineMeta[] = [
       'Конспекты лекций, практические и лабораторные работы по техническому обслуживанию электрооборудования на электростанциях. Внутри дисциплины также доступны билеты и дополнительные вопросы.',
     teacher: 'Абрамова Л.А.',
     semester: 'Курс 2026',
+    order: 1,
+    defaultTab: 'topics',
     status: 'active',
     stats: {
       questions: 48,
@@ -20,45 +22,56 @@ export const DISCIPLINES: DisciplineMeta[] = [
       practices: 11,
       labs: 4,
     },
-    loader: () => import('./mdk-01-01.json') as Promise<{ default: ExamData }>,
   },
   {
-    id: 'mdk-01-02',
-    code: 'МДК 01.02',
-    title: 'Релейная защита и автоматизация',
-    shortTitle: 'РЗА и автоматика',
+    id: 'op-09-ohrana-truda',
+    code: 'ОП.9',
+    title: 'Охрана труда',
+    shortTitle: 'Охрана труда',
     direction: 'Электроэнергетика',
     description:
-      'Конспекты по принципам работы защит, уставкам, схемам оперативного тока и наладке терминалов. Раздел готовится к добавлению.',
-    status: 'coming_soon',
+      'Экзаменационные билеты (№1-40) и 9 дополнительных вопросов по охране труда, электробезопасности, пожарной безопасности и первой помощи.',
+    teacher: 'Т.А. Атяшева',
+    order: 2,
+    defaultTab: 'questions',
+    status: 'active',
     stats: {
-      questions: 0,
       topics: 0,
+      lectures: 0,
       practices: 0,
       labs: 0,
-    },
-  },
-  {
-    id: 'mdk-02-01',
-    code: 'МДК 02.01',
-    title: 'Организация ремонта и диагностики',
-    shortTitle: 'Ремонт и диагностика',
-    direction: 'Электроэнергетика',
-    description:
-      'Технологические карты ремонта трансформаторов, выключателей, кабельных и воздушных линий, допуски и испытания. Скоро в базе.',
-    status: 'coming_soon',
-    stats: {
-      questions: 0,
-      topics: 0,
-      practices: 0,
-      labs: 0,
+      independent: 0,
+      questions: 49,
     },
   },
 ];
 
+async function resolveDisciplinesManifest(): Promise<DisciplineMeta[]> {
+  try {
+    const mod = await import('virtual:disciplines-manifest');
+    if (Array.isArray(mod.DISCIPLINES_MANIFEST) && mod.DISCIPLINES_MANIFEST.length > 0) {
+      return mod.DISCIPLINES_MANIFEST;
+    }
+  } catch {
+    // Fallback for standalone Node unit tests executed outside Vite
+  }
+  return NODE_FALLBACK_DISCIPLINES;
+}
+
+export const DISCIPLINES: DisciplineMeta[] = await resolveDisciplinesManifest();
+
 export function getDisciplineById(id: string | null | undefined): DisciplineMeta | undefined {
   if (!id) return undefined;
   return DISCIPLINES.find((item) => item.id === id);
+}
+
+export function getDisciplineDefaultSection(
+  discipline: DisciplineMeta | undefined,
+): DisciplineSection {
+  if (!discipline) return 'topics';
+  if (discipline.defaultTab === 'questions') return 'tickets';
+  if (discipline.defaultTab === 'topics') return 'topics';
+  return (discipline.stats.topics ?? 0) > 0 ? 'topics' : 'tickets';
 }
 
 export function getActiveDisciplines(): DisciplineMeta[] {

@@ -20,7 +20,9 @@ import { FontSizeControl } from './FontSizeControl';
 
 interface PriorityViewProps {
   data: ExamData;
+  disciplineId: string;
   disciplineCode: string;
+  flashcards?: Flashcard[];
   onGoHome: () => void;
   onGoDisciplineRoot: () => void;
   masteredSet: Set<string>;
@@ -78,7 +80,9 @@ const TOPIC_SHORT_LABELS: Record<string, string> = {
 
 export const PriorityView: React.FC<PriorityViewProps> = ({
   data,
+  disciplineId,
   disciplineCode,
+  flashcards,
   onGoHome,
   onGoDisciplineRoot,
   masteredSet,
@@ -93,16 +97,41 @@ export const PriorityView: React.FC<PriorityViewProps> = ({
   const [cardIndex, setCardIndex] = useState<number>(0);
   const [answerVisible, setAnswerVisible] = useState<boolean>(false);
 
+  const isMdk = disciplineId === 'mdk-01-01';
+  const activeFlashcards = useMemo<Flashcard[]>(() => {
+    if (flashcards) return flashcards;
+    if (data.flashcards && data.flashcards.length > 0) return data.flashcards;
+    return isMdk ? FLASHCARDS : [];
+  }, [flashcards, data.flashcards, isMdk]);
+
+  const activeCategories = useMemo<FlashcardCategory[]>(() => {
+    if (isMdk && activeFlashcards === FLASHCARDS) return FLASHCARD_CATEGORIES;
+    const seen = new Set<FlashcardCategory>();
+    for (const card of activeFlashcards) {
+      if (card.category) seen.add(card.category);
+    }
+    return Array.from(seen);
+  }, [activeFlashcards, isMdk]);
+
   const topicMap = useMemo(() => new Map(data.topics.map((t) => [t.id, t])), [data.topics]);
   const cheatSheetTopic = useMemo(() => getCheatSheetTopic(data.topics), [data.topics]);
 
   const filteredCards: Flashcard[] = useMemo(() => {
     const base =
-      cardFilter === 'all' ? FLASHCARDS : FLASHCARDS.filter((c) => c.category === cardFilter);
+      cardFilter === 'all'
+        ? activeFlashcards
+        : activeFlashcards.filter((c) => c.category === cardFilter);
     if (!shuffleOrder) return base;
     const orderIndex = new Map(shuffleOrder.map((id, i) => [id, i]));
     return [...base].sort((a, b) => (orderIndex.get(a.id) ?? 0) - (orderIndex.get(b.id) ?? 0));
-  }, [cardFilter, shuffleOrder]);
+  }, [activeFlashcards, cardFilter, shuffleOrder]);
+
+  useEffect(() => {
+    setCardFilter('all');
+    setShuffleOrder(null);
+    setCardIndex(0);
+    setAnswerVisible(false);
+  }, [disciplineId]);
 
   useEffect(() => {
     setCardIndex(0);
@@ -113,12 +142,12 @@ export const PriorityView: React.FC<PriorityViewProps> = ({
   const currentCard = filteredCards[safeIndex] ?? null;
 
   const masteredTotal = useMemo(
-    () => FLASHCARDS.filter((c) => masteredSet.has(c.id)).length,
-    [masteredSet],
+    () => activeFlashcards.filter((c) => masteredSet.has(c.id)).length,
+    [activeFlashcards, masteredSet],
   );
 
   const handleShuffle = () => {
-    const ids = FLASHCARDS.map((c) => c.id);
+    const ids = activeFlashcards.map((c) => c.id);
     for (let i = ids.length - 1; i > 0; i -= 1) {
       const j = Math.floor(Math.random() * (i + 1));
       [ids[i], ids[j]] = [ids[j], ids[i]];
@@ -186,62 +215,68 @@ export const PriorityView: React.FC<PriorityViewProps> = ({
           Дополнительные вопросы преподавателя
         </h1>
         <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[#A1A1AA]">
-          Три ключевых блока, по которым чаще всего задают уточняющие вопросы: трансформаторы, СИЗ до и выше 1000 В и такелажные работы.
+          {isMdk
+            ? 'Три ключевых блока, по которым чаще всего задают уточняющие вопросы: трансформаторы, СИЗ до и выше 1000 В и такелажные работы.'
+            : 'Блиц-тренажёр по карточкам и сводная шпаргалка по выбранной дисциплине.'}
         </p>
       </header>
 
-      {/* 3 overview cards */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        {OVERVIEW_BLOCKS.map((block) => {
-          const Icon = block.icon;
-          const existingTopics = block.topicIds
-            .map((id) => topicMap.get(id))
-            .filter((t): t is NonNullable<typeof t> => Boolean(t));
+      {/* 3 overview cards (only for mdk-01-01) */}
+      {isMdk && (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {OVERVIEW_BLOCKS.map((block) => {
+            const Icon = block.icon;
+            const existingTopics = block.topicIds
+              .map((id) => topicMap.get(id))
+              .filter((t): t is NonNullable<typeof t> => Boolean(t));
 
-          return (
-            <div key={block.id} className="obs-surface flex h-full flex-col rounded-lg p-5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-md border border-[#EAB308]/25 bg-[#EAB308]/10 text-[#EAB308]">
-                <Icon className="h-4 w-4" aria-hidden={true} />
-              </div>
-
-              <h2 className="font-display mt-4 text-base leading-snug font-semibold text-[#FAFAFA]">
-                {block.title}
-              </h2>
-              <p className="mt-2 text-sm leading-relaxed text-[#D4D4D8]">{block.thesis}</p>
-
-              {existingTopics.length > 0 && (
-                <div className="mt-auto flex flex-wrap gap-1.5 pt-4">
-                  {existingTopics.map((topic) => (
-                    <button
-                      key={topic.id}
-                      type="button"
-                      onClick={() => onOpenTopic(topic.id)}
-                      title={topic.title}
-                      className="inline-flex min-h-[34px] items-center rounded-md border border-white/[0.11] bg-white/[0.04] px-2.5 text-xs font-medium text-[#D4D4D8] transition-colors hover:border-white/[0.20] hover:bg-white/[0.08] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
-                    >
-                      {TOPIC_SHORT_LABELS[topic.id] ?? topic.title}
-                    </button>
-                  ))}
+            return (
+              <div key={block.id} className="obs-surface flex h-full flex-col rounded-lg p-5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-md border border-[#EAB308]/25 bg-[#EAB308]/10 text-[#EAB308]">
+                  <Icon className="h-4 w-4" aria-hidden={true} />
                 </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+
+                <h2 className="font-display mt-4 text-base leading-snug font-semibold text-[#FAFAFA]">
+                  {block.title}
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-[#D4D4D8]">{block.thesis}</p>
+
+                {existingTopics.length > 0 && (
+                  <div className="mt-auto flex flex-wrap gap-1.5 pt-4">
+                    {existingTopics.map((topic) => (
+                      <button
+                        key={topic.id}
+                        type="button"
+                        onClick={() => onOpenTopic(topic.id)}
+                        title={topic.title}
+                        className="inline-flex min-h-[34px] items-center rounded-md border border-white/[0.11] bg-white/[0.04] px-2.5 text-xs font-medium text-[#D4D4D8] transition-colors hover:border-white/[0.20] hover:bg-white/[0.08] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+                      >
+                        {TOPIC_SHORT_LABELS[topic.id] ?? topic.title}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Flashcards trainer */}
-      <div className="obs-surface mt-8 rounded-lg p-5 sm:p-7">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-display text-lg font-semibold tracking-[-0.015em] text-[#FAFAFA] sm:text-xl">
-              Блиц-тренажёр по приоритетным вопросам
-            </h2>
+      {activeFlashcards.length > 0 && (
+        <div className={`obs-surface ${isMdk ? 'mt-8' : 'mt-2'} rounded-lg p-5 sm:p-7`}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-lg font-semibold tracking-[-0.015em] text-[#FAFAFA] sm:text-xl">
+                Блиц-тренажёр по приоритетным вопросам
+              </h2>
             <p className="mt-0.5 text-xs text-[#A1A1AA] sm:text-sm">
               Усвоено{' '}
               <span className="font-mono font-semibold text-[#34D399] tabular-nums">
                 {masteredTotal}
               </span>{' '}
-              из <span className="font-mono tabular-nums text-[#D4D4D8]">{FLASHCARDS.length}</span>
+              из{' '}
+              <span className="font-mono tabular-nums text-[#D4D4D8]">{activeFlashcards.length}</span>
             </p>
           </div>
 
@@ -269,10 +304,10 @@ export const PriorityView: React.FC<PriorityViewProps> = ({
                 : 'border-white/[0.08] bg-white/[0.025] text-[#A1A1AA] hover:text-[#FAFAFA]'
             }`}
           >
-            Все ({FLASHCARDS.length})
+            Все ({activeFlashcards.length})
           </button>
-          {FLASHCARD_CATEGORIES.map((cat) => {
-            const count = FLASHCARDS.filter((c) => c.category === cat).length;
+          {activeCategories.map((cat) => {
+            const count = activeFlashcards.filter((c) => c.category === cat).length;
             return (
               <button
                 key={cat}
@@ -294,7 +329,7 @@ export const PriorityView: React.FC<PriorityViewProps> = ({
           <div
             className="h-full origin-left rounded-full bg-[#34D399] transition-transform duration-300 ease-out"
             style={{
-              transform: `scaleX(${FLASHCARDS.length > 0 ? masteredTotal / FLASHCARDS.length : 0})`,
+              transform: `scaleX(${activeFlashcards.length > 0 ? masteredTotal / activeFlashcards.length : 0})`,
             }}
           />
         </div>
@@ -384,7 +419,8 @@ export const PriorityView: React.FC<PriorityViewProps> = ({
             </div>
           </div>
         )}
-      </div>
+        </div>
+      )}
 
       {/* Cheat sheet t33 */}
       {cheatSheetTopic && (

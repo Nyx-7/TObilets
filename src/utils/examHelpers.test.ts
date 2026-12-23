@@ -213,3 +213,23 @@ test('buildSequentialTopicNumbers assigns gapless 1..N numbers across category g
   assert.equal(seq.get('t31'), 3);
 });
 
+test('matchesTopicType matches independent (СР) tags cleanly', () => {
+  const srTopic: ExamTopic = {
+    id: 't99',
+    order: 99,
+    title: 'Расчет',
+    subtitle: 'СР 1',
+    category: 'Практика',
+    tags: ['СР 1'],
+    isPriority: false,
+    blocks: [],
+  };
+  const fullWordTopic: ExamTopic = {
+    ...srTopic,
+    id: 't100',
+    tags: ['Самостоятельная'],
+  };
+  assert.equal(matchesTopicType(srTopic, 'independent'), true);
+  assert.equal(matchesTopicType(fullWordTopic, 'independent'), true);
+  assert.equal(matchesTopicType(sampleTopics[0], 'independent'), false);
+});

@@ -70,6 +70,8 @@ export function matchesTopicType(topic: ExamTopic, filter: TopicTypeFilter): boo
         return low.startsWith('пр') && low !== 'приоритет';
       case 'lab':
         return low.startsWith('лр');
+      case 'independent':
+        return low === 'ср' || low.startsWith('ср ') || low.startsWith('самостоятельн');
       case 'notes':
         return low === 'шпаргалка' || low === 'доп. конспект';
       default:

@@ -20,6 +20,7 @@ import {
   type SearchMaterialType,
   type SearchTypeFilter,
 } from '../utils/search';
+import { getDisciplineDefaultSection } from '../data/disciplines';
 import { BookshelfIcon, OpenBookIcon } from './AnimatedIcons';
 import { HighlightedText } from './ContentRenderer';
 
@@ -487,7 +488,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
                       <button
                         type="button"
                         onClick={() => {
-                          onOpenDiscipline(disc.id, 'topics');
+                          onOpenDiscipline(disc.id, getDisciplineDefaultSection(disc));
                           onClose();
                         }}
                         className="group flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-white/[0.055]"

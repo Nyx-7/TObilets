@@ -4,6 +4,7 @@ import type { ExamData } from '../types/exam';
 import {
   buildSnippet,
   escapeRegExp,
+  inferTopicMaterialType,
   parseQuestionNumberQuery,
   searchExamData,
   searchMultiDisciplines,
@@ -75,6 +76,35 @@ const SAMPLE_DATA: ExamData = {
       ],
     },
   ],
+};
+
+const DIRECT_BLOCKS_DATA: ExamData = {
+  meta: {
+    title: 'Охрана труда',
+    subtitle: 'ОП.9',
+    teacher: 'Атяшева Т.А.',
+    totalQuestions: 1,
+    totalTopics: 0,
+    priorityTopicIds: [],
+  },
+  categories: ['Билеты'],
+  questions: [
+    {
+      id: 'q01',
+      number: 1,
+      title: 'Общие требования безопасности.',
+      category: 'Билеты',
+      isPriority: false,
+      priorityTag: null,
+      relatedTopicIds: [],
+      blocks: [
+        { type: 'h2', text: 'Инструктаж на рабочем месте' },
+        { type: 'p', text: 'Первичный инструктаж проводится до начала самостоятельной работы.' },
+        { type: 'ul', items: ['Огнетушитель углекислотный ОУ-5'] },
+      ],
+    },
+  ],
+  topics: [],
 };
 
 test('escapeRegExp neutralizes regex metacharacters', () => {
@@ -157,4 +187,54 @@ test('searchMultiDisciplines normalizes ё/е and ranks exact ticket number firs
   assert.equal(ticketRes.items[0].id, 'q14');
   assert.equal(ticketRes.items[0].badge, 'МДК 01.01 · Билет #14');
   assert.equal(ticketRes.typeCounts.ticket, 1);
+});
+
+test('searchExamData and searchMultiDisciplines index question.blocks content', () => {
+  const singleRes = searchExamData(DIRECT_BLOCKS_DATA, 'ОУ-5');
+  assert.equal(singleRes.questions.length, 1);
+  assert.equal(singleRes.questions[0].question.id, 'q01');
+  assert.match(singleRes.questions[0].snippet, /ОУ-5/);
+
+  const multiEntries = [
+    {
+      disciplineId: 'mdk-01-01',
+      disciplineCode: 'МДК 01.01',
+      disciplineTitle: 'ТО электрооборудования',
+      data: SAMPLE_DATA,
+    },
+    {
+      disciplineId: 'op-09-ohrana-truda',
+      disciplineCode: 'ОП.9',
+      disciplineTitle: 'Охрана труда',
+      data: DIRECT_BLOCKS_DATA,
+    },
+  ];
+
+  const headingRes = searchMultiDisciplines(multiEntries, 'инструктаж на рабочем');
+  assert.equal(headingRes.items.length, 1);
+  assert.equal(headingRes.items[0].disciplineId, 'op-09-ohrana-truda');
+  assert.equal(headingRes.items[0].badge, 'ОП.9 · Билет #01');
+  assert.equal(headingRes.items[0].score, 600);
+
+  const listRes = searchMultiDisciplines(multiEntries, 'углекислотный');
+  assert.equal(listRes.items.length, 1);
+  assert.equal(listRes.items[0].id, 'q01');
+  assert.equal(listRes.items[0].score, 360);
+});
+
+test('inferTopicMaterialType matches Cyrillic short tags (СР, ЛР, ПР)', () => {
+  const base = {
+    id: 'tx',
+    order: 1,
+    title: 'Тема',
+    subtitle: '',
+    category: 'Общая',
+    isPriority: false,
+    blocks: [],
+  };
+  assert.equal(inferTopicMaterialType({ ...base, tags: ['СР 1'] }), 'independent');
+  assert.equal(inferTopicMaterialType({ ...base, tags: ['Самостоятельная'] }), 'independent');
+  assert.equal(inferTopicMaterialType({ ...base, tags: ['ЛР 2'] }), 'lab');
+  assert.equal(inferTopicMaterialType({ ...base, tags: ['ПР 11'] }), 'practice');
+  assert.equal(inferTopicMaterialType({ ...base, tags: ['Лк 1'] }), 'lecture');
 });

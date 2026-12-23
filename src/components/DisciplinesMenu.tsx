@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { ArrowRight, Search, X } from 'lucide-react';
 import type { DisciplineMeta, DisciplineSection } from '../types/exam';
 
-import { formatDisciplineStats } from '../data/disciplines';
+import { formatDisciplineStats, getDisciplineDefaultSection } from '../data/disciplines';
 
 interface DisciplinesMenuProps {
   isOpen: boolean;
@@ -159,7 +159,7 @@ export const DisciplinesMenu: React.FC<DisciplinesMenuProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      onSelectDiscipline(disc.id, 'topics');
+                      onSelectDiscipline(disc.id, getDisciplineDefaultSection(disc));
                       onClose();
                     }}
                     className={`group relative flex min-h-[56px] w-full items-start justify-between gap-3 rounded-lg px-3.5 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${

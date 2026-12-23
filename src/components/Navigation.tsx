@@ -5,16 +5,25 @@ import { BookshelfIcon, OpenBookIcon } from './AnimatedIcons';
 
 interface NavigationProps {
   activeTab: ActiveTab;
+  availableTabs?: { topics: boolean; questions: boolean; priority: boolean };
   onSelectTab: (tab: ActiveTab) => void;
   onOpenSearch?: () => void;
   onOpenSync?: () => void;
 }
+
+const GRID_COLS_CLASS: Record<number, string> = {
+  2: 'grid-cols-2',
+  3: 'grid-cols-3',
+  4: 'grid-cols-4',
+  5: 'grid-cols-5',
+};
 
 /**
  * Mobile-only fixed bottom monochrome glass dock (adaptive per route).
  */
 export const Navigation: React.FC<NavigationProps> = ({
   activeTab,
+  availableTabs = { topics: true, questions: true, priority: true },
   onSelectTab,
   onOpenSearch,
   onOpenSync,
@@ -86,7 +95,7 @@ export const Navigation: React.FC<NavigationProps> = ({
     );
   }
 
-  const tabs: Array<{
+  const allTabs: Array<{
     id: ActiveTab;
     label: string;
     icon: React.FC<{ className?: string; active?: boolean; 'aria-hidden'?: boolean }>;
@@ -98,12 +107,21 @@ export const Navigation: React.FC<NavigationProps> = ({
     { id: 'priority', label: 'Доп.', icon: Star },
   ];
 
+  const tabs = allTabs.filter((tab) => {
+    if (tab.id === 'topics' || tab.id === 'questions' || tab.id === 'priority') {
+      return availableTabs[tab.id];
+    }
+    return true;
+  });
+
+  const gridColsClass = GRID_COLS_CLASS[tabs.length] ?? 'grid-cols-5';
+
   return (
     <nav
       aria-label="Мобильная навигация"
       className="obs-dock-glass mobile-nav-scrim fixed right-0 bottom-0 left-0 z-40 border-t border-white/[0.10] lg:hidden"
     >
-      <div className="grid h-[58px] grid-cols-5">
+      <div className={`grid h-[58px] ${gridColsClass}`}>
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;

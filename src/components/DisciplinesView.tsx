@@ -1,7 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, ChevronRight, Search, X } from 'lucide-react';
 import type { DisciplineMeta, DisciplineSection } from '../types/exam';
-import { formatDisciplineStats, getActiveDirections } from '../data/disciplines';
+import {
+  formatDisciplineStats,
+  getActiveDirections,
+  getDisciplineDefaultSection,
+} from '../data/disciplines';
 import { APP_NAME } from '../config/brand';
 import { normalizeForSearch } from '../utils/search';
 import { OpenBookIcon } from './AnimatedIcons';
@@ -181,7 +185,7 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({
                   <button
                     key={disc.id}
                     type="button"
-                    onClick={() => onOpenDiscipline(disc.id, 'topics')}
+                    onClick={() => onOpenDiscipline(disc.id, getDisciplineDefaultSection(disc))}
                     className="spotlight-card obs-surface obs-surface-interactive group flex w-full flex-col rounded-2xl p-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.99] sm:p-6"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">

@@ -152,13 +152,13 @@ export function parseQuestionNumberQuery(rawQuery: string): number | null {
 
 export function inferTopicMaterialType(topic: ExamTopic): Exclude<SearchMaterialType, 'ticket'> {
   const combined = normalizeForSearch(`${topic.title} ${topic.subtitle} ${topic.tags.join(' ')}`);
-  if (/\bлр\b|лабораторн/.test(combined)) {
+  if (/(?:^|[^а-яa-z0-9])лр(?:$|[^а-яa-z0-9])|лабораторн/.test(combined)) {
     return 'lab';
   }
-  if (/\bпр\b|практич|такелаж/.test(combined)) {
+  if (/(?:^|[^а-яa-z0-9])пр(?:$|[^а-яa-z0-9])|практич|такелаж/.test(combined)) {
     return 'practice';
   }
-  if (/\bср\b|самостоятельн/.test(combined)) {
+  if (/(?:^|[^а-яa-z0-9])ср(?:$|[^а-яa-z0-9])|самостоятельн/.test(combined)) {
     return 'independent';
   }
   return 'lecture';
@@ -188,12 +188,19 @@ export function searchExamData(data: ExamData, rawQuery: string): SearchResults 
     const categoryMatches = normalizeForSearch(question.category).includes(queryNorm);
     const priorityTagMatches = normalizeForSearch(question.priorityTag ?? '').includes(queryNorm);
 
-    if (matchedByNumber || titleMatches || categoryMatches || priorityTagMatches) {
+    const blockMatch =
+      question.blocks && question.blocks.length > 0
+        ? findMatchInBlocks(question.blocks, queryNorm)
+        : null;
+
+    if (matchedByNumber || titleMatches || categoryMatches || priorityTagMatches || blockMatch) {
       const sourceText = titleMatches
         ? question.title
         : priorityTagMatches && question.priorityTag
           ? `${question.priorityTag} - ${question.title}`
-          : question.title;
+          : blockMatch
+            ? blockMatch.text
+            : question.title;
       questionResults.push({
         question,
         matchedByNumber,
@@ -309,21 +316,32 @@ export function searchMultiDisciplines(
       const categoryMatch = normalizeForSearch(question.category).includes(queryNorm);
       const priorityMatch = normalizeForSearch(question.priorityTag ?? '').includes(queryNorm);
 
-      if (!matchedByNumber && !titleMatch && !categoryMatch && !priorityMatch) {
+      const blockMatch =
+        question.blocks && question.blocks.length > 0
+          ? findMatchInBlocks(question.blocks, queryNorm)
+          : null;
+
+      if (!matchedByNumber && !titleMatch && !categoryMatch && !priorityMatch && !blockMatch) {
         continue;
       }
 
       let score = 40;
       if (matchedByNumber) score = 1000;
       else if (titleMatch) score = 720;
+      else if (blockMatch?.isHeading) score = 600;
       else if (priorityMatch) score = 560;
       else if (categoryMatch) score = 420;
+      else if (blockMatch) score = 360;
 
       const sourceText = titleMatch
         ? question.title
-        : priorityMatch && question.priorityTag
-          ? `${question.priorityTag} - ${question.title}`
-          : question.category;
+        : blockMatch?.isHeading
+          ? blockMatch.text
+          : priorityMatch && question.priorityTag
+            ? `${question.priorityTag} - ${question.title}`
+            : blockMatch
+              ? blockMatch.text
+              : question.category;
 
       allMatches.push({
         key: `${entry.disciplineId}:q:${question.id}`,

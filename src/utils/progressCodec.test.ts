@@ -201,3 +201,28 @@ test('encodeProgressCode / decodeProgressCode round-trips 48 questions + 15 flas
   });
   assert.equal(decodeProgressCode('invalid!!!', questionIds, flashcardIds), null);
 });
+
+test('router and progress codec support op-09-ohrana-truda (49 questions, 0 flashcards)', () => {
+  const opRoute = parseRoute('/d/op-09-ohrana-truda/tickets/q49');
+  assert.deepEqual(opRoute, {
+    page: 'discipline',
+    disciplineId: 'op-09-ohrana-truda',
+    section: 'tickets',
+    itemId: 'q49',
+  });
+  assert.equal(buildRoutePath(opRoute), '/d/op-09-ohrana-truda/tickets/q49');
+
+  const questionIds = Array.from({ length: 49 }, (_, i) => `q${String(i + 1).padStart(2, '0')}`);
+  const statuses: Record<string, QuestionStatus> = {
+    q01: 'learning',
+    q40: 'mastered',
+    q49: 'mastered',
+  };
+  const code = encodeProgressCode(questionIds, statuses, [], []);
+  const decoded = decodeProgressCode(code, questionIds, []);
+  assert.deepEqual(decoded, {
+    questionStatuses: statuses,
+    masteredFlashcardIds: [],
+  });
+});
+

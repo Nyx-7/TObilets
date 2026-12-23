@@ -1,8 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DEFAULT_DISCIPLINE_ID, DISCIPLINES, getDisciplineById } from './data/disciplines';
+import {
+  DEFAULT_DISCIPLINE_ID,
+  DISCIPLINES,
+  getDisciplineById,
+  getDisciplineDefaultSection,
+} from './data/disciplines';
 import { FLASHCARDS } from './data/flashcards';
 import type { ActiveTab, AppRoute, DisciplineSection, ExamData } from './types/exam';
-import { countQuestionStatuses } from './utils/examHelpers';
+import { countQuestionStatuses, getCheatSheetTopic } from './utils/examHelpers';
 import { buildRoutePath, parseRoute } from './utils/router';
 import {
   applyAppUpdate,
@@ -35,8 +40,6 @@ import { WelcomeModal } from './components/WelcomeModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { UpdateToast } from './components/UpdateToast';
 import { BackToTop } from './components/BackToTop';
-
-const FLASHCARD_IDS = FLASHCARDS.map((f) => f.id);
 
 export default function App() {
   const [route, setRoute] = useState<AppRoute>(() =>
@@ -125,6 +128,33 @@ export default function App() {
     [activeData],
   );
 
+  const activeFlashcards = useMemo(() => {
+    if (activeData?.flashcards && activeData.flashcards.length > 0) {
+      return activeData.flashcards;
+    }
+    return activeDisciplineId === 'mdk-01-01' ? FLASHCARDS : [];
+  }, [activeData, activeDisciplineId]);
+
+  const activeFlashcardIds = useMemo(
+    () => activeFlashcards.map((f) => f.id),
+    [activeFlashcards],
+  );
+
+  const availableTabs = useMemo(() => {
+    const topics = activeData
+      ? activeData.topics.length > 0
+      : (activeDiscipline.stats.topics ?? 0) > 0;
+    const questions = activeData
+      ? activeData.questions.length > 0
+      : (activeDiscipline.stats.questions ?? 0) > 0;
+    const priority =
+      activeDisciplineId === 'mdk-01-01'
+        ? true
+        : activeFlashcards.length > 0 ||
+          (activeData ? Boolean(getCheatSheetTopic(activeData.topics)) : false);
+    return { topics, questions, priority };
+  }, [activeData, activeDiscipline, activeDisciplineId, activeFlashcards.length]);
+
   const {
     questionStatuses,
     masteredFlashcardIds,
@@ -164,7 +194,7 @@ export default function App() {
   } = useExamProgress({
     activeDisciplineId,
     questionIds,
-    flashcardIds: FLASHCARD_IDS,
+    flashcardIds: activeFlashcardIds,
   });
 
   const [highlightQuery, setHighlightQuery] = useState<string>('');
@@ -283,6 +313,44 @@ export default function App() {
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+
+  // Redirect away from empty sections once active discipline data is loaded
+  useEffect(() => {
+    if (route.page !== 'discipline' || !activeData || route.disciplineId !== activeDisciplineId) {
+      return;
+    }
+    const sectionUnavailable =
+      (route.section === 'topics' && !availableTabs.topics) ||
+      (route.section === 'tickets' && !availableTabs.questions) ||
+      (route.section === 'priority' && !availableTabs.priority);
+    if (!sectionUnavailable) return;
+
+    const preferred = getDisciplineDefaultSection(activeDiscipline);
+    const fallbackSection: DisciplineSection =
+      (preferred === 'topics' && availableTabs.topics) ||
+      (preferred === 'tickets' && availableTabs.questions) ||
+      (preferred === 'priority' && availableTabs.priority)
+        ? preferred
+        : availableTabs.questions
+          ? 'tickets'
+          : availableTabs.topics
+            ? 'topics'
+            : availableTabs.priority
+              ? 'priority'
+              : 'tickets';
+
+    if (fallbackSection !== route.section) {
+      navigate(
+        {
+          page: 'discipline',
+          disciplineId: activeDisciplineId,
+          section: fallbackSection,
+          itemId: null,
+        },
+        { replace: true },
+      );
+    }
+  }, [route, activeData, activeDisciplineId, activeDiscipline, availableTabs, navigate]);
 
   // Remember current study route across reloads
   useEffect(() => {
@@ -527,14 +595,25 @@ export default function App() {
 
   const handleGoDisciplineRoot = useCallback(() => {
     setHighlightQuery('');
+    const preferred = getDisciplineDefaultSection(activeDiscipline);
+    const section: DisciplineSection =
+      (preferred === 'topics' && availableTabs.topics) ||
+      (preferred === 'tickets' && availableTabs.questions) ||
+      (preferred === 'priority' && availableTabs.priority)
+        ? preferred
+        : availableTabs.questions
+          ? 'tickets'
+          : availableTabs.topics
+            ? 'topics'
+            : 'tickets';
     navigate({
       page: 'discipline',
       disciplineId: activeDisciplineId,
-      section: 'topics',
+      section,
       itemId: null,
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [navigate, activeDisciplineId]);
+  }, [navigate, activeDisciplineId, activeDiscipline, availableTabs]);
 
   const handleOpenQuestion = useCallback(
     (questionId: string, query?: string) => {
@@ -702,6 +781,7 @@ export default function App() {
         onSelectTab={handleTabChange}
         totalQuestions={counts.total}
         totalTopics={activeData?.topics.length ?? activeDiscipline.stats.topics ?? 0}
+        availableTabs={availableTabs}
         syncId={syncId}
         syncState={syncState}
         hasPendingUpdate={Boolean(pendingRemoteUpdate)}
@@ -802,7 +882,9 @@ export default function App() {
           (activeData ? (
             <PriorityView
               data={activeData}
+              disciplineId={activeDisciplineId}
               disciplineCode={activeDiscipline.code}
+              flashcards={activeFlashcards}
               onGoHome={handleGoHome}
               onGoDisciplineRoot={handleGoDisciplineRoot}
               masteredSet={masteredFlashcardSet}
@@ -819,6 +901,7 @@ export default function App() {
 
       <Navigation
         activeTab={activeTab}
+        availableTabs={availableTabs}
         onSelectTab={handleTabChange}
         onOpenSearch={openSearchFromNav}
         onOpenSync={openSync}
@@ -910,7 +993,7 @@ export default function App() {
         onDisconnectCloudSync={disconnectCloudSync}
         questionIds={questionIds}
         questionStatuses={questionStatuses}
-        flashcardIds={FLASHCARD_IDS}
+        flashcardIds={activeFlashcardIds}
         masteredFlashcardIds={masteredFlashcardIds}
         onApplyOfflineCode={applyOfflineCode}
       />

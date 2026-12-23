@@ -31,6 +31,7 @@ import {
   getQuestionStatus,
   getTagBadgeClass,
   groupTopicsByCategory,
+  matchesTopicType,
 } from '../utils/examHelpers';
 import { ContentRenderer, HighlightedText } from './ContentRenderer';
 import { FontSizeControl } from './FontSizeControl';
@@ -55,7 +56,7 @@ interface TopicsViewProps {
   onReadProgressChange?: (progress: number | null) => void;
 }
 
-const TYPE_FILTERS: Array<{ id: TopicTypeFilter; label: string }> = [
+const BASE_TYPE_FILTERS: Array<{ id: TopicTypeFilter; label: string }> = [
   { id: 'all', label: 'Все' },
   { id: 'lecture', label: 'Лекции' },
   { id: 'practice', label: 'ПР' },
@@ -115,6 +116,24 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
     () => buildSequentialTopicNumbers(allGroupedTopics),
     [allGroupedTopics],
   );
+
+  const hasIndependentTopics = useMemo(
+    () => data.topics.some((t) => matchesTopicType(t, 'independent')),
+    [data.topics],
+  );
+
+  const typeFilters = useMemo(() => {
+    if (!hasIndependentTopics) return BASE_TYPE_FILTERS;
+    const out = [...BASE_TYPE_FILTERS];
+    const notesIdx = out.findIndex((f) => f.id === 'notes');
+    const srItem = { id: 'independent' as const, label: 'СР' };
+    if (notesIdx >= 0) {
+      out.splice(notesIdx, 0, srItem);
+    } else {
+      out.push(srItem);
+    }
+    return out;
+  }, [hasIndependentTopics]);
 
   const filteredTopics = useMemo(() => {
     const base = filterTopics(data.topics, { category: 'all', typeFilter });
@@ -389,7 +408,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
               aria-label="Фильтр по типу материала"
               className="no-scrollbar flex items-center gap-1 overflow-x-auto pr-7"
             >
-              {TYPE_FILTERS.map((tf) => {
+              {typeFilters.map((tf) => {
                 const active = typeFilter === tf.id;
                 return (
                   <button
