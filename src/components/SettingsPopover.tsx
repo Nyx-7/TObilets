@@ -268,9 +268,15 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Настройки"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onClose();
+        }
+      }}
     >
       <div
         ref={mobileSheetRef}
+        onClick={(e) => e.stopPropagation()}
         className="animate-surface-in w-full overflow-hidden rounded-t-2xl border-t border-white/[0.14] bg-[#0B0B0F]/96 shadow-2xl backdrop-blur-2xl"
       >
         <div className="flex justify-center pt-2.5 pb-1" aria-hidden="true">

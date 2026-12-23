@@ -276,9 +276,13 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Закрыть поиск"
-            className="hidden h-7 shrink-0 items-center rounded-md border border-white/[0.11] bg-white/[0.04] px-2 font-mono text-[10px] text-[#A1A1AA] transition-colors hover:border-white/25 hover:text-[#FAFAFA] sm:inline-flex"
+            title="Закрыть (Esc)"
+            className="group inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-[#A1A1AA] transition-all duration-200 hover:scale-105 hover:border-white/[0.22] hover:bg-white/[0.10] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-95"
           >
-            Esc
+            <X
+              className="h-4 w-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-90"
+              aria-hidden="true"
+            />
           </button>
         </div>
 

@@ -60,19 +60,39 @@ const FolioMark: React.FC<{ size?: number }> = ({ size = 18 }) => (
     viewBox="0 0 128 128"
     width={size}
     height={size}
-    className="shrink-0"
+    className="shrink-0 overflow-visible transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
     fill="none"
     aria-hidden="true"
   >
-    <g stroke="#09090B" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="square">
+    {/* Back sheet fans subtly down-left on hover */}
+    <g
+      stroke="#09090B"
+      strokeWidth="2.4"
+      strokeLinejoin="round"
+      strokeLinecap="square"
+      className="origin-[52px_60px] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-x-[5px] group-hover:translate-y-[3px] group-hover:-rotate-[6deg]"
+    >
       <polygon points="28,28 74,10 74,84 28,102" fill="#A1A1AA" />
       <line x1="35" y1="25.2" x2="35" y2="99.2" />
       <line x1="67" y1="12.7" x2="67" y2="86.7" />
       <line x1="28" y1="40.5" x2="74" y2="22.5" />
       <line x1="28" y1="89.5" x2="74" y2="71.5" />
     </g>
-    <polygon points="44,44 80,30 80,98 44,112" fill="#050507" fillOpacity="0.45" />
-    <g stroke="#09090B" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="square">
+    {/* Soft drop shadow between sheets */}
+    <polygon
+      points="44,44 80,30 80,98 44,112"
+      fill="#050507"
+      fillOpacity="0.45"
+      className="transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-x-[1px] group-hover:translate-y-[2px]"
+    />
+    {/* Front sheet lifts and tilts subtly up-right on hover */}
+    <g
+      stroke="#09090B"
+      strokeWidth="2.4"
+      strokeLinejoin="round"
+      strokeLinecap="square"
+      className="origin-[72px_74px] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-[5px] group-hover:-translate-y-[4px] group-hover:rotate-[5deg]"
+    >
       <polygon points="46,44 80,30.7 98,40.2 98,100 46,120.4" fill="#FAFAFA" />
       <line x1="53.5" y1="41" x2="53.5" y2="117.4" />
       <line x1="90.5" y1="36.2" x2="90.5" y2="102.9" />
@@ -113,6 +133,7 @@ export const Header: React.FC<HeaderProps> = ({
   const disciplinesBtnRef = useRef<HTMLButtonElement>(null);
   const settingsBtnRef = useRef<HTMLButtonElement>(null);
   const mobileSettingsBtnRef = useRef<HTMLButtonElement>(null);
+  const activeSettingsAnchorRef = useRef<HTMLElement | null>(null);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
 
   const isFloatingBar = activeTab === 'home' || activeTab === 'disciplines';
@@ -150,59 +171,63 @@ export const Header: React.FC<HeaderProps> = ({
     </button>
   );
 
-  const settingsControl = (btnRef: React.RefObject<HTMLButtonElement | null>) => (
-    <div className="relative">
-      <button
-        ref={btnRef}
-        type="button"
-        onClick={() => {
-          onCloseDisciplinesMenu();
-          setSettingsOpen((prev) => !prev);
-        }}
-        aria-expanded={settingsOpen}
-        aria-haspopup="dialog"
-        aria-label={syncId ? `Настройки и синхронизация (${syncId})` : 'Настройки и синхронизация'}
-        title="Настройки и синхронизация"
-        className={`relative inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.97] ${
-          settingsOpen
-            ? 'border-white/[0.22] bg-white/[0.10] text-[#FAFAFA]'
-            : 'border-transparent text-[#A1A1AA] hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-[#FAFAFA]'
-        }`}
-      >
-        <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-        {showSyncBadge && (
-          <span
-            className={`absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full ring-2 ring-[#0B0B0F] ${syncDotClass}`}
-            aria-hidden="true"
-          />
-        )}
-      </button>
+  const toggleSettingsFrom = (btnRef: React.RefObject<HTMLButtonElement | null>) => {
+    activeSettingsAnchorRef.current = btnRef.current;
+    onCloseDisciplinesMenu();
+    setSettingsOpen((prev) => !prev);
+  };
 
-      <SettingsPopover
-        isOpen={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        anchorRef={btnRef}
-        syncId={syncId}
-        syncState={syncState}
-        hasPendingUpdate={hasPendingUpdate}
-        onOpenSync={() => onOpenSync(btnRef.current)}
-        bgAnimationEnabled={bgAnimationEnabled}
-        onToggleBgAnimation={onToggleBgAnimation}
-        showFocusMode={showFocusMode}
-        focusMode={focusMode}
-        onToggleFocusMode={onToggleFocusMode}
-        onOpenWelcome={onOpenWelcome}
-      />
-    </div>
+  const settingsButton = (btnRef: React.RefObject<HTMLButtonElement | null>) => (
+    <button
+      ref={btnRef}
+      type="button"
+      onClick={() => toggleSettingsFrom(btnRef)}
+      aria-expanded={settingsOpen}
+      aria-haspopup="dialog"
+      aria-label={syncId ? `Настройки и синхронизация (${syncId})` : 'Настройки и синхронизация'}
+      title="Настройки и синхронизация"
+      className={`relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.97] ${
+        settingsOpen
+          ? 'border-white/[0.22] bg-white/[0.10] text-[#FAFAFA]'
+          : 'border-transparent text-[#A1A1AA] hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-[#FAFAFA]'
+      }`}
+    >
+      <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+      {showSyncBadge && (
+        <span
+          className={`absolute top-0.5 right-0.5 h-1.5 w-1.5 rounded-full ring-2 ring-[#0B0B0F] ${syncDotClass}`}
+          aria-hidden="true"
+        />
+      )}
+    </button>
+  );
+
+  // Mounted ONCE so desktop and mobile headers never spawn duplicate portals or competing pointerdown listeners
+  const settingsPopoverElement = (
+    <SettingsPopover
+      isOpen={settingsOpen}
+      onClose={() => setSettingsOpen(false)}
+      anchorRef={activeSettingsAnchorRef}
+      syncId={syncId}
+      syncState={syncState}
+      hasPendingUpdate={hasPendingUpdate}
+      onOpenSync={() => onOpenSync(activeSettingsAnchorRef.current as HTMLButtonElement | null)}
+      bgAnimationEnabled={bgAnimationEnabled}
+      onToggleBgAnimation={onToggleBgAnimation}
+      showFocusMode={showFocusMode}
+      focusMode={focusMode}
+      onToggleFocusMode={onToggleFocusMode}
+      onOpenWelcome={onOpenWelcome}
+    />
   );
 
   if (isFloatingBar) {
     return (
       <>
-        {/* Desktop Floating Glass Island (md+) — STUDIUM strictly centered */}
-        <header className="sticky top-3 z-40 mx-auto hidden w-[min(640px,calc(100%-32px))] grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-2xl border border-white/[0.11] bg-[#0B0B0F]/72 px-2.5 py-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl md:grid">
-          {/* Left: Дисциплины dropdown */}
-          <div className="relative flex items-center justify-start">
+        {/* Desktop Floating Glass Island (md+) — STUDIUM dead center with controls snug beside it */}
+        <header className="sticky top-3 z-40 mx-auto hidden w-fit max-w-[calc(100%-24px)] grid-cols-[1fr_auto_1fr] items-center rounded-2xl border border-white/[0.11] bg-[#0B0B0F]/72 px-2 py-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl md:grid">
+          {/* Left: Дисциплины snug against left divider */}
+          <div className="relative flex items-center justify-end pr-2">
             <button
               ref={disciplinesBtnRef}
               type="button"
@@ -241,12 +266,12 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
 
           {/* Center: STUDIUM logo + wordmark */}
-          <div className="flex items-center justify-center border-x border-white/[0.10] px-3 sm:px-5">
+          <div className="flex items-center justify-center border-x border-white/[0.10] px-2.5 sm:px-3.5">
             {wordmark}
           </div>
 
-          {/* Right: Поиск + Настройки (включая синхронизацию) + PWA */}
-          <div className="flex items-center justify-end gap-1">
+          {/* Right: Поиск + Настройки snug against right divider */}
+          <div className="flex items-center justify-start gap-1 pl-2">
             <button
               ref={searchBtnRef}
               type="button"
@@ -265,7 +290,7 @@ export const Header: React.FC<HeaderProps> = ({
               </kbd>
             </button>
 
-            {settingsControl(settingsBtnRef)}
+            {settingsButton(settingsBtnRef)}
             <InstallPwaButton />
           </div>
         </header>
@@ -288,9 +313,11 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
           <div className="flex items-center justify-center">{wordmark}</div>
           <div className="flex items-center justify-end">
-            {settingsControl(mobileSettingsBtnRef)}
+            {settingsButton(mobileSettingsBtnRef)}
           </div>
         </header>
+
+        {settingsPopoverElement}
       </>
     );
   }
@@ -433,12 +460,14 @@ export const Header: React.FC<HeaderProps> = ({
             <Search className="h-4 w-4" aria-hidden="true" />
           </button>
 
-          {settingsControl(settingsBtnRef)}
+          {settingsButton(settingsBtnRef)}
           <div className="hidden md:block">
             <InstallPwaButton />
           </div>
         </div>
       </div>
+
+      {settingsPopoverElement}
 
       {/* Seamless reading progress line locked to bottom edge of navbar */}
       {typeof readingProgress === 'number' && (
