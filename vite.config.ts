@@ -16,6 +16,7 @@ interface RawTopicLike {
   title?: unknown;
   subtitle?: unknown;
   tags?: unknown;
+  kind?: unknown;
 }
 
 interface RawDisciplineJson {
@@ -65,12 +66,31 @@ function normalizeText(value: string): string {
 }
 
 function countTopicKinds(topics: RawTopicLike[]) {
+  let themes = 0;
   let lectures = 0;
   let practices = 0;
   let labs = 0;
   let independent = 0;
+  let hasExplicitKinds = false;
 
   for (const topic of topics) {
+    if (typeof topic.kind === 'string' && topic.kind.trim().length > 0) {
+      hasExplicitKinds = true;
+      const k = topic.kind.trim().toLowerCase();
+      if (k === 'theme') {
+        themes += 1;
+      } else if (k === 'lecture') {
+        lectures += 1;
+      } else if (k === 'practice') {
+        practices += 1;
+      } else if (k === 'lab') {
+        labs += 1;
+      } else if (k === 'cheatsheet') {
+        // Cheatsheets live inside Tickets -> Extra Questions, not in lecture/theme counters
+      }
+      continue;
+    }
+
     const tags = Array.isArray(topic.tags)
       ? topic.tags.filter((t): t is string => typeof t === 'string')
       : [];
@@ -88,7 +108,7 @@ function countTopicKinds(topics: RawTopicLike[]) {
     }
   }
 
-  return {lectures, practices, labs, independent};
+  return {themes, lectures, practices, labs, independent, hasExplicitKinds};
 }
 
 function buildDisciplinesManifestCode(disciplinesDir: string): string {
@@ -145,7 +165,11 @@ function buildDisciplinesManifestCode(disciplinesDir: string): string {
     const rawStats = rawDisc.stats && typeof rawDisc.stats === 'object' ? rawDisc.stats : {};
 
     const stats = {
-      topics: asCount(rawStats.topics) ?? asCount(rawMeta.totalTopics) ?? topicsArr.length,
+      topics:
+        asCount(rawStats.topics) ??
+        (computedKinds.hasExplicitKinds && computedKinds.themes > 0
+          ? computedKinds.themes
+          : asCount(rawMeta.totalTopics) ?? topicsArr.length),
       lectures: asCount(rawStats.lectures) ?? computedKinds.lectures,
       practices: asCount(rawStats.practices) ?? computedKinds.practices,
       labs: asCount(rawStats.labs) ?? computedKinds.labs,
@@ -320,6 +344,7 @@ export default defineConfig(() => {
       },
     ],
     build: {
+      chunkSizeWarningLimit: 1000,
       sourcemap: false,
       rolldownOptions: {
         output: {

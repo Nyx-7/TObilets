@@ -238,3 +238,22 @@ test('inferTopicMaterialType matches Cyrillic short tags (СР, ЛР, ПР)', ()
   assert.equal(inferTopicMaterialType({ ...base, tags: ['ПР 11'] }), 'practice');
   assert.equal(inferTopicMaterialType({ ...base, tags: ['Лк 1'] }), 'lecture');
 });
+
+test('inferTopicMaterialType prioritizes explicit topic.kind values', () => {
+  const base = {
+    id: 'tk',
+    order: 1,
+    title: 'Материал',
+    subtitle: '',
+    category: 'Общая',
+    tags: [],
+    isPriority: false,
+    blocks: [],
+  };
+  assert.equal(inferTopicMaterialType({ ...base, kind: 'theme' }), 'theme');
+  assert.equal(inferTopicMaterialType({ ...base, kind: 'lecture' }), 'lecture');
+  assert.equal(inferTopicMaterialType({ ...base, kind: 'practice' }), 'practice');
+  assert.equal(inferTopicMaterialType({ ...base, kind: 'lab' }), 'lab');
+  assert.equal(inferTopicMaterialType({ ...base, kind: 'cheatsheet' }), 'cheatsheet');
+});
+

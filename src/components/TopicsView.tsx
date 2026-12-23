@@ -18,6 +18,7 @@ import type {
   ExamTopic,
   FontSizeOption,
   QuestionStatus,
+  TopicKind,
   TopicTypeFilter,
 } from '../types/exam';
 import {
@@ -36,8 +37,11 @@ import {
 import { ContentRenderer, HighlightedText } from './ContentRenderer';
 import { FontSizeControl } from './FontSizeControl';
 
+type TheoryMode = Exclude<TopicKind, 'cheatsheet'>;
+
 interface TopicsViewProps {
   data: ExamData;
+  disciplineId: string;
   disciplineCode: string;
   selectedTopicId: string | null;
   questionStatuses: Record<string, QuestionStatus>;
@@ -56,6 +60,13 @@ interface TopicsViewProps {
   onReadProgressChange?: (progress: number | null) => void;
 }
 
+const MODE_META: Array<{ id: TheoryMode; label: string; itemLabel: string }> = [
+  { id: 'theme', label: 'Темы', itemLabel: 'ТЕМА' },
+  { id: 'lecture', label: 'Лекции', itemLabel: 'ЛЕКЦИЯ' },
+  { id: 'practice', label: 'Практики', itemLabel: 'ПР' },
+  { id: 'lab', label: 'ЛР', itemLabel: 'ЛР' },
+];
+
 const BASE_TYPE_FILTERS: Array<{ id: TopicTypeFilter; label: string }> = [
   { id: 'all', label: 'Все' },
   { id: 'lecture', label: 'Лекции' },
@@ -64,8 +75,13 @@ const BASE_TYPE_FILTERS: Array<{ id: TopicTypeFilter; label: string }> = [
   { id: 'notes', label: 'Шпаргалки' },
 ];
 
+function isTheoryKind(kind: TopicKind | undefined): kind is TheoryMode {
+  return kind === 'theme' || kind === 'lecture' || kind === 'practice' || kind === 'lab';
+}
+
 export const TopicsView: React.FC<TopicsViewProps> = ({
   data,
+  disciplineId,
   disciplineCode,
   selectedTopicId,
   questionStatuses,
@@ -83,6 +99,40 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
   onRegisterScrollRef,
   onReadProgressChange,
 }) => {
+  // Determine available explicit kind modes (excluding cheatsheet t33)
+  const modeBuckets = useMemo(() => {
+    const counts: Record<TheoryMode, number> = {
+      theme: 0,
+      lecture: 0,
+      practice: 0,
+      lab: 0,
+    };
+    for (const t of data.topics) {
+      if (isTheoryKind(t.kind)) {
+        counts[t.kind] += 1;
+      }
+    }
+    return counts;
+  }, [data.topics]);
+
+  const availableModes = useMemo(
+    () => MODE_META.filter((m) => modeBuckets[m.id] > 0),
+    [modeBuckets],
+  );
+  const hasKindModes = availableModes.length > 0;
+
+  const defaultMode: TheoryMode = availableModes[0]?.id ?? 'theme';
+
+  const [activeMode, setActiveMode] = useState<TheoryMode>(() => {
+    if (selectedTopicId) {
+      const matched = data.topics.find((t) => t.id === selectedTopicId);
+      if (matched && isTheoryKind(matched.kind)) {
+        return matched.kind;
+      }
+    }
+    return defaultMode;
+  });
+
   const [typeFilter, setTypeFilter] = useState<TopicTypeFilter>('all');
   const [localQuery, setLocalQuery] = useState<string>('');
   const [collapsedCats, setCollapsedCats] = useState<Record<string, boolean>>({});
@@ -94,8 +144,35 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
       ? Boolean(selectedTopicId && window.location.pathname.includes('/topics/'))
       : false,
   );
+
   const readerPaneRef = useRef<HTMLElement>(null);
   const lastProgressRef = useRef<number | null>(null);
+  const listScrollMapRef = useRef<Map<string, number>>(new Map());
+  const prevMobileDetailRef = useRef<boolean>(mobileDetailOpen);
+  const scrollKey = hasKindModes ? `${disciplineId}:${activeMode}` : `${disciplineId}:all`;
+
+  // Reset mode on discipline switch
+  useEffect(() => {
+    setLocalQuery('');
+    setTypeFilter('all');
+    setCollapsedCats({});
+    const target = selectedTopicId ? data.topics.find((t) => t.id === selectedTopicId) : null;
+    if (target && isTheoryKind(target.kind)) {
+      setActiveMode(target.kind);
+    } else {
+      setActiveMode(defaultMode);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [disciplineId]);
+
+  // If external navigation selects a topic of a different kind, follow its mode
+  useEffect(() => {
+    if (!hasKindModes || !selectedTopicId) return;
+    const matched = data.topics.find((t) => t.id === selectedTopicId);
+    if (matched && isTheoryKind(matched.kind) && matched.kind !== activeMode) {
+      setActiveMode(matched.kind);
+    }
+  }, [hasKindModes, selectedTopicId, data.topics, activeMode]);
 
   useEffect(() => {
     onRegisterScrollRef?.(readerPaneRef);
@@ -106,10 +183,19 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
     [data.questions],
   );
 
-  // Gapless sequential numbering strictly following category display order (01..36)
+  // Topics visible in current mode (always hide cheatsheet t33 from Theory)
+  const modeTopics = useMemo(() => {
+    const visible = data.topics.filter((t) => t.kind !== 'cheatsheet');
+    if (!hasKindModes) {
+      return visible;
+    }
+    return visible.filter((t) => t.kind === activeMode);
+  }, [data.topics, hasKindModes, activeMode]);
+
+  // Gapless sequential numbering strictly following category display order for current mode
   const allGroupedTopics = useMemo(
-    () => groupTopicsByCategory(data.topics, data.categories),
-    [data.topics, data.categories],
+    () => groupTopicsByCategory(modeTopics, data.categories),
+    [modeTopics, data.categories],
   );
 
   const sequentialNumbers = useMemo(
@@ -118,8 +204,8 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
   );
 
   const hasIndependentTopics = useMemo(
-    () => data.topics.some((t) => matchesTopicType(t, 'independent')),
-    [data.topics],
+    () => !hasKindModes && modeTopics.some((t) => matchesTopicType(t, 'independent')),
+    [hasKindModes, modeTopics],
   );
 
   const typeFilters = useMemo(() => {
@@ -136,7 +222,9 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
   }, [hasIndependentTopics]);
 
   const filteredTopics = useMemo(() => {
-    const base = filterTopics(data.topics, { category: 'all', typeFilter });
+    const base = hasKindModes
+      ? modeTopics
+      : filterTopics(modeTopics, { category: 'all', typeFilter });
     const q = localQuery.trim().toLowerCase();
     if (!q) return base;
     return base.filter(
@@ -145,7 +233,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
         t.subtitle.toLowerCase().includes(q) ||
         t.tags.some((tag) => tag.toLowerCase().includes(q)),
     );
-  }, [data.topics, typeFilter, localQuery]);
+  }, [hasKindModes, modeTopics, typeFilter, localQuery]);
 
   const groupedTopics = useMemo(
     () => groupTopicsByCategory(filteredTopics, data.categories),
@@ -177,6 +265,9 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
   useEffect(() => {
     if (selectedTopicId && selectedTopicId !== lastSelectedRef.current) {
       if (window.innerWidth < 1024) {
+        if (!mobileDetailOpen) {
+          listScrollMapRef.current.set(scrollKey, window.scrollY);
+        }
         setMobileDetailOpen(true);
       }
       lastSelectedRef.current = selectedTopicId;
@@ -184,22 +275,43 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
       setMobileDetailOpen(false);
       lastSelectedRef.current = null;
     }
-  }, [selectedTopicId]);
+  }, [selectedTopicId, mobileDetailOpen, scrollKey]);
+
+  // Restore saved mobile list scroll position when returning from reader (button OR popstate)
+  useEffect(() => {
+    const wasDetail = prevMobileDetailRef.current;
+    prevMobileDetailRef.current = mobileDetailOpen;
+    if (typeof window === 'undefined' || window.innerWidth >= 1024) return;
+    if (wasDetail && !mobileDetailOpen) {
+      const savedY = listScrollMapRef.current.get(scrollKey) ?? 0;
+      const frame = requestAnimationFrame(() => {
+        window.scrollTo({ top: savedY, behavior: 'auto' });
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [mobileDetailOpen, scrollKey]);
 
   // Always keep a topic open on desktop (lg+) matching Tickets workspace
   useEffect(() => {
     if (orderedAllTopics.length === 0) return;
-    if (!selectedTopicId && typeof window !== 'undefined' && window.innerWidth >= 1024) {
+    if (typeof window === 'undefined' || window.innerWidth < 1024) return;
+    const isInMode = selectedTopicId && orderedAllTopics.some((t) => t.id === selectedTopicId);
+    if (!selectedTopicId || !isInMode) {
       onSelectTopic(orderedAllTopics[0].id);
     }
   }, [orderedAllTopics, selectedTopicId, onSelectTopic]);
 
   const activeTopic: ExamTopic | null = useMemo(() => {
     if (selectedTopicId) {
-      return data.topics.find((t) => t.id === selectedTopicId) ?? orderedAllTopics[0] ?? null;
+      return (
+        modeTopics.find((t) => t.id === selectedTopicId) ??
+        data.topics.find((t) => t.id === selectedTopicId && t.kind !== 'cheatsheet') ??
+        orderedAllTopics[0] ??
+        null
+      );
     }
     return orderedAllTopics[0] ?? null;
-  }, [selectedTopicId, data.topics, orderedAllTopics]);
+  }, [selectedTopicId, modeTopics, data.topics, orderedAllTopics]);
 
   const activeIndex = useMemo(() => {
     if (!activeTopic) return -1;
@@ -224,13 +336,16 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
     [activeTopic],
   );
 
-  // Reset scroll + TOC state on topic change
+  // Reset scroll + TOC state on topic change (only when actually reading, never on mobile list return)
   useEffect(() => {
     setMobileTocOpen(false);
     setActiveHeadingId(tocItems[0]?.id ?? null);
-    if (typeof window !== 'undefined') {
+    if (typeof window === 'undefined') return;
+    const isMobileList = window.innerWidth < 1024 && !mobileDetailOpen;
+    if (!isMobileList && activeTopic) {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTopic?.id]);
 
   // Track reading progress + active TOC heading on scroll
@@ -265,7 +380,12 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
             : 0;
 
       const prev = lastProgressRef.current;
-      if (prev === null || Math.abs(value - prev) > 0.002 || (value === 0 && prev !== 0) || (value === 1 && prev !== 1)) {
+      if (
+        prev === null ||
+        Math.abs(value - prev) > 0.002 ||
+        (value === 0 && prev !== 0) ||
+        (value === 1 && prev !== 1)
+      ) {
         lastProgressRef.current = value;
         setReadProgress(value);
         onReadProgressChange?.(value);
@@ -317,11 +437,43 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
   };
 
   const handleOpenTopic = (topicId: string) => {
+    if (typeof window !== 'undefined' && window.innerWidth < 1024 && !mobileDetailOpen) {
+      listScrollMapRef.current.set(scrollKey, window.scrollY);
+    }
     onSelectTopic(topicId);
     if (highlightQuery) onClearHighlight();
-    if (window.innerWidth < 1024) {
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
       setMobileDetailOpen(true);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  };
+
+  const handleBackToList = () => {
+    setMobileDetailOpen(false);
+    onSelectTopic(null);
+  };
+
+  const handleSwitchMode = (nextMode: TheoryMode) => {
+    if (nextMode === activeMode) return;
+    if (typeof window !== 'undefined' && window.innerWidth < 1024 && !mobileDetailOpen) {
+      listScrollMapRef.current.set(scrollKey, window.scrollY);
+    }
+    setActiveMode(nextMode);
+    setLocalQuery('');
+    setCollapsedCats({});
+    const nextTopics = data.topics.filter((t) => t.kind === nextMode);
+    const nextGrouped = groupTopicsByCategory(nextTopics, data.categories);
+    const firstTopic = nextGrouped[0]?.topics[0] ?? nextTopics[0] ?? null;
+
+    if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
+      onSelectTopic(firstTopic ? firstTopic.id : null);
+    } else {
+      onSelectTopic(null);
+      const nextKey = `${disciplineId}:${nextMode}`;
+      const savedY = listScrollMapRef.current.get(nextKey) ?? 0;
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: savedY, behavior: 'auto' });
+      });
     }
   };
 
@@ -330,10 +482,14 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
     setLocalQuery('');
   };
 
-  const hasFilters = typeFilter !== 'all' || localQuery.trim().length > 0;
+  const currentModeMeta =
+    MODE_META.find((m) => m.id === activeMode) ?? MODE_META[0];
+  const hasFilters = (!hasKindModes && typeFilter !== 'all') || localQuery.trim().length > 0;
   const backlinks = activeTopic ? backlinksMap.get(activeTopic.id) ?? [] : [];
   const activeSeqNum = activeTopic ? sequentialNumbers.get(activeTopic.id) ?? activeTopic.order : 1;
   const cleanedSubtitle = activeTopic ? cleanTopicSubtitle(activeTopic.subtitle) : '';
+  const itemBadgePrefix = hasKindModes ? currentModeMeta.itemLabel : 'ТЕМА';
+  const modeDisplayLabel = hasKindModes ? currentModeMeta.label : 'Темы';
 
   return (
     <section
@@ -372,6 +528,36 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
             <span className="text-[#E4E4E7]">Теория</span>
           </nav>
 
+          {/* Mode switcher: Темы | Лекции | Практики | ЛР */}
+          {hasKindModes && availableModes.length > 1 && (
+            <div
+              role="tablist"
+              aria-label="Разделы теории"
+              className="grid gap-1 rounded-lg border border-white/[0.09] bg-white/[0.03] p-0.5"
+              style={{ gridTemplateColumns: `repeat(${availableModes.length}, minmax(0, 1fr))` }}
+            >
+              {availableModes.map((mode) => {
+                const isActive = activeMode === mode.id;
+                return (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => handleSwitchMode(mode.id)}
+                    className={`inline-flex min-h-[34px] items-center justify-center gap-1 rounded-md px-1.5 text-[11px] font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 sm:text-xs ${
+                      isActive
+                        ? 'bg-white/[0.12] text-[#FAFAFA] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                        : 'text-[#A1A1AA] hover:bg-white/[0.04] hover:text-[#FAFAFA]'
+                    }`}
+                  >
+                    <span>{mode.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {/* Compact search input */}
           <div className="flex items-center gap-1.5">
             <div className="relative min-w-0 flex-1">
@@ -401,44 +587,46 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
             )}
           </div>
 
-          {/* Single-row filter chips with smooth horizontal scroll + right fade mask */}
-          <div className="relative">
-            <div
-              role="group"
-              aria-label="Фильтр по типу материала"
-              className="no-scrollbar flex items-center gap-1 overflow-x-auto pr-7"
-            >
-              {typeFilters.map((tf) => {
-                const active = typeFilter === tf.id;
-                return (
-                  <button
-                    key={tf.id}
-                    type="button"
-                    onClick={() => setTypeFilter(tf.id)}
-                    aria-pressed={active}
-                    className={`min-h-[32px] shrink-0 rounded-md border px-2.5 text-[11px] font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
-                      active
-                        ? 'border-white/[0.20] bg-white/[0.11] text-[#FAFAFA]'
-                        : 'border-white/[0.07] bg-white/[0.02] text-[#A1A1AA] hover:border-white/[0.15] hover:text-[#FAFAFA]'
-                    }`}
-                  >
-                    {tf.label}
-                  </button>
-                );
-              })}
+          {/* Fallback filter chips only when dataset has no explicit topic.kind */}
+          {!hasKindModes && (
+            <div className="relative">
+              <div
+                role="group"
+                aria-label="Фильтр по типу материала"
+                className="no-scrollbar flex items-center gap-1 overflow-x-auto pr-7"
+              >
+                {typeFilters.map((tf) => {
+                  const active = typeFilter === tf.id;
+                  return (
+                    <button
+                      key={tf.id}
+                      type="button"
+                      onClick={() => setTypeFilter(tf.id)}
+                      aria-pressed={active}
+                      className={`min-h-[32px] shrink-0 rounded-md border px-2.5 text-[11px] font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
+                        active
+                          ? 'border-white/[0.20] bg-white/[0.11] text-[#FAFAFA]'
+                          : 'border-white/[0.07] bg-white/[0.02] text-[#A1A1AA] hover:border-white/[0.15] hover:text-[#FAFAFA]'
+                      }`}
+                    >
+                      {tf.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 right-0 bottom-0 w-7 bg-gradient-to-l from-[#0A0A0D] to-transparent"
+              />
             </div>
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute top-0 right-0 bottom-0 w-7 bg-gradient-to-l from-[#0A0A0D] to-transparent"
-            />
-          </div>
+          )}
         </div>
 
-        {/* Collapsible category tree with clean dense rows (01..36, zero gaps) */}
+        {/* Collapsible category tree with clean dense rows (01..N, zero gaps) */}
         <div className="space-scroll flex-1 overflow-y-auto pb-24 lg:pb-6">
           {groupedTopics.length === 0 ? (
             <div className="px-5 py-12 text-center">
-              <p className="text-sm font-medium text-[#FAFAFA]">Подходящих тем не найдено</p>
+              <p className="text-sm font-medium text-[#FAFAFA]">Подходящих материалов не найдено</p>
               <button
                 type="button"
                 onClick={resetFilters}
@@ -510,24 +698,26 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                                   >
                                     {topic.title}
                                   </span>
-                                  <span className="mt-1.5 flex flex-wrap items-center gap-1">
-                                    {topic.tags.slice(0, 2).map((tag) => (
-                                      <span
-                                        key={tag}
-                                        className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${getTagBadgeClass(
-                                          classifyTopicTag(tag),
-                                        )}`}
-                                      >
-                                        {tag}
-                                      </span>
-                                    ))}
-                                    {topic.isPriority && (
-                                      <Star
-                                        className="ml-0.5 h-3 w-3 fill-[#EAB308] text-[#EAB308]"
-                                        aria-label="Приоритетная тема"
-                                      />
-                                    )}
-                                  </span>
+                                  {(topic.tags.length > 0 || topic.isPriority) && (
+                                    <span className="mt-1.5 flex flex-wrap items-center gap-1">
+                                      {topic.tags.slice(0, 2).map((tag) => (
+                                        <span
+                                          key={tag}
+                                          className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${getTagBadgeClass(
+                                            classifyTopicTag(tag),
+                                          )}`}
+                                        >
+                                          {tag}
+                                        </span>
+                                      ))}
+                                      {topic.isPriority && (
+                                        <Star
+                                          className="ml-0.5 h-3 w-3 fill-[#EAB308] text-[#EAB308]"
+                                          aria-label="Приоритетная тема"
+                                        />
+                                      )}
+                                    </span>
+                                  )}
                                 </span>
                               </button>
                             </li>
@@ -546,23 +736,20 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
       {/* Center Document Reader */}
       <article
         ref={readerPaneRef}
-        aria-label={activeTopic ? `Тема: ${activeTopic.title}` : 'Чтение темы'}
+        aria-label={activeTopic ? `${modeDisplayLabel}: ${activeTopic.title}` : 'Чтение материала'}
         className={`${
-          mobileDetailOpen ? 'block' : 'hidden lg:block'
-        } min-w-0 flex-1 pb-24 lg:pb-16`}
+          mobileDetailOpen ? 'flex flex-col' : 'hidden lg:block'
+        } min-w-0 flex-1 pb-4 lg:pb-16`}
       >
-        {/* Mobile sticky reader bar (flush directly under 52px/56px header) */}
+        {/* Mobile sticky reader top bar (flush directly under 52px/56px header) */}
         <div className="obs-header-glass sticky top-[52px] z-20 flex items-center justify-between gap-2 border-b border-white/[0.08] px-3 py-1.5 md:top-[56px] lg:hidden">
           <button
             type="button"
-            onClick={() => {
-              setMobileDetailOpen(false);
-              onSelectTopic(null);
-            }}
+            onClick={handleBackToList}
             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-2 text-sm font-medium text-[#FAFAFA] active:scale-[0.97]"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>К темам</span>
+            <span>{modeDisplayLabel}</span>
           </button>
 
           <FontSizeControl
@@ -573,10 +760,10 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
           />
         </div>
 
-        <div className="mx-auto w-full max-w-4xl px-4 pt-5 sm:px-7 lg:px-10 lg:pt-7">
+        <div className="mx-auto w-full max-w-4xl flex-1 px-4 pt-5 pb-28 sm:px-7 lg:px-10 lg:pt-7 lg:pb-0">
           {!activeTopic ? (
             <div className="py-20 text-center">
-              <p className="text-sm text-[#A1A1AA]">Выберите тему из списка слева.</p>
+              <p className="text-sm text-[#A1A1AA]">Выберите материал из списка слева.</p>
             </div>
           ) : (
             <>
@@ -604,18 +791,15 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                   <span className="text-white/20">/</span>
                   <button
                     type="button"
-                    onClick={() => {
-                      setMobileDetailOpen(false);
-                      onSelectTopic(null);
-                    }}
+                    onClick={handleBackToList}
                     className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4 lg:hidden"
                   >
-                    Теория
+                    {modeDisplayLabel}
                   </button>
-                  <span className="hidden lg:inline">Теория</span>
+                  <span className="hidden lg:inline">{modeDisplayLabel}</span>
                   <span className="text-white/20">/</span>
                   <span className="font-mono text-[#E4E4E7] tabular-nums">
-                    Тема {String(activeSeqNum).padStart(2, '0')}
+                    №{String(activeSeqNum).padStart(2, '0')}
                   </span>
                 </nav>
 
@@ -671,7 +855,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
               <header className="border-b border-white/[0.08] pb-5">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="font-mono font-semibold text-[#FAFAFA] tabular-nums">
-                    ТЕМА {String(activeSeqNum).padStart(2, '0')}
+                    {itemBadgePrefix} {String(activeSeqNum).padStart(2, '0')}
                   </span>
                   <span aria-hidden="true" className="text-white/20">
                     /
@@ -693,18 +877,20 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                   <p className="mt-2 text-sm text-[#A1A1AA]">{cleanedSubtitle}</p>
                 )}
 
-                <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
-                  {activeTopic.tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className={`rounded-md px-2 py-0.5 text-xs font-medium ${getTagBadgeClass(
-                        classifyTopicTag(tag),
-                      )}`}
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
+                {activeTopic.tags.length > 0 && (
+                  <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
+                    {activeTopic.tags.map((tag) => (
+                      <span
+                        key={tag}
+                        className={`rounded-md px-2 py-0.5 text-xs font-medium ${getTagBadgeClass(
+                          classifyTopicTag(tag),
+                        )}`}
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
 
                 {/* Inline related tickets below 2xl (2xl uses right rail) */}
                 {backlinks.length > 0 && (
@@ -792,8 +978,8 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                 />
               </div>
 
-              {/* Prev / Next Topic pagination */}
-              <footer className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-6">
+              {/* Desktop Prev / Next pagination */}
+              <footer className="mt-12 hidden flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-6 lg:flex">
                 <button
                   type="button"
                   disabled={!prevTopic}
@@ -801,7 +987,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                   className="inline-flex min-h-[42px] items-center gap-2 rounded-md border border-white/[0.11] bg-white/[0.04] px-4 py-2 text-xs font-medium text-[#D4D4D8] transition-colors hover:border-white/[0.20] hover:bg-white/[0.08] hover:text-[#FAFAFA] disabled:cursor-not-allowed disabled:opacity-35 sm:text-sm"
                 >
                   <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Предыдущая тема</span>
+                  <span>Предыдущий</span>
                 </button>
 
                 <button
@@ -810,13 +996,42 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                   onClick={() => nextTopic && handleOpenTopic(nextTopic.id)}
                   className="inline-flex min-h-[42px] items-center gap-2 rounded-md bg-[#FAFAFA] px-4 py-2 text-xs font-medium text-[#09090B] transition-colors hover:bg-[#E4E4E7] disabled:cursor-not-allowed disabled:opacity-35 sm:text-sm"
                 >
-                  <span>Следующая тема</span>
+                  <span>Следующий</span>
                   <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                 </button>
               </footer>
             </>
           )}
         </div>
+
+        {/* Mobile sticky Prev / Next bar perched cleanly above bottom dock */}
+        {activeTopic && (prevTopic || nextTopic) && (
+          <div className="obs-header-glass sticky bottom-[58px] z-20 flex items-center justify-between gap-2 border-t border-white/[0.08] px-3 py-2 lg:hidden">
+            <button
+              type="button"
+              disabled={!prevTopic}
+              onClick={() => prevTopic && handleOpenTopic(prevTopic.id)}
+              className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/[0.11] bg-white/[0.04] px-3 text-xs font-medium text-[#D4D4D8] transition-colors hover:bg-white/[0.09] hover:text-[#FAFAFA] disabled:opacity-35 active:scale-[0.98]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Пред.</span>
+            </button>
+
+            <span className="shrink-0 px-2 font-mono text-[11px] text-[#71717A] tabular-nums">
+              {String(activeIndex + 1).padStart(2, '0')} / {String(navList.length).padStart(2, '0')}
+            </span>
+
+            <button
+              type="button"
+              disabled={!nextTopic}
+              onClick={() => nextTopic && handleOpenTopic(nextTopic.id)}
+              className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#FAFAFA] px-3 text-xs font-medium text-[#09090B] transition-colors hover:bg-[#E4E4E7] disabled:opacity-35 active:scale-[0.98]"
+            >
+              <span>След.</span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </article>
 
       {/* Right Context Rail on 2K (2xl:, 300px) - hidden in Focus Mode */}

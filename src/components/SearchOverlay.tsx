@@ -9,6 +9,7 @@ import {
   HelpCircle,
   History,
   Search,
+  Star,
   X,
 } from 'lucide-react';
 import type { DisciplineMeta, DisciplineSection } from '../types/exam';
@@ -47,10 +48,12 @@ interface SearchOverlayProps {
 
 const TYPE_FILTERS: Array<{ id: SearchTypeFilter; label: string }> = [
   { id: 'all', label: 'Всё' },
+  { id: 'theme', label: 'Темы' },
   { id: 'lecture', label: 'Лекции' },
-  { id: 'practice', label: 'Практики' },
-  { id: 'lab', label: 'Лабораторные' },
-  { id: 'independent', label: 'Самостоятельные' },
+  { id: 'practice', label: 'ПР' },
+  { id: 'lab', label: 'ЛР' },
+  { id: 'independent', label: 'СР' },
+  { id: 'cheatsheet', label: 'Шпаргалки' },
   { id: 'ticket', label: 'Билеты' },
 ];
 
@@ -70,8 +73,11 @@ const MaterialIcon: React.FC<{
       return <FlaskConical className={className} aria-hidden="true" />;
     case 'independent':
       return <HelpCircle className={className} aria-hidden="true" />;
+    case 'cheatsheet':
+      return <Star className={className} aria-hidden="true" />;
     case 'ticket':
       return <FileText className={className} aria-hidden="true" />;
+    case 'theme':
     case 'lecture':
     default:
       return <OpenBookIcon active={active} className={className} aria-hidden={true} />;

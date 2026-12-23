@@ -29,9 +29,8 @@ import { Header } from './components/Header';
 import { Navigation } from './components/Navigation';
 import { HomeView } from './components/HomeView';
 import { DisciplinesView } from './components/DisciplinesView';
-import { QuestionsView } from './components/QuestionsView';
+import { QuestionsView, type TicketsSubTab } from './components/QuestionsView';
 import { TopicsView } from './components/TopicsView';
-import { PriorityView } from './components/PriorityView';
 import { SearchOverlay } from './components/SearchOverlay';
 import { RandomQuizModal } from './components/RandomQuizModal';
 import { SyncModal } from './components/SyncModal';
@@ -142,18 +141,22 @@ export default function App() {
 
   const availableTabs = useMemo(() => {
     const topics = activeData
-      ? activeData.topics.length > 0
+      ? activeData.topics.some((t) => t.kind !== 'cheatsheet')
       : (activeDiscipline.stats.topics ?? 0) > 0;
     const questions = activeData
-      ? activeData.questions.length > 0
+      ? activeData.questions.length > 0 ||
+        activeFlashcards.length > 0 ||
+        Boolean(getCheatSheetTopic(activeData.topics))
       : (activeDiscipline.stats.questions ?? 0) > 0;
-    const priority =
-      activeDisciplineId === 'mdk-01-01'
-        ? true
-        : activeFlashcards.length > 0 ||
-          (activeData ? Boolean(getCheatSheetTopic(activeData.topics)) : false);
-    return { topics, questions, priority };
-  }, [activeData, activeDiscipline, activeDisciplineId, activeFlashcards.length]);
+    return { topics, questions, priority: false };
+  }, [activeData, activeDiscipline, activeFlashcards.length]);
+
+  const headerTopicCount = useMemo(() => {
+    if (!activeData) return activeDiscipline.stats.topics ?? 0;
+    const themeCount = activeData.topics.filter((t) => t.kind === 'theme').length;
+    if (themeCount > 0) return themeCount;
+    return activeData.topics.filter((t) => t.kind !== 'cheatsheet').length;
+  }, [activeData, activeDiscipline.stats.topics]);
 
   const {
     questionStatuses,
@@ -198,6 +201,7 @@ export default function App() {
   });
 
   const [highlightQuery, setHighlightQuery] = useState<string>('');
+  const [ticketsInitialSubTab, setTicketsInitialSubTab] = useState<TicketsSubTab | null>(null);
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
   const [quizOpen, setQuizOpen] = useState<boolean>(false);
   const [syncOpen, setSyncOpen] = useState<boolean>(false);
@@ -314,30 +318,44 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  // Redirect legacy /d/:id/priority to Tickets -> Extra Questions sub-tab
+  useEffect(() => {
+    if (route.page !== 'discipline' || route.section !== 'priority') {
+      return;
+    }
+    setTicketsInitialSubTab('priority');
+    navigate(
+      {
+        page: 'discipline',
+        disciplineId: route.disciplineId ?? activeDisciplineId,
+        section: 'tickets',
+        itemId: null,
+      },
+      { replace: true },
+    );
+  }, [route, activeDisciplineId, navigate]);
+
   // Redirect away from empty sections once active discipline data is loaded
   useEffect(() => {
     if (route.page !== 'discipline' || !activeData || route.disciplineId !== activeDisciplineId) {
       return;
     }
+    if (route.section === 'priority') return;
     const sectionUnavailable =
       (route.section === 'topics' && !availableTabs.topics) ||
-      (route.section === 'tickets' && !availableTabs.questions) ||
-      (route.section === 'priority' && !availableTabs.priority);
+      (route.section === 'tickets' && !availableTabs.questions);
     if (!sectionUnavailable) return;
 
     const preferred = getDisciplineDefaultSection(activeDiscipline);
     const fallbackSection: DisciplineSection =
       (preferred === 'topics' && availableTabs.topics) ||
-      (preferred === 'tickets' && availableTabs.questions) ||
-      (preferred === 'priority' && availableTabs.priority)
+      (preferred === 'tickets' && availableTabs.questions)
         ? preferred
         : availableTabs.questions
           ? 'tickets'
           : availableTabs.topics
             ? 'topics'
-            : availableTabs.priority
-              ? 'priority'
-              : 'tickets';
+            : 'tickets';
 
     if (fallbackSection !== route.section) {
       navigate(
@@ -403,9 +421,7 @@ export default function App() {
         ? 'disciplines'
         : route.section === 'topics'
           ? 'topics'
-          : route.section === 'priority'
-            ? 'priority'
-            : 'questions';
+          : 'questions';
 
   const counts = useMemo(() => {
     if (activeData) {
@@ -507,14 +523,23 @@ export default function App() {
       } else if (tab === 'disciplines') {
         navigate({ page: 'disciplines', disciplineId: null, section: null, itemId: null });
       } else {
-        const section: DisciplineSection =
-          tab === 'topics' ? 'topics' : tab === 'priority' ? 'priority' : 'tickets';
-        navigate({
-          page: 'discipline',
-          disciplineId: activeDisciplineId,
-          section,
-          itemId: null,
-        });
+        if (tab === 'priority') {
+          setTicketsInitialSubTab('priority');
+          navigate({
+            page: 'discipline',
+            disciplineId: activeDisciplineId,
+            section: 'tickets',
+            itemId: null,
+          });
+        } else {
+          const section: DisciplineSection = tab === 'topics' ? 'topics' : 'tickets';
+          navigate({
+            page: 'discipline',
+            disciplineId: activeDisciplineId,
+            section,
+            itemId: null,
+          });
+        }
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
@@ -552,12 +577,27 @@ export default function App() {
       query: string,
     ) => {
       setHighlightQuery(query);
-      navigate({
-        page: 'discipline',
-        disciplineId,
-        section: kind === 'question' ? 'tickets' : 'topics',
-        itemId,
-      });
+      const targetDataset = datasetsRef.current[disciplineId];
+      const matchedTopic =
+        kind === 'topic' && targetDataset
+          ? targetDataset.topics.find((t) => t.id === itemId)
+          : undefined;
+      if (matchedTopic && (matchedTopic.kind === 'cheatsheet' || matchedTopic.id === 't33')) {
+        setTicketsInitialSubTab('priority');
+        navigate({
+          page: 'discipline',
+          disciplineId,
+          section: 'tickets',
+          itemId: null,
+        });
+      } else {
+        navigate({
+          page: 'discipline',
+          disciplineId,
+          section: kind === 'question' ? 'tickets' : 'topics',
+          itemId,
+        });
+      }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
     [navigate],
@@ -710,10 +750,9 @@ export default function App() {
     [handleOpenQuestion],
   );
 
-  const handleOpenTopicDirect = useCallback(
-    (topicId: string) => handleOpenTopic(topicId),
-    [handleOpenTopic],
-  );
+  const consumeTicketsInitialSubTab = useCallback(() => {
+    setTicketsInitialSubTab(null);
+  }, []);
 
   const handleDismissAppToast = useCallback(() => {
     if (appUpdatedToast) {
@@ -780,7 +819,7 @@ export default function App() {
         onOpenCatalog={handleOpenCatalog}
         onSelectTab={handleTabChange}
         totalQuestions={counts.total}
-        totalTopics={activeData?.topics.length ?? activeDiscipline.stats.topics ?? 0}
+        totalTopics={headerTopicCount}
         availableTabs={availableTabs}
         syncId={syncId}
         syncState={syncState}
@@ -828,8 +867,14 @@ export default function App() {
           (activeData ? (
             <QuestionsView
               data={activeData}
+              disciplineId={activeDisciplineId}
               disciplineCode={activeDiscipline.code}
               selectedQuestionId={route.itemId}
+              flashcards={activeFlashcards}
+              masteredSet={masteredFlashcardSet}
+              onSetFlashcardMastered={setFlashcardMastered}
+              initialSubTab={ticketsInitialSubTab}
+              onInitialSubTabConsumed={consumeTicketsInitialSubTab}
               onGoHome={handleGoHome}
               onGoDisciplineRoot={handleGoDisciplineRoot}
               onSelectQuestion={handleSelectQuestion}
@@ -857,6 +902,7 @@ export default function App() {
           (activeData ? (
             <TopicsView
               data={activeData}
+              disciplineId={activeDisciplineId}
               disciplineCode={activeDiscipline.code}
               selectedTopicId={route.itemId}
               questionStatuses={questionStatuses}
@@ -873,26 +919,6 @@ export default function App() {
               onClearHighlight={clearHighlight}
               onRegisterScrollRef={handleRegisterScrollRef}
               onReadProgressChange={setReadingProgress}
-            />
-          ) : (
-            loadingFallback
-          ))}
-
-        {activeTab === 'priority' &&
-          (activeData ? (
-            <PriorityView
-              data={activeData}
-              disciplineId={activeDisciplineId}
-              disciplineCode={activeDiscipline.code}
-              flashcards={activeFlashcards}
-              onGoHome={handleGoHome}
-              onGoDisciplineRoot={handleGoDisciplineRoot}
-              masteredSet={masteredFlashcardSet}
-              onSetFlashcardMastered={setFlashcardMastered}
-              onOpenTopic={handleOpenTopicDirect}
-              fontSize={fontSize}
-              onDecreaseFont={decreaseFontSize}
-              onIncreaseFont={increaseFontSize}
             />
           ) : (
             loadingFallback

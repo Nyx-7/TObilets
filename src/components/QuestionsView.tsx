@@ -8,14 +8,18 @@ import {
   Maximize2,
   Minimize2,
   RotateCcw,
+  Shield,
   Star,
+  Truck,
   X,
+  Zap,
 } from 'lucide-react';
 import { APP_NAME } from '../config/brand';
 import type {
   ExamData,
   ExamQuestion,
   ExamTopic,
+  Flashcard,
   FontSizeOption,
   LearnStatusFilter,
   QuestionStatus,
@@ -27,17 +31,27 @@ import {
   extractTopicToc,
   filterQuestions,
   formatQuestionNumber,
+  getCheatSheetTopic,
   getQuestionStatus,
   getTagBadgeClass,
 } from '../utils/examHelpers';
 import { ContentRenderer, HighlightedText } from './ContentRenderer';
+import { FlashcardsTrainer } from './FlashcardsTrainer';
 import { FontSizeControl } from './FontSizeControl';
 import { StatusToggle } from './StatusToggle';
 
+export type TicketsSubTab = 'all' | 'priority' | 'cards';
+
 interface QuestionsViewProps {
   data: ExamData;
+  disciplineId: string;
   disciplineCode: string;
   selectedQuestionId: string | null;
+  flashcards: Flashcard[];
+  masteredSet: Set<string>;
+  onSetFlashcardMastered: (id: string, mastered: boolean) => void;
+  initialSubTab?: TicketsSubTab | null;
+  onInitialSubTabConsumed?: () => void;
   onGoHome: () => void;
   onGoDisciplineRoot: () => void;
   onSelectQuestion: (id: string | null) => void;
@@ -58,6 +72,52 @@ interface QuestionsViewProps {
   onReadProgressChange?: (progress: number | null) => void;
 }
 
+interface OverviewBlockConfig {
+  id: string;
+  title: string;
+  thesis: string;
+  topicIds: string[];
+  icon: React.FC<{ className?: string; 'aria-hidden'?: boolean }>;
+}
+
+const OVERVIEW_BLOCKS: OverviewBlockConfig[] = [
+  {
+    id: 'transformers',
+    title: 'Трансформаторы (ТТ, ТН, силовые + ЛР №2)',
+    thesis:
+      'ТТ - режим КЗ, нельзя размыкать; ТН - режим ХХ, нельзя замыкать. Проверка коэффициента трансформации - строго одновременно двумя вольтметрами >=0,5.',
+    topicIds: ['t10a', 't10b', 't12', 't18', 'lr02'],
+    icon: Zap,
+  },
+  {
+    id: 'ppe',
+    title: 'СИЗ до 1000 В и свыше 1000 В',
+    thesis:
+      'Ловушка: перчатки до 1 кВ - основное СИЗ, выше 1 кВ - дополнительное; сроки испытаний: 6 / 12 / 24 / 36 мес.',
+    topicIds: ['t30b', 't30'],
+    icon: Shield,
+  },
+  {
+    id: 'rigging',
+    title: 'Практическая работа №11 (Такелаж и стропы)',
+    thesis:
+      'Грузы >60 кг, промышленный такелаж 50-1100 т, оптимальные углы 60-90° / α <= 45°, запасы прочности K = 5 / 6 / 7.',
+    topicIds: ['t31'],
+    icon: Truck,
+  },
+];
+
+const TOPIC_SHORT_LABELS: Record<string, string> = {
+  t10a: 'ТТ (Лк 12)',
+  t10b: 'ТН (Лк 13)',
+  t12: 'Изоляция',
+  t18: 'ТО трансформаторов',
+  lr02: 'ЛР №2',
+  t30b: 'СИЗ',
+  t30: 'ОТМ и ПР №10',
+  t31: 'ПР №11 (Такелаж)',
+};
+
 const STATUS_FILTER_OPTIONS: Array<{ id: LearnStatusFilter; label: string }> = [
   { id: 'all', label: 'Все' },
   { id: 'none', label: 'Новые' },
@@ -73,8 +133,14 @@ const THREE_STATE_OPTIONS: Array<{ id: QuestionStatus; label: string; short: str
 
 export const QuestionsView: React.FC<QuestionsViewProps> = ({
   data,
+  disciplineId,
   disciplineCode,
   selectedQuestionId,
+  flashcards,
+  masteredSet,
+  onSetFlashcardMastered,
+  initialSubTab = null,
+  onInitialSubTabConsumed,
   onGoHome,
   onGoDisciplineRoot,
   onSelectQuestion,
@@ -94,15 +160,79 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   onRegisterScrollRef,
   onReadProgressChange,
 }) => {
+  const [subTab, setSubTab] = useState<TicketsSubTab>(() => initialSubTab ?? 'all');
   const [category, setCategory] = useState<string>('all');
   const [priorityOnly, setPriorityOnly] = useState<boolean>(false);
   const [statusFilter, setStatusFilter] = useState<LearnStatusFilter>('all');
   const [mobileDetailOpen, setMobileDetailOpen] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? Boolean(selectedQuestionId && window.location.pathname.includes('/tickets/')) : false,
+    typeof window !== 'undefined'
+      ? Boolean(selectedQuestionId && window.location.pathname.includes('/tickets/'))
+      : false,
   );
   const [activeTopicFilter, setActiveTopicFilter] = useState<string>('all');
   const [readProgress, setReadProgress] = useState<number>(0);
+
   const readerPaneRef = useRef<HTMLDivElement>(null);
+  const lastProgressRef = useRef<number | null>(null);
+  const listScrollMapRef = useRef<Map<string, number>>(new Map());
+  const prevMobileDetailRef = useRef<boolean>(mobileDetailOpen);
+  const scrollKey = `${disciplineId}:${subTab}`;
+
+  const isMdk = disciplineId === 'mdk-01-01';
+  const cheatSheetTopic = useMemo(() => getCheatSheetTopic(data.topics), [data.topics]);
+  const priorityQuestions = useMemo(
+    () => data.questions.filter((q) => q.isPriority),
+    [data.questions],
+  );
+  const hasPrioritySubTab = isMdk || priorityQuestions.length > 0 || Boolean(cheatSheetTopic);
+  const hasCardsSubTab = flashcards.length > 0;
+  const showSubTabs = hasPrioritySubTab || hasCardsSubTab;
+
+  const availableSubTabs = useMemo(() => {
+    const list: Array<{ id: TicketsSubTab; label: string }> = [
+      { id: 'all', label: 'Все' },
+    ];
+    if (hasPrioritySubTab) {
+      list.push({ id: 'priority', label: 'Доп. вопросы' });
+    }
+    if (hasCardsSubTab) {
+      list.push({ id: 'cards', label: 'Карточки' });
+    }
+    return list;
+  }, [hasPrioritySubTab, hasCardsSubTab]);
+
+  // Reset sub-tab & filters when discipline changes
+  useEffect(() => {
+    setCategory('all');
+    setPriorityOnly(false);
+    setStatusFilter('all');
+    if (initialSubTab) {
+      setSubTab(initialSubTab);
+      onInitialSubTabConsumed?.();
+    } else {
+      setSubTab('all');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [disciplineId]);
+
+  // Handle explicit external sub-tab request (e.g. redirect from /d/:id/priority or cheatsheet search)
+  useEffect(() => {
+    if (!initialSubTab) return;
+    if (initialSubTab === 'cards' && !hasCardsSubTab) {
+      setSubTab('all');
+    } else if (initialSubTab === 'priority' && !hasPrioritySubTab) {
+      setSubTab('all');
+    } else {
+      setSubTab(initialSubTab);
+    }
+    onInitialSubTabConsumed?.();
+  }, [initialSubTab, hasCardsSubTab, hasPrioritySubTab, onInitialSubTabConsumed]);
+
+  // Ensure sub-tab stays valid if discipline lacks cards or priority
+  useEffect(() => {
+    if (subTab === 'cards' && !hasCardsSubTab) setSubTab('all');
+    if (subTab === 'priority' && !hasPrioritySubTab) setSubTab('all');
+  }, [subTab, hasCardsSubTab, hasPrioritySubTab]);
 
   useEffect(() => {
     onRegisterScrollRef?.(readerPaneRef);
@@ -138,19 +268,22 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     [data.questions, category, priorityOnly, statusFilter, questionStatuses],
   );
 
-  const lastProgressRef = useRef<number | null>(null);
-
+  // Reset scroll to top only when viewing a newly selected ticket (never on returning to mobile list)
   useEffect(() => {
     setActiveTopicFilter('all');
-    if (typeof window !== 'undefined') {
+    if (typeof window === 'undefined') return;
+    if (subTab !== 'all') return;
+    const isMobileList = window.innerWidth < 1024 && !mobileDetailOpen;
+    if (!isMobileList && selectedQuestionId) {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedQuestionId]);
 
   useEffect(() => {
     const updateProgress = () => {
       const isMobileList = window.innerWidth < 1024 && !mobileDetailOpen;
-      if (isMobileList || !selectedQuestionId) {
+      if (subTab !== 'all' || isMobileList || !selectedQuestionId) {
         if (lastProgressRef.current !== null) {
           lastProgressRef.current = null;
           setReadProgress(0);
@@ -170,7 +303,12 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             : 0;
 
       const prev = lastProgressRef.current;
-      if (prev === null || Math.abs(value - prev) > 0.002 || (value === 0 && prev !== 0) || (value === 1 && prev !== 1)) {
+      if (
+        prev === null ||
+        Math.abs(value - prev) > 0.002 ||
+        (value === 0 && prev !== 0) ||
+        (value === 1 && prev !== 1)
+      ) {
         lastProgressRef.current = value;
         setReadProgress(value);
         onReadProgressChange?.(value);
@@ -186,7 +324,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
       window.removeEventListener('resize', updateProgress);
       paneEl?.removeEventListener('scroll', updateProgress);
     };
-  }, [selectedQuestionId, activeTopicFilter, mobileDetailOpen, onReadProgressChange]);
+  }, [subTab, selectedQuestionId, activeTopicFilter, mobileDetailOpen, onReadProgressChange]);
 
   useEffect(() => {
     return () => {
@@ -198,6 +336,9 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   useEffect(() => {
     if (selectedQuestionId && selectedQuestionId !== lastSelectedRef.current) {
       if (window.innerWidth < 1024) {
+        if (!mobileDetailOpen && subTab === 'all') {
+          listScrollMapRef.current.set(scrollKey, window.scrollY);
+        }
         setMobileDetailOpen(true);
       }
       lastSelectedRef.current = selectedQuestionId;
@@ -205,15 +346,29 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
       setMobileDetailOpen(false);
       lastSelectedRef.current = null;
     }
-  }, [selectedQuestionId]);
+  }, [selectedQuestionId, mobileDetailOpen, subTab, scrollKey]);
+
+  // Restore saved mobile list scroll position on return (both Back button AND Android hardware Back / popstate)
+  useEffect(() => {
+    const wasDetail = prevMobileDetailRef.current;
+    prevMobileDetailRef.current = mobileDetailOpen;
+    if (typeof window === 'undefined' || window.innerWidth >= 1024) return;
+    if (subTab === 'all' && wasDetail && !mobileDetailOpen) {
+      const savedY = listScrollMapRef.current.get(scrollKey) ?? 0;
+      const frame = requestAnimationFrame(() => {
+        window.scrollTo({ top: savedY, behavior: 'auto' });
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [mobileDetailOpen, subTab, scrollKey]);
 
   useEffect(() => {
-    if (filteredQuestions.length === 0) return;
+    if (subTab !== 'all' || filteredQuestions.length === 0) return;
     const stillVisible = filteredQuestions.some((q) => q.id === selectedQuestionId);
-    if ((!stillVisible || !selectedQuestionId) && window.innerWidth >= 1024) {
+    if ((!stillVisible || !selectedQuestionId) && typeof window !== 'undefined' && window.innerWidth >= 1024) {
       onSelectQuestion(filteredQuestions[0].id);
     }
-  }, [filteredQuestions, selectedQuestionId, onSelectQuestion]);
+  }, [subTab, filteredQuestions, selectedQuestionId, onSelectQuestion]);
 
   const selectedQuestion: ExamQuestion | null = useMemo(() => {
     if (!selectedQuestionId) {
@@ -260,12 +415,13 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     [directBlocks],
   );
 
+  // When question has its own direct blocks, TOC comes strictly from those blocks
   const answerTocItems = useMemo(() => {
     if (!selectedQuestion) return [];
-    const all: Array<{ id: string; text: string; level: 1 | 2 }> = [];
     if (hasDirectBlocks) {
-      all.push(...extractTopicToc(directBlocks, `q-${selectedQuestion.id}-direct`));
+      return extractTopicToc(directBlocks, `q-${selectedQuestion.id}-direct`);
     }
+    const all: Array<{ id: string; text: string; level: 1 | 2 }> = [];
     for (const topic of visibleTopics) {
       const items = extractTopicToc(topic.blocks, `q-${selectedQuestion.id}-${topic.id}`);
       all.push(...items);
@@ -274,6 +430,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   }, [selectedQuestion, hasDirectBlocks, directBlocks, visibleTopics]);
 
   useEffect(() => {
+    if (subTab !== 'all') return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (isModalOpen) return;
       const target = event.target as HTMLElement | null;
@@ -297,14 +454,55 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isModalOpen, prevQuestion, nextQuestion, onSelectQuestion]);
+  }, [subTab, isModalOpen, prevQuestion, nextQuestion, onSelectQuestion]);
 
   const handleRowClick = (question: ExamQuestion) => {
+    if (typeof window !== 'undefined' && window.innerWidth < 1024 && !mobileDetailOpen && subTab === 'all') {
+      listScrollMapRef.current.set(scrollKey, window.scrollY);
+    }
     onSelectQuestion(question.id);
     if (highlightQuery) onClearHighlight();
-    if (window.innerWidth < 1024) {
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
       setMobileDetailOpen(true);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  };
+
+  const handleOpenPriorityTicket = (questionId: string) => {
+    setSubTab('all');
+    setPriorityOnly(false);
+    setCategory('all');
+    setStatusFilter('all');
+    onSelectQuestion(questionId);
+    if (typeof window !== 'undefined') {
+      if (window.innerWidth < 1024) {
+        setMobileDetailOpen(true);
+      }
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  };
+
+  const handleBackToList = () => {
+    setMobileDetailOpen(false);
+    onSelectQuestion(null);
+  };
+
+  const handleSwitchSubTab = (nextTab: TicketsSubTab) => {
+    if (nextTab === subTab) return;
+    if (typeof window !== 'undefined' && window.innerWidth < 1024 && !mobileDetailOpen) {
+      listScrollMapRef.current.set(scrollKey, window.scrollY);
+    }
+    setSubTab(nextTab);
+    if (nextTab !== 'all') {
+      setMobileDetailOpen(false);
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    } else if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      const savedY = listScrollMapRef.current.get(`${disciplineId}:all`) ?? 0;
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: savedY, behavior: 'auto' });
+      });
     }
   };
 
@@ -327,12 +525,274 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     : 'none';
   const currentStatusIdx = THREE_STATE_OPTIONS.findIndex((o) => o.id === currentStatus);
 
+  const subTabBar = showSubTabs ? (
+    <div
+      role="tablist"
+      aria-label="Подразделы билетов"
+      className="grid gap-1 rounded-lg border border-white/[0.09] bg-white/[0.03] p-0.5"
+      style={{ gridTemplateColumns: `repeat(${availableSubTabs.length}, minmax(0, 1fr))` }}
+    >
+      {availableSubTabs.map((tab) => {
+        const active = subTab === tab.id;
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => handleSwitchSubTab(tab.id)}
+            className={`inline-flex min-h-[34px] items-center justify-center rounded-md px-2 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
+              active
+                ? 'bg-white/[0.12] text-[#FAFAFA] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                : 'text-[#A1A1AA] hover:bg-white/[0.04] hover:text-[#FAFAFA]'
+            }`}
+          >
+            {tab.label}
+          </button>
+        );
+      })}
+    </div>
+  ) : null;
+
+  // Sub-tab: Доп. вопросы (Priority questions + Overview blocks + Cheatsheet t33)
+  if (subTab === 'priority') {
+    return (
+      <section
+        aria-label="Дополнительные вопросы и шпаргалка"
+        className="animate-page-in mx-auto w-full max-w-[1440px] flex-1 px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pb-16 xl:px-10"
+      >
+        <header className="mb-7">
+          <div className="mb-4 max-w-md">{subTabBar}</div>
+
+          <nav
+            aria-label="Хлебные крошки"
+            className="mb-3 flex flex-wrap items-center gap-1.5 text-xs text-[#A1A1AA]"
+          >
+            <button
+              type="button"
+              onClick={onGoHome}
+              className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+            >
+              {APP_NAME}
+            </button>
+            <span className="text-white/20">/</span>
+            <button
+              type="button"
+              onClick={onGoDisciplineRoot}
+              className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+            >
+              {disciplineCode}
+            </button>
+            <span className="text-white/20">/</span>
+            <button
+              type="button"
+              onClick={() => handleSwitchSubTab('all')}
+              className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+            >
+              Билеты
+            </button>
+            <span className="text-white/20">/</span>
+            <span className="text-[#E4E4E7]">Доп. вопросы</span>
+          </nav>
+
+          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#EAB308]">
+            <Star className="h-3.5 w-3.5 fill-[#EAB308]" aria-hidden="true" />
+            <span>Приоритет экзамена</span>
+          </div>
+          <h1 className="font-display mt-2 text-2xl font-semibold tracking-[-0.02em] text-[#FAFAFA] sm:text-3xl text-balance">
+            Дополнительные вопросы преподавателя
+          </h1>
+          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[#A1A1AA]">
+            {isMdk
+              ? 'Ключевые темы и приоритетные билеты, по которым чаще всего задают уточняющие вопросы: трансформаторы, СИЗ до и выше 1000 В и такелажные работы.'
+              : 'Приоритетные билеты и сводная шпаргалка по выбранной дисциплине.'}
+          </p>
+        </header>
+
+        {/* 3 overview cards for mdk-01-01 */}
+        {isMdk && (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {OVERVIEW_BLOCKS.map((block) => {
+              const Icon = block.icon;
+              const existingTopics = block.topicIds
+                .map((id) => topicMap.get(id))
+                .filter((t): t is NonNullable<typeof t> => Boolean(t));
+
+              return (
+                <div key={block.id} className="obs-surface flex h-full flex-col rounded-lg p-5">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-md border border-[#EAB308]/25 bg-[#EAB308]/10 text-[#EAB308]">
+                    <Icon className="h-4 w-4" aria-hidden={true} />
+                  </div>
+
+                  <h2 className="font-display mt-4 text-base leading-snug font-semibold text-[#FAFAFA]">
+                    {block.title}
+                  </h2>
+                  <p className="mt-2 text-sm leading-relaxed text-[#D4D4D8]">{block.thesis}</p>
+
+                  {existingTopics.length > 0 && (
+                    <div className="mt-auto flex flex-wrap gap-1.5 pt-4">
+                      {existingTopics.map((topic) => (
+                        <button
+                          key={topic.id}
+                          type="button"
+                          onClick={() => onOpenTopic(topic.id)}
+                          title={topic.title}
+                          className="inline-flex min-h-[34px] items-center rounded-md border border-white/[0.11] bg-white/[0.04] px-2.5 text-xs font-medium text-[#D4D4D8] transition-colors hover:border-white/[0.20] hover:bg-white/[0.08] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+                        >
+                          {TOPIC_SHORT_LABELS[topic.id] ?? topic.title}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Priority exam tickets */}
+        {priorityQuestions.length > 0 && (
+          <div className={`${isMdk ? 'mt-8' : 'mt-2'} obs-surface rounded-lg p-5 sm:p-6`}>
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <h2 className="font-display text-lg font-semibold tracking-[-0.015em] text-[#FAFAFA]">
+                Приоритетные билеты ({priorityQuestions.length})
+              </h2>
+            </div>
+            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3">
+              {priorityQuestions.map((q) => {
+                const st = getQuestionStatus(questionStatuses, q.id);
+                const dotColor =
+                  st === 'mastered'
+                    ? 'bg-[#34D399]'
+                    : st === 'learning'
+                      ? 'bg-[#EAB308]'
+                      : 'bg-[#71717A]';
+                return (
+                  <button
+                    key={q.id}
+                    type="button"
+                    onClick={() => handleOpenPriorityTicket(q.id)}
+                    className="group flex min-h-[68px] flex-col justify-between gap-1.5 rounded-lg border border-white/[0.09] bg-white/[0.025] p-3.5 text-left transition-colors hover:border-white/[0.22] hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.99]"
+                  >
+                    <div className="flex w-full items-center justify-between gap-2 text-xs">
+                      <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-[#FAFAFA] tabular-nums">
+                        <span className={`h-1.5 w-1.5 rounded-full ${dotColor}`} aria-hidden="true" />
+                        <span>Билет №{formatQuestionNumber(q.number)}</span>
+                      </span>
+                      <span className="truncate text-[10px] font-medium text-[#EAB308]">
+                        {q.priorityTag ?? 'Приоритет'}
+                      </span>
+                    </div>
+                    <p className="line-clamp-2 text-xs leading-snug text-[#D4D4D8] group-hover:text-[#FAFAFA]">
+                      {q.title}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Integrated cheat sheet (t33) */}
+        {cheatSheetTopic && (
+          <article className="mt-10 border-t border-white/[0.08] pt-8">
+            <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <span className="font-mono text-xs font-medium text-[#EAB308] uppercase">
+                  Сводная шпаргалка
+                </span>
+                <h2 className="font-display mt-1.5 text-xl font-semibold tracking-[-0.015em] text-[#FAFAFA] sm:text-2xl text-balance">
+                  {cheatSheetTopic.title}
+                </h2>
+                <p className="mt-1.5 text-sm text-[#A1A1AA]">
+                  {cleanTopicSubtitle(cheatSheetTopic.subtitle)}
+                </p>
+              </div>
+              <FontSizeControl
+                fontSize={fontSize}
+                onDecrease={onDecreaseFont}
+                onIncrease={onIncreaseFont}
+              />
+            </header>
+
+            <ContentRenderer
+              key={cheatSheetTopic.id}
+              blocks={cheatSheetTopic.blocks}
+              idPrefix={`priority-${cheatSheetTopic.id}`}
+              fontSize={fontSize}
+            />
+          </article>
+        )}
+      </section>
+    );
+  }
+
+  // Sub-tab: Карточки (Flashcards trainer)
+  if (subTab === 'cards') {
+    return (
+      <section
+        aria-label="Карточки для самопроверки"
+        className="animate-page-in mx-auto w-full max-w-[960px] flex-1 px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pb-16"
+      >
+        <header className="mb-6">
+          <div className="mb-4 max-w-md">{subTabBar}</div>
+
+          <nav
+            aria-label="Хлебные крошки"
+            className="mb-3 flex flex-wrap items-center gap-1.5 text-xs text-[#A1A1AA]"
+          >
+            <button
+              type="button"
+              onClick={onGoHome}
+              className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+            >
+              {APP_NAME}
+            </button>
+            <span className="text-white/20">/</span>
+            <button
+              type="button"
+              onClick={onGoDisciplineRoot}
+              className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+            >
+              {disciplineCode}
+            </button>
+            <span className="text-white/20">/</span>
+            <button
+              type="button"
+              onClick={() => handleSwitchSubTab('all')}
+              className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+            >
+              Билеты
+            </button>
+            <span className="text-white/20">/</span>
+            <span className="text-[#E4E4E7]">Карточки</span>
+          </nav>
+
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#FAFAFA] sm:text-3xl text-balance">
+            Карточки для повторения
+          </h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-[#A1A1AA]">
+            Быстрая самопроверка по ключевым формулам, срокам испытаний и определениям.
+          </p>
+        </header>
+
+        <FlashcardsTrainer
+          disciplineId={disciplineId}
+          flashcards={flashcards}
+          masteredSet={masteredSet}
+          onSetFlashcardMastered={onSetFlashcardMastered}
+        />
+      </section>
+    );
+  }
+
+  // Sub-tab: Все (Main tickets list + clean single-answer reader)
   return (
     <section
       aria-label="Экзаменационные билеты"
       className="animate-page-in mx-auto flex w-full max-w-[1920px] flex-1 flex-col lg:flex-row"
     >
-      {/* Left Column: sticky ticket list + 0/48 progress gauge + filters */}
+      {/* Left Column: sticky ticket list + sub-tabs + progress gauge + filters */}
       <aside
         aria-label="Список билетов и фильтры"
         className={`${mobileDetailOpen ? 'hidden lg:flex' : 'flex'} ${
@@ -340,7 +800,9 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
         } shrink-0 flex-col border-white/[0.08] bg-[#0C0C0F]/60 backdrop-blur-md lg:sticky lg:top-14 lg:h-[calc(100vh-56px)] lg:border-r`}
       >
         <div className="space-y-2.5 border-b border-white/[0.08] px-3 py-3">
-          {/* Moved progress gauge from Navbar into Tickets tab */}
+          {subTabBar}
+
+          {/* Progress gauge inside Tickets tab */}
           <div
             className="rounded-lg border border-white/[0.08] bg-white/[0.025] px-2.5 py-2"
             title={`Знаю отлично: ${progressCounts.mastered} · Повторить: ${progressCounts.learning} · Всего: ${progressCounts.total}`}
@@ -543,7 +1005,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
         </div>
       </aside>
 
-      {/* Center Column: calm monochrome document reading space (natural window scroll) */}
+      {/* Center Column: calm monochrome document reading space */}
       <article
         ref={readerPaneRef}
         aria-label={
@@ -552,17 +1014,14 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             : 'Просмотр билета'
         }
         className={`${
-          mobileDetailOpen ? 'block' : 'hidden lg:block'
-        } min-w-0 flex-1 pb-24 lg:pb-16`}
+          mobileDetailOpen ? 'flex flex-col' : 'hidden lg:block'
+        } min-w-0 flex-1 pb-4 lg:pb-16`}
       >
-        {/* Mobile sticky reader bar (flush directly under 52px/56px header) */}
+        {/* Mobile sticky reader top bar (flush directly under 52px/56px header) */}
         <div className="obs-header-glass sticky top-[52px] z-20 flex items-center justify-between gap-2 border-b border-white/[0.08] px-3 py-1.5 md:top-[56px] lg:hidden">
           <button
             type="button"
-            onClick={() => {
-              setMobileDetailOpen(false);
-              onSelectQuestion(null);
-            }}
+            onClick={handleBackToList}
             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-2 text-sm font-medium text-[#FAFAFA] active:scale-[0.97]"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -609,7 +1068,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
           </div>
         </div>
 
-        <div className="mx-auto w-full max-w-[920px] px-4 pt-5 sm:px-7 lg:px-10 lg:pt-7 2xl:max-w-[1040px]">
+        <div className="mx-auto w-full max-w-[920px] flex-1 px-4 pt-5 pb-28 sm:px-7 lg:px-10 lg:pt-7 lg:pb-0 2xl:max-w-[1040px]">
           {!selectedQuestion ? (
             <div className="py-20 text-center">
               <p className="text-sm text-[#A1A1AA]">
@@ -641,10 +1100,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 <span className="text-white/20">/</span>
                 <button
                   type="button"
-                  onClick={() => {
-                    setMobileDetailOpen(false);
-                    onSelectQuestion(null);
-                  }}
+                  onClick={handleBackToList}
                   className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4 lg:hidden"
                 >
                   Билеты
@@ -773,20 +1229,20 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                     })}
                   </div>
 
-                  {relatedTopics.length > 0 ? (
-                    <span className="font-mono text-xs tabular-nums text-[#71717A]">
+                  {!hasDirectBlocks && relatedTopics.length > 0 ? (
+                    <span className="font-mono text-xs text-[#71717A] tabular-nums">
                       Тем в ответе: {relatedTopics.length}
                     </span>
                   ) : hasDirectBlocks && directHeadingCount > 1 ? (
-                    <span className="font-mono text-xs tabular-nums text-[#71717A]">
+                    <span className="font-mono text-xs text-[#71717A] tabular-nums">
                       Вопросов в билете: {directHeadingCount}
                     </span>
                   ) : null}
                 </div>
               </header>
 
-              {/* Minimal underline sub-tabs for multi-topic questions */}
-              {relatedTopics.length > 1 && (
+              {/* Multi-topic underline sub-tabs only when question has NO direct answer blocks */}
+              {!hasDirectBlocks && relatedTopics.length > 1 && (
                 <div
                   role="group"
                   aria-label="Темы ответа"
@@ -834,78 +1290,96 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 </div>
               )}
 
-              {/* Answer prose flow (direct question.blocks and/or linked topics) */}
+              {/* Answer prose flow: strictly direct blocks when present, never merged with relatedTopics */}
               <div className="mt-6 space-y-12">
-                {!hasDirectBlocks && visibleTopics.length === 0 ? (
+                {hasDirectBlocks ? (
+                  <section aria-label="Текст ответа на билет">
+                    <ContentRenderer
+                      key={selectedQuestion.id}
+                      blocks={directBlocks}
+                      idPrefix={`q-${selectedQuestion.id}-direct`}
+                      fontSize={fontSize}
+                      highlightQuery={highlightQuery}
+                    />
+                  </section>
+                ) : visibleTopics.length === 0 ? (
                   <p className="text-sm text-[#A1A1AA]">
                     К этому билету пока не добавлен текст ответа.
                   </p>
                 ) : (
-                  <>
-                    {hasDirectBlocks && (
-                      <section aria-label="Текст ответа на билет">
-                        <ContentRenderer
-                          key={selectedQuestion.id}
-                          blocks={directBlocks}
-                          idPrefix={`q-${selectedQuestion.id}-direct`}
-                          fontSize={fontSize}
-                          highlightQuery={highlightQuery}
-                        />
-                      </section>
-                    )}
-
-                    {visibleTopics.map((topic, idx) => (
-                      <section
-                        key={topic.id}
-                        className={hasDirectBlocks || idx > 0 ? 'border-t border-white/[0.08] pt-8' : ''}
-                      >
-                        <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between">
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2 text-xs">
-                              <span className="font-mono font-medium text-[#D4D4D8] tabular-nums">
-                                ТЕМА {String(topic.order).padStart(2, '0')}
+                  visibleTopics.map((topic, idx) => (
+                    <section
+                      key={topic.id}
+                      className={idx > 0 ? 'border-t border-white/[0.08] pt-8' : ''}
+                    >
+                      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <span className="font-mono font-medium text-[#D4D4D8] tabular-nums">
+                              ТЕМА {String(topic.order).padStart(2, '0')}
+                            </span>
+                            {topic.tags.map((tag) => (
+                              <span
+                                key={tag}
+                                className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium ${getTagBadgeClass(
+                                  classifyTopicTag(tag),
+                                )}`}
+                              >
+                                {tag}
                               </span>
-                              {topic.tags.map((tag) => (
-                                <span
-                                  key={tag}
-                                  className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium ${getTagBadgeClass(
-                                    classifyTopicTag(tag),
-                                  )}`}
-                                >
-                                  {tag}
-                                </span>
-                              ))}
-                            </div>
-                            <p className="mt-1 text-xs text-[#A1A1AA]">
-                              {cleanTopicSubtitle(topic.subtitle)}
-                            </p>
+                            ))}
                           </div>
-
-                          <button
-                            type="button"
-                            onClick={() => onOpenTopic(topic.id, highlightQuery)}
-                            className="inline-flex min-h-[34px] shrink-0 items-center gap-1 self-start text-xs font-medium text-[#A1A1AA] transition-colors hover:text-[#FAFAFA]"
-                          >
-                            <span>Открыть тему</span>
-                            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
+                          <p className="mt-1 text-xs text-[#A1A1AA]">
+                            {cleanTopicSubtitle(topic.subtitle)}
+                          </p>
                         </div>
 
-                        <ContentRenderer
-                          key={`${selectedQuestion.id}-${topic.id}`}
-                          blocks={topic.blocks}
-                          idPrefix={`q-${selectedQuestion.id}-${topic.id}`}
-                          fontSize={fontSize}
-                          highlightQuery={highlightQuery}
-                        />
-                      </section>
-                    ))}
-                  </>
+                        <button
+                          type="button"
+                          onClick={() => onOpenTopic(topic.id, highlightQuery)}
+                          className="inline-flex min-h-[34px] shrink-0 items-center gap-1 self-start text-xs font-medium text-[#A1A1AA] transition-colors hover:text-[#FAFAFA]"
+                        >
+                          <span>Открыть тему</span>
+                          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+
+                      <ContentRenderer
+                        key={`${selectedQuestion.id}-${topic.id}`}
+                        blocks={topic.blocks}
+                        idPrefix={`q-${selectedQuestion.id}-${topic.id}`}
+                        fontSize={fontSize}
+                        highlightQuery={highlightQuery}
+                      />
+                    </section>
+                  ))
                 )}
               </div>
 
-              {/* Clean Prev / Next pagination */}
-              <footer className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-6">
+              {/* Quiet linked topics chips on mobile/tablet below direct answer (xl+ uses right rail) */}
+              {hasDirectBlocks && relatedTopics.length > 0 && (
+                <div className="mt-8 border-t border-white/[0.08] pt-5 xl:hidden">
+                  <p className="mb-2.5 font-mono text-[11px] font-medium tracking-wider text-[#A1A1AA] uppercase">
+                    Связанные темы
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {relatedTopics.map((topic) => (
+                      <button
+                        key={topic.id}
+                        type="button"
+                        onClick={() => onOpenTopic(topic.id)}
+                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-white/[0.11] bg-white/[0.03] px-2.5 text-xs text-[#D4D4D8] transition-colors hover:border-white/[0.22] hover:bg-white/[0.08] hover:text-[#FAFAFA]"
+                      >
+                        <span className="truncate max-w-[260px]">{topic.title}</span>
+                        <ExternalLink className="h-3 w-3 shrink-0 text-[#71717A]" aria-hidden="true" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Desktop Prev / Next pagination */}
+              <footer className="mt-12 hidden flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-6 lg:flex">
                 <button
                   type="button"
                   disabled={!prevQuestion}
@@ -937,6 +1411,35 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             </>
           )}
         </div>
+
+        {/* Mobile sticky Prev / Next bar perched cleanly above bottom dock */}
+        {selectedQuestion && (prevQuestion || nextQuestion) && (
+          <div className="obs-header-glass sticky bottom-[58px] z-20 flex items-center justify-between gap-2 border-t border-white/[0.08] px-3 py-2 lg:hidden">
+            <button
+              type="button"
+              disabled={!prevQuestion}
+              onClick={() => prevQuestion && handleRowClick(prevQuestion)}
+              className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/[0.11] bg-white/[0.04] px-3 text-xs font-medium text-[#D4D4D8] transition-colors hover:bg-white/[0.09] hover:text-[#FAFAFA] disabled:opacity-35 active:scale-[0.98]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Пред.</span>
+            </button>
+
+            <span className="shrink-0 px-2 font-mono text-[11px] text-[#71717A] tabular-nums">
+              #{formatQuestionNumber(selectedQuestion.number)} / {formatQuestionNumber(filteredQuestions.length)}
+            </span>
+
+            <button
+              type="button"
+              disabled={!nextQuestion}
+              onClick={() => nextQuestion && handleRowClick(nextQuestion)}
+              className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#FAFAFA] px-3 text-xs font-medium text-[#09090B] transition-colors hover:bg-[#E4E4E7] disabled:opacity-35 active:scale-[0.98]"
+            >
+              <span>След.</span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </article>
 
       {/* Right Context Rail: sticky below navbar matching TopicsView (hidden in Focus Mode) */}
@@ -993,12 +1496,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                       onClick={() => onOpenTopic(topic.id)}
                       className="flex w-full items-start justify-between gap-2 rounded-md px-2 py-2 text-left text-xs leading-snug text-[#D4D4D8] transition-colors hover:bg-white/[0.05] hover:text-[#FAFAFA]"
                     >
-                      <span className="line-clamp-2">
-                        <span className="mr-1.5 font-mono text-[#A1A1AA]">
-                          {String(topic.order).padStart(2, '0')}
-                        </span>
-                        {topic.title}
-                      </span>
+                      <span className="line-clamp-2">{topic.title}</span>
                       <ExternalLink className="mt-0.5 h-3 w-3 shrink-0 text-[#71717A]" aria-hidden="true" />
                     </button>
                   </li>

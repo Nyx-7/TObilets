@@ -4,7 +4,6 @@ import {
   FileText,
   Search,
   SlidersHorizontal,
-  Star,
 } from 'lucide-react';
 import type {
   ActiveTab,
@@ -46,13 +45,12 @@ interface HeaderProps {
 }
 
 const DISCIPLINE_TABS: Array<{
-  id: Exclude<ActiveTab, 'home' | 'disciplines'>;
+  id: 'topics' | 'questions';
   label: string;
   icon: React.FC<{ className?: string; active?: boolean; 'aria-hidden'?: boolean }>;
 }> = [
   { id: 'topics', label: 'Теория', icon: OpenBookIcon },
   { id: 'questions', label: 'Билеты', icon: FileText },
-  { id: 'priority', label: 'Доп. вопросы', icon: Star },
 ];
 
 const FolioMark: React.FC<{ size?: number }> = ({ size = 18 }) => (
@@ -434,11 +432,9 @@ export const Header: React.FC<HeaderProps> = ({
                     ? totalQuestions
                     : null;
               const iconAnimClass =
-                tab.id === 'priority'
-                  ? 'group-hover:rotate-[72deg] group-hover:scale-110'
-                  : tab.id === 'topics'
-                    ? 'group-hover:scale-105'
-                    : 'group-hover:-translate-y-[1.5px] group-hover:scale-110';
+                tab.id === 'topics'
+                  ? 'group-hover:scale-105'
+                  : 'group-hover:-translate-y-[1.5px] group-hover:scale-110';
 
               return (
                 <button

@@ -85,7 +85,7 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({
               Дисциплины
             </h1>
             <p className="mt-2.5 text-sm leading-relaxed text-[#A1A1AA] sm:text-base">
-              Выберите предмет для изучения конспектов, практических и лабораторных работ, билетов и
+              Выберите дисциплину для изучения конспектов, практических и лабораторных работ, билетов и
               дополнительных вопросов.
             </p>
           </div>

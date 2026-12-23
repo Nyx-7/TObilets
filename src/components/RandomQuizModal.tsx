@@ -181,40 +181,35 @@ export const RandomQuizModal: React.FC<RandomQuizModalProps> = ({
             </div>
           ) : (
             <div className="animate-surface-in mt-6 space-y-8 border-t border-white/[0.08] pt-6">
-              {currentQuestion.blocks && currentQuestion.blocks.length > 0 && (
+              {currentQuestion.blocks && currentQuestion.blocks.length > 0 ? (
                 <ContentRenderer
                   key={`quiz-direct-${currentQuestion.id}`}
                   blocks={currentQuestion.blocks}
                   idPrefix={`quiz-${currentQuestion.id}-direct`}
                   fontSize={fontSize}
                 />
+              ) : relatedTopics.length > 0 ? (
+                relatedTopics.map((topic, idx) => (
+                  <div
+                    key={topic.id}
+                    className={idx > 0 ? 'border-t border-white/[0.07] pt-6' : ''}
+                  >
+                    <p className="mb-3 font-mono text-xs text-[#A1A1AA]">
+                      ТЕМА {String(topic.order).padStart(2, '0')} · {topic.title}
+                    </p>
+                    <ContentRenderer
+                      key={`quiz-${currentQuestion.id}-${topic.id}`}
+                      blocks={topic.blocks}
+                      idPrefix={`quiz-${currentQuestion.id}-${topic.id}`}
+                      fontSize={fontSize}
+                    />
+                  </div>
+                ))
+              ) : (
+                <p className="text-sm text-[#A1A1AA]">
+                  К этому билету пока не добавлен текст ответа.
+                </p>
               )}
-              {relatedTopics.map((topic, idx) => (
-                <div
-                  key={topic.id}
-                  className={
-                    (currentQuestion.blocks && currentQuestion.blocks.length > 0) || idx > 0
-                      ? 'border-t border-white/[0.07] pt-6'
-                      : ''
-                  }
-                >
-                  <p className="mb-3 font-mono text-xs text-[#A1A1AA]">
-                    ТЕМА {String(topic.order).padStart(2, '0')} · {topic.title}
-                  </p>
-                  <ContentRenderer
-                    key={`quiz-${currentQuestion.id}-${topic.id}`}
-                    blocks={topic.blocks}
-                    idPrefix={`quiz-${currentQuestion.id}-${topic.id}`}
-                    fontSize={fontSize}
-                  />
-                </div>
-              ))}
-              {(!currentQuestion.blocks || currentQuestion.blocks.length === 0) &&
-                relatedTopics.length === 0 && (
-                  <p className="text-sm text-[#A1A1AA]">
-                    К этому билету пока не добавлен текст ответа.
-                  </p>
-                )}
             </div>
           )}
         </div>

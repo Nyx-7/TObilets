@@ -16,6 +16,8 @@ export interface ExamQuestion {
   blocks?: ContentBlock[];
 }
 
+export type TopicKind = 'theme' | 'lecture' | 'practice' | 'lab' | 'cheatsheet';
+
 export interface ExamTopic {
   id: string;
   order: number;
@@ -24,6 +26,7 @@ export interface ExamTopic {
   category: string;
   tags: string[];
   isPriority: boolean;
+  kind?: TopicKind;
   blocks: ContentBlock[];
 }
 

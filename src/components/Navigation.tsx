@@ -1,5 +1,5 @@
 import React from 'react';
-import { Cloud, FileText, Home, Search, Star } from 'lucide-react';
+import { Cloud, FileText, Home, Search } from 'lucide-react';
 import type { ActiveTab } from '../types/exam';
 import { BookshelfIcon, OpenBookIcon } from './AnimatedIcons';
 
@@ -101,14 +101,13 @@ export const Navigation: React.FC<NavigationProps> = ({
     icon: React.FC<{ className?: string; active?: boolean; 'aria-hidden'?: boolean }>;
   }> = [
     { id: 'home', label: 'Главная', icon: Home },
-    { id: 'disciplines', label: 'Предметы', icon: BookshelfIcon },
+    { id: 'disciplines', label: 'Дисциплины', icon: BookshelfIcon },
     { id: 'topics', label: 'Теория', icon: OpenBookIcon },
     { id: 'questions', label: 'Билеты', icon: FileText },
-    { id: 'priority', label: 'Доп.', icon: Star },
   ];
 
   const tabs = allTabs.filter((tab) => {
-    if (tab.id === 'topics' || tab.id === 'questions' || tab.id === 'priority') {
+    if (tab.id === 'topics' || tab.id === 'questions') {
       return availableTabs[tab.id];
     }
     return true;

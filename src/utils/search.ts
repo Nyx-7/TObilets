@@ -23,7 +23,14 @@ export interface SearchResults {
   topics: TopicSearchResult[];
 }
 
-export type SearchMaterialType = 'lecture' | 'practice' | 'lab' | 'independent' | 'ticket';
+export type SearchMaterialType =
+  | 'theme'
+  | 'lecture'
+  | 'practice'
+  | 'lab'
+  | 'independent'
+  | 'cheatsheet'
+  | 'ticket';
 export type SearchTypeFilter = 'all' | SearchMaterialType;
 
 export interface SearchableDisciplineEntry {
@@ -151,6 +158,12 @@ export function parseQuestionNumberQuery(rawQuery: string): number | null {
 }
 
 export function inferTopicMaterialType(topic: ExamTopic): Exclude<SearchMaterialType, 'ticket'> {
+  if (topic.kind === 'theme') return 'theme';
+  if (topic.kind === 'lecture') return 'lecture';
+  if (topic.kind === 'practice') return 'practice';
+  if (topic.kind === 'lab') return 'lab';
+  if (topic.kind === 'cheatsheet') return 'cheatsheet';
+
   const combined = normalizeForSearch(`${topic.title} ${topic.subtitle} ${topic.tags.join(' ')}`);
   if (/(?:^|[^а-яa-z0-9])лр(?:$|[^а-яa-z0-9])|лабораторн/.test(combined)) {
     return 'lab';
@@ -165,10 +178,12 @@ export function inferTopicMaterialType(topic: ExamTopic): Exclude<SearchMaterial
 }
 
 const MATERIAL_TYPE_LABELS: Record<SearchMaterialType, string> = {
+  theme: 'Тема',
   lecture: 'Лекция',
-  practice: 'Практика',
-  lab: 'Лабораторная',
-  independent: 'Самостоятельная',
+  practice: 'ПР',
+  lab: 'ЛР',
+  independent: 'СР',
+  cheatsheet: 'Шпаргалка',
   ticket: 'Билет',
 };
 
@@ -259,10 +274,12 @@ export function getAvailableMaterialTypes(
   disciplineId: string | null = null,
 ): Record<SearchMaterialType, number> {
   const counts: Record<SearchMaterialType, number> = {
+    theme: 0,
     lecture: 0,
     practice: 0,
     lab: 0,
     independent: 0,
+    cheatsheet: 0,
     ticket: 0,
   };
 
@@ -285,10 +302,12 @@ export function searchMultiDisciplines(
   const query = rawQuery.trim();
   const emptyCounts: Record<SearchTypeFilter, number> = {
     all: 0,
+    theme: 0,
     lecture: 0,
     practice: 0,
     lab: 0,
     independent: 0,
+    cheatsheet: 0,
     ticket: 0,
   };
 
@@ -416,10 +435,12 @@ export function searchMultiDisciplines(
 
   const typeCounts: Record<SearchTypeFilter, number> = {
     all: allMatches.length,
+    theme: 0,
     lecture: 0,
     practice: 0,
     lab: 0,
     independent: 0,
+    cheatsheet: 0,
     ticket: 0,
   };
   for (const item of allMatches) {

@@ -251,6 +251,7 @@ export function splitParagraphLeadNumber(text: string): { marker: string; rest: 
 
 export function getCheatSheetTopic(topics: ExamTopic[]): ExamTopic | undefined {
   return (
+    topics.find((t) => t.kind === 'cheatsheet') ??
     topics.find((t) => t.id === 't33') ??
     topics.find((t) => t.tags.some((tag) => tag.trim().toLowerCase() === 'шпаргалка'))
   );
