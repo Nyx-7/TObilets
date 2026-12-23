@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
-  BookOpen,
   ChevronDown,
   ClipboardCheck,
   Clock,
@@ -9,7 +8,6 @@ import {
   FlaskConical,
   HelpCircle,
   History,
-  Library,
   Search,
   X,
 } from 'lucide-react';
@@ -22,6 +20,7 @@ import {
   type SearchMaterialType,
   type SearchTypeFilter,
 } from '../utils/search';
+import { BookshelfIcon, OpenBookIcon } from './AnimatedIcons';
 import { HighlightedText } from './ContentRenderer';
 
 interface SearchOverlayProps {
@@ -54,9 +53,14 @@ const TYPE_FILTERS: Array<{ id: SearchTypeFilter; label: string }> = [
   { id: 'ticket', label: 'Билеты' },
 ];
 
-const MaterialIcon: React.FC<{ type: SearchMaterialType; className?: string }> = ({
+const MaterialIcon: React.FC<{
+  type: SearchMaterialType;
+  className?: string;
+  active?: boolean;
+}> = ({
   type,
   className = 'h-4 w-4 shrink-0 text-[#A1A1AA]',
+  active = false,
 }) => {
   switch (type) {
     case 'practice':
@@ -69,7 +73,7 @@ const MaterialIcon: React.FC<{ type: SearchMaterialType; className?: string }> =
       return <FileText className={className} aria-hidden="true" />;
     case 'lecture':
     default:
-      return <BookOpen className={className} aria-hidden="true" />;
+      return <OpenBookIcon active={active} className={className} aria-hidden={true} />;
   }
 };
 
@@ -447,7 +451,10 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
                             {item.section === 'tickets' ? (
                               <FileText className="h-4 w-4 shrink-0 text-[#71717A]" aria-hidden="true" />
                             ) : (
-                              <BookOpen className="h-4 w-4 shrink-0 text-[#71717A]" aria-hidden="true" />
+                              <OpenBookIcon
+                                className="h-4 w-4 shrink-0 text-[#71717A] transition-colors group-hover:text-[#FAFAFA]"
+                                aria-hidden={true}
+                              />
                             )}
                             <span className="truncate text-sm text-[#E4E4E7] group-hover:text-[#FAFAFA]">
                               {item.title}
@@ -465,7 +472,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
 
               <section>
                 <div className="mb-1.5 flex items-center gap-1.5 px-2 font-mono text-[10px] font-medium tracking-wider text-[#71717A] uppercase">
-                  <Library className="h-3 w-3" aria-hidden="true" />
+                  <BookshelfIcon className="h-3 w-3 shrink-0" aria-hidden={true} />
                   <span>Быстрый переход</span>
                 </div>
                 <ul className="space-y-0.5">
@@ -539,9 +546,12 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
                       <div className="flex min-w-0 flex-1 items-start gap-3">
                         <MaterialIcon
                           type={item.materialType}
+                          active={isSelected}
                           className={`mt-0.5 h-4 w-4 shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                             isSelected
-                              ? 'scale-110 -rotate-[6deg] text-[#FAFAFA]'
+                              ? item.materialType === 'lecture'
+                                ? 'scale-105 text-[#FAFAFA]'
+                                : 'scale-110 -rotate-[6deg] text-[#FAFAFA]'
                               : 'text-[#71717A]'
                           }`}
                         />

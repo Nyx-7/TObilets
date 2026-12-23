@@ -21,7 +21,7 @@ async function precacheApp(cache) {
     PRECACHE_URLS.map(async (url) => {
       const request = isHashedAsset(url)
         ? new Request(url, { cache: 'default' })
-        : new Request(url, { cache: 'reload' });
+        : new Request(url, { cache: 'no-store' });
       const response = await fetch(request);
       if (!response.ok) {
         throw new Error(`Precache failed: ${url} (${response.status})`);
@@ -118,7 +118,7 @@ self.addEventListener('fetch', (event) => {
   // SPA navigation: network-first bypassing HTTP cache, updating both '/' and '/index.html'
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request, { cache: 'no-cache' })
+      fetch(request, { cache: 'no-store' })
         .then((response) => {
           if (response.ok) {
             const copyForIndex = response.clone();
@@ -143,7 +143,7 @@ self.addEventListener('fetch', (event) => {
   // Unhashed manifest & icons: network-first so branding/manifest updates show up immediately
   if (isNetworkFirstStatic(url.pathname)) {
     event.respondWith(
-      fetch(request, { cache: 'no-cache' })
+      fetch(request, { cache: 'no-store' })
         .then((response) => {
           if (response.ok) {
             const copy = response.clone();

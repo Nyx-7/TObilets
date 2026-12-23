@@ -1,6 +1,7 @@
 import React from 'react';
-import { BookOpen, Cloud, FileText, Home, Library, Search, Star } from 'lucide-react';
+import { Cloud, FileText, Home, Search, Star } from 'lucide-react';
 import type { ActiveTab } from '../types/exam';
+import { BookshelfIcon, OpenBookIcon } from './AnimatedIcons';
 
 interface NavigationProps {
   activeTab: ActiveTab;
@@ -28,7 +29,7 @@ export const Navigation: React.FC<NavigationProps> = ({
       {
         key: 'disciplines',
         label: 'Дисциплины',
-        icon: Library,
+        icon: BookshelfIcon,
         active: true,
         onClick: () => onSelectTab('disciplines'),
       },
@@ -88,11 +89,11 @@ export const Navigation: React.FC<NavigationProps> = ({
   const tabs: Array<{
     id: ActiveTab;
     label: string;
-    icon: React.FC<{ className?: string; 'aria-hidden'?: boolean }>;
+    icon: React.FC<{ className?: string; active?: boolean; 'aria-hidden'?: boolean }>;
   }> = [
     { id: 'home', label: 'Главная', icon: Home },
-    { id: 'disciplines', label: 'Предметы', icon: Library },
-    { id: 'topics', label: 'Теория', icon: BookOpen },
+    { id: 'disciplines', label: 'Предметы', icon: BookshelfIcon },
+    { id: 'topics', label: 'Теория', icon: OpenBookIcon },
     { id: 'questions', label: 'Билеты', icon: FileText },
     { id: 'priority', label: 'Доп.', icon: Star },
   ];

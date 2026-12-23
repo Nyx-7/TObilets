@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
-import { BookOpen, Cloud, Download, X } from 'lucide-react';
+import { Cloud, Download, X } from 'lucide-react';
 import { APP_NAME } from '../config/brand';
+import { OpenBookIcon } from './AnimatedIcons';
 
 interface WelcomeModalProps {
   isOpen: boolean;
@@ -87,9 +88,9 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
 
         {/* 3 concise feature bullets */}
         <ul className="mt-6 space-y-3.5 border-y border-white/[0.08] py-5">
-          <li className="flex items-start gap-3">
+          <li className="group flex items-start gap-3">
             <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.09] bg-white/[0.03] text-[#FAFAFA]">
-              <BookOpen className="h-4 w-4" aria-hidden="true" />
+              <OpenBookIcon className="h-4 w-4 shrink-0" aria-hidden={true} />
             </span>
             <div className="min-w-0">
               <p className="text-sm font-medium text-[#FAFAFA]">Лекции, практики и билеты</p>

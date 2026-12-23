@@ -1,7 +1,8 @@
 import React, { useRef } from 'react';
-import { ArrowRight, Library, Search } from 'lucide-react';
+import { ArrowRight, Search } from 'lucide-react';
 import type { DisciplineMeta, DisciplineSection, SyncState } from '../types/exam';
 import type { RecentStudyItem } from '../utils/recentHistory';
+import { BookshelfIcon } from './AnimatedIcons';
 import { Footer } from './Footer';
 
 interface HomeViewProps {
@@ -81,10 +82,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               onClick={onOpenCatalog}
               className="group inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#FAFAFA] px-5 py-2.5 text-sm font-medium text-[#09090B] transition-colors hover:bg-[#E4E4E7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 active:scale-[0.98] sm:w-auto"
             >
-              <Library
-                className="h-4 w-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:-rotate-[8deg]"
-                aria-hidden="true"
-              />
+              <BookshelfIcon className="h-4 w-4 shrink-0" aria-hidden={true} />
               <span>Дисциплины</span>
             </button>
 

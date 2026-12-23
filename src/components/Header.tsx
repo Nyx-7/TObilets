@@ -1,9 +1,7 @@
 import React, { useRef, useState } from 'react';
 import {
-  BookOpen,
   ChevronDown,
   FileText,
-  Library,
   Search,
   SlidersHorizontal,
   Star,
@@ -15,6 +13,7 @@ import type {
   SyncState,
 } from '../types/exam';
 import { APP_NAME } from '../config/brand';
+import { BookshelfIcon, OpenBookIcon } from './AnimatedIcons';
 import { DisciplinesMenu } from './DisciplinesMenu';
 import { InstallPwaButton } from './InstallPwaButton';
 import { SettingsPopover } from './SettingsPopover';
@@ -48,9 +47,9 @@ interface HeaderProps {
 const DISCIPLINE_TABS: Array<{
   id: Exclude<ActiveTab, 'home' | 'disciplines'>;
   label: string;
-  icon: React.FC<{ className?: string; 'aria-hidden'?: boolean }>;
+  icon: React.FC<{ className?: string; active?: boolean; 'aria-hidden'?: boolean }>;
 }> = [
-  { id: 'topics', label: 'Теория', icon: BookOpen },
+  { id: 'topics', label: 'Теория', icon: OpenBookIcon },
   { id: 'questions', label: 'Билеты', icon: FileText },
   { id: 'priority', label: 'Доп. вопросы', icon: Star },
 ];
@@ -251,9 +250,14 @@ export const Header: React.FC<HeaderProps> = ({
                   : 'border-transparent text-[#D4D4D8] hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-[#FAFAFA]'
               }`}
             >
-              <Library
-                className="h-3.5 w-3.5 shrink-0 text-[#A1A1AA] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:-rotate-[8deg] group-hover:text-[#FAFAFA]"
-                aria-hidden="true"
+              <BookshelfIcon
+                active={disciplinesMenuOpen}
+                className={`h-3.5 w-3.5 shrink-0 transition-colors duration-300 ${
+                  disciplinesMenuOpen || activeTab === 'disciplines'
+                    ? 'text-[#FAFAFA]'
+                    : 'text-[#A1A1AA] group-hover:text-[#FAFAFA]'
+                }`}
+                aria-hidden={true}
               />
               <span>Дисциплины</span>
               <ChevronDown
@@ -363,9 +367,14 @@ export const Header: React.FC<HeaderProps> = ({
                   : 'border-transparent text-[#D4D4D8] hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-[#FAFAFA]'
               }`}
             >
-              <Library
-                className="h-3.5 w-3.5 shrink-0 text-[#A1A1AA] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:-rotate-[8deg] group-hover:text-[#FAFAFA]"
-                aria-hidden="true"
+              <BookshelfIcon
+                active={disciplinesMenuOpen}
+                className={`h-3.5 w-3.5 shrink-0 transition-colors duration-300 ${
+                  disciplinesMenuOpen
+                    ? 'text-[#FAFAFA]'
+                    : 'text-[#A1A1AA] group-hover:text-[#FAFAFA]'
+                }`}
+                aria-hidden={true}
               />
               <span className="hidden xl:inline">Дисциплины</span>
               {activeDisciplineCode && (
@@ -418,7 +427,7 @@ export const Header: React.FC<HeaderProps> = ({
                 tab.id === 'priority'
                   ? 'group-hover:rotate-[72deg] group-hover:scale-110'
                   : tab.id === 'topics'
-                    ? 'group-hover:-rotate-[7deg] group-hover:scale-110'
+                    ? 'group-hover:scale-105'
                     : 'group-hover:-translate-y-[1.5px] group-hover:scale-110';
 
               return (

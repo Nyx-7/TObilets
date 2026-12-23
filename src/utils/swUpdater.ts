@@ -45,6 +45,45 @@ export function shouldTriggerUpdateReload(
   return true;
 }
 
+export interface AutoApplyDecisionInput {
+  isBootOrReload: boolean;
+  clientHash: string | null;
+  serverHash: string | null;
+  lastReloadedHash: string | null;
+}
+
+/**
+ * Returns true when stale client assets should be auto-updated (without prompting)
+ * during initial boot or explicit page reload (F5), respecting reload-loop guards.
+ */
+export function shouldAutoApplyUpdateOnCheck({
+  isBootOrReload,
+  clientHash,
+  serverHash,
+  lastReloadedHash,
+}: AutoApplyDecisionInput): boolean {
+  if (!isBootOrReload) return false;
+  return shouldTriggerUpdateReload(clientHash, serverHash, lastReloadedHash);
+}
+
+/**
+ * Detects browser page reload (F5 / Refresh) using Navigation Timing API.
+ */
+export function isReloadNavigation(): boolean {
+  if (typeof window === 'undefined' || typeof performance === 'undefined') return false;
+  try {
+    const entries = performance.getEntriesByType?.('navigation');
+    if (Array.isArray(entries) && entries.length > 0) {
+      const nav = entries[0] as PerformanceNavigationTiming;
+      return nav.type === 'reload';
+    }
+    const legacyNav = (performance as Performance & { navigation?: { type?: number } }).navigation;
+    return legacyNav?.type === 1;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Returns true when an update should be shown in the Yes/No prompt banner.
  * Suppresses prompting again for a hash the user already dismissed in this session.
@@ -132,6 +171,7 @@ async function fetchServerVersion(): Promise<VersionPayload | null> {
 let currentState: AppUpdateState = { available: false, hash: null };
 let activeRegistrationRef: ServiceWorkerRegistration | null = null;
 let userAcceptedUpdate = false;
+let silentSwActivation = false;
 let hasReloaded = false;
 let isInitialized = false;
 const listeners = new Set<AppUpdateListener>();
@@ -166,6 +206,29 @@ function performReload(hash?: string): void {
   reloadOnceForUpdate(effectiveHash);
 }
 
+function autoApplyUpdate(hash: string, registration?: ServiceWorkerRegistration | null): void {
+  if (userAcceptedUpdate || hasReloaded) return;
+  userAcceptedUpdate = true;
+  silentSwActivation = false;
+  emitState({ available: false, hash });
+
+  const reg = registration ?? activeRegistrationRef;
+  if (reg) {
+    const sent = askWaitingWorkerToActivate(reg);
+    if (!sent) {
+      void reg.update().catch(() => undefined);
+    }
+    window.setTimeout(() => {
+      if (!hasReloaded) {
+        performReload(hash);
+      }
+    }, sent ? 600 : 250);
+    return;
+  }
+
+  performReload(hash);
+}
+
 /**
  * Subscribes React UI to app update availability (Yes/No prompt).
  */
@@ -182,6 +245,7 @@ export function subscribeAppUpdate(listener: AppUpdateListener): () => void {
  */
 export function applyAppUpdate(): void {
   userAcceptedUpdate = true;
+  silentSwActivation = false;
   const targetHash = currentState.hash ?? undefined;
   emitState({ available: false, hash: currentState.hash });
 
@@ -213,8 +277,9 @@ export function dismissAppUpdate(): void {
 }
 
 /**
- * Registers /sw.js with updateViaCache: 'none' and checks for new builds on boot,
- * resume, focus, reconnect, and periodically. Always asks user (Yes/No) before reloading.
+ * Registers /sw.js with updateViaCache: 'none' and checks for new builds.
+ * - On F5 reload / initial boot: automatically activates updates and reloads if stale HTML booted.
+ * - During an already-open session: prompts the user (Yes/No) before reloading.
  */
 export function setupServiceWorkerUpdates(): void {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator) || isInitialized) {
@@ -222,41 +287,120 @@ export function setupServiceWorkerUpdates(): void {
   }
   isInitialized = true;
 
+  const isReload = isReloadNavigation();
+  if (isReload) {
+    // Explicit F5 refresh clears any earlier "Нет" dismissal so latest site data always applies.
+    safeSessionRemove(DISMISSED_HASH_KEY);
+  }
+
   let lastCheckAt = 0;
+  let bootAutoApplyPending = true;
   const hadController = Boolean(navigator.serviceWorker.controller);
 
-  const checkForUpdates = async (force = false) => {
-    if (typeof navigator.onLine === 'boolean' && !navigator.onLine) return;
-    const now = Date.now();
-    if (!force && now - lastCheckAt < MIN_CHECK_GAP_MS) return;
-    lastCheckAt = now;
-
-    if (activeRegistrationRef) {
-      try {
-        await activeRegistrationRef.update();
-        if (activeRegistrationRef.waiting && hadController) {
-          notifyUpdateAvailable(currentState.hash ?? 'sw-waiting');
-        }
-      } catch {
-        // Ignore transient offline/network failures
-      }
-    }
+  const handleWaitingWorker = async (
+    registration: ServiceWorkerRegistration,
+    allowAutoApply: boolean,
+  ): Promise<void> => {
+    if (userAcceptedUpdate || !registration.waiting || !hadController) return;
 
     const clientHash = readClientBuildHash();
     const serverVersion = await fetchServerVersion();
-    if (!serverVersion) return;
 
-    const lastReloadedHash = safeSessionGet(RELOAD_HASH_KEY);
-    if (!shouldTriggerUpdateReload(clientHash, serverVersion.hash, lastReloadedHash)) {
+    // If this tab ALREADY loaded the newest HTML & data (e.g. via F5 network-first navigate),
+    // promote the waiting SW silently so offline caches stay current without prompting or reloading.
+    if (serverVersion && clientHash && clientHash === serverVersion.hash) {
+      silentSwActivation = true;
+      askWaitingWorkerToActivate(registration);
       return;
     }
 
-    notifyUpdateAvailable(serverVersion.hash);
+    if (
+      serverVersion &&
+      shouldAutoApplyUpdateOnCheck({
+        isBootOrReload: allowAutoApply,
+        clientHash,
+        serverHash: serverVersion.hash,
+        lastReloadedHash: safeSessionGet(RELOAD_HASH_KEY),
+      })
+    ) {
+      autoApplyUpdate(serverVersion.hash, registration);
+      return;
+    }
+
+    const targetHash =
+      serverVersion && clientHash !== serverVersion.hash
+        ? serverVersion.hash
+        : currentState.hash ?? 'sw-waiting';
+    notifyUpdateAvailable(targetHash);
+  };
+
+  const checkForUpdates = async (force = false, isInitialBootCheck = false) => {
+    try {
+      if (typeof navigator.onLine === 'boolean' && !navigator.onLine) return;
+      const now = Date.now();
+      if (!force && now - lastCheckAt < MIN_CHECK_GAP_MS) return;
+      lastCheckAt = now;
+
+      const allowAutoApply = isInitialBootCheck || bootAutoApplyPending;
+
+      if (activeRegistrationRef) {
+        try {
+          await activeRegistrationRef.update();
+        } catch {
+          // Ignore transient offline/network failures
+        }
+      }
+
+      const clientHash = readClientBuildHash();
+      const serverVersion = await fetchServerVersion();
+
+      if (serverVersion) {
+        if (clientHash && clientHash === serverVersion.hash) {
+          if (activeRegistrationRef?.waiting && hadController && !userAcceptedUpdate) {
+            silentSwActivation = true;
+            askWaitingWorkerToActivate(activeRegistrationRef);
+          }
+          return;
+        }
+
+        const lastReloadedHash = safeSessionGet(RELOAD_HASH_KEY);
+        if (!shouldTriggerUpdateReload(clientHash, serverVersion.hash, lastReloadedHash)) {
+          return;
+        }
+
+        if (
+          shouldAutoApplyUpdateOnCheck({
+            isBootOrReload: allowAutoApply,
+            clientHash,
+            serverHash: serverVersion.hash,
+            lastReloadedHash,
+          })
+        ) {
+          autoApplyUpdate(serverVersion.hash, activeRegistrationRef);
+          return;
+        }
+
+        notifyUpdateAvailable(serverVersion.hash);
+        return;
+      }
+
+      if (activeRegistrationRef?.waiting && hadController) {
+        await handleWaitingWorker(activeRegistrationRef, allowAutoApply);
+      }
+    } finally {
+      if (isInitialBootCheck) {
+        bootAutoApplyPending = false;
+      }
+    }
   };
 
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController) return;
-    // Only reload automatically once the user explicitly confirmed "Да"
+    if (silentSwActivation) {
+      silentSwActivation = false;
+      return;
+    }
+    // Only reload automatically once accepted (user clicked "Да" or F5/boot auto-apply)
     if (userAcceptedUpdate) {
       performReload();
     } else {
@@ -268,6 +412,10 @@ export function setupServiceWorkerUpdates(): void {
     if (event.data && event.data.type === 'SW_UPDATED' && hadController) {
       const version = typeof event.data.version === 'string' ? event.data.version : '';
       const hash = version.startsWith('baza-cache-') ? version.slice('baza-cache-'.length) : null;
+      if (silentSwActivation || (hash && readClientBuildHash() === hash)) {
+        silentSwActivation = false;
+        return;
+      }
       if (userAcceptedUpdate) {
         performReload(hash ?? undefined);
       } else {
@@ -283,7 +431,7 @@ export function setupServiceWorkerUpdates(): void {
         activeRegistrationRef = registration;
 
         if (registration.waiting && hadController) {
-          notifyUpdateAvailable(currentState.hash ?? 'sw-waiting');
+          void handleWaitingWorker(registration, bootAutoApplyPending);
         }
 
         registration.addEventListener('updatefound', () => {
@@ -291,15 +439,15 @@ export function setupServiceWorkerUpdates(): void {
           if (!installing) return;
           installing.addEventListener('statechange', () => {
             if (installing.state === 'installed' && navigator.serviceWorker.controller) {
-              notifyUpdateAvailable(currentState.hash ?? 'sw-waiting');
+              void handleWaitingWorker(registration, bootAutoApplyPending);
             }
           });
         });
 
-        void checkForUpdates(true);
+        void checkForUpdates(true, true);
       })
       .catch(() => {
-        // Registration failure is non-fatal
+        bootAutoApplyPending = false;
       });
   };
 
@@ -311,27 +459,27 @@ export function setupServiceWorkerUpdates(): void {
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
-      void checkForUpdates(true);
+      void checkForUpdates(true, false);
     }
   });
 
   window.addEventListener('pageshow', (event: PageTransitionEvent) => {
     if (event.persisted) {
-      void checkForUpdates(true);
+      void checkForUpdates(true, false);
     }
   });
 
   window.addEventListener('focus', () => {
-    void checkForUpdates(false);
+    void checkForUpdates(false, false);
   });
 
   window.addEventListener('online', () => {
-    void checkForUpdates(true);
+    void checkForUpdates(true, false);
   });
 
   window.setInterval(() => {
     if (document.visibilityState === 'visible') {
-      void checkForUpdates(true);
+      void checkForUpdates(true, false);
     }
   }, CHECK_INTERVAL_MS);
 }

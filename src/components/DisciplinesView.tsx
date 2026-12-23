@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, BookOpen, ChevronRight, Search, X } from 'lucide-react';
+import { ArrowRight, ChevronRight, Search, X } from 'lucide-react';
 import type { DisciplineMeta, DisciplineSection } from '../types/exam';
 import { formatDisciplineStats, getActiveDirections } from '../data/disciplines';
 import { APP_NAME } from '../config/brand';
 import { normalizeForSearch } from '../utils/search';
+import { OpenBookIcon } from './AnimatedIcons';
 import { Footer } from './Footer';
 import type { SyncState } from '../types/exam';
 
@@ -185,9 +186,9 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.12] bg-white/[0.05] px-2.5 py-1 font-mono text-[11px] font-medium text-[#FAFAFA]">
-                        <BookOpen
-                          className="h-3 w-3 text-[#A1A1AA] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:-rotate-[8deg] group-hover:text-[#FAFAFA]"
-                          aria-hidden="true"
+                        <OpenBookIcon
+                          className="h-3 w-3 shrink-0 text-[#A1A1AA] transition-colors duration-300 group-hover:text-[#FAFAFA]"
+                          aria-hidden={true}
                         />
                         <span>{disc.code}</span>
                       </span>

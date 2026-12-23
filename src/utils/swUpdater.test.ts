@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   isValidBuildHash,
   parseVersionPayload,
+  shouldAutoApplyUpdateOnCheck,
   shouldShowUpdatePrompt,
   shouldTriggerUpdateReload,
 } from './swUpdater.ts';
@@ -36,4 +37,43 @@ test('shouldShowUpdatePrompt suppresses dismissed hash and allows newer builds',
   assert.equal(shouldShowUpdatePrompt('bbbbbbbbbbbb', 'bbbbbbbbbbbb'), false);
   assert.equal(shouldShowUpdatePrompt('cccccccccccc', 'bbbbbbbbbbbb'), true);
   assert.equal(shouldShowUpdatePrompt(null, 'bbbbbbbbbbbb'), true);
+});
+
+test('shouldAutoApplyUpdateOnCheck auto-applies only on boot/F5 reload and preserves mid-session prompt', () => {
+  assert.equal(
+    shouldAutoApplyUpdateOnCheck({
+      isBootOrReload: true,
+      clientHash: 'aaaaaaaaaaaa',
+      serverHash: 'bbbbbbbbbbbb',
+      lastReloadedHash: null,
+    }),
+    true,
+  );
+  assert.equal(
+    shouldAutoApplyUpdateOnCheck({
+      isBootOrReload: false,
+      clientHash: 'aaaaaaaaaaaa',
+      serverHash: 'bbbbbbbbbbbb',
+      lastReloadedHash: null,
+    }),
+    false,
+  );
+  assert.equal(
+    shouldAutoApplyUpdateOnCheck({
+      isBootOrReload: true,
+      clientHash: 'bbbbbbbbbbbb',
+      serverHash: 'bbbbbbbbbbbb',
+      lastReloadedHash: null,
+    }),
+    false,
+  );
+  assert.equal(
+    shouldAutoApplyUpdateOnCheck({
+      isBootOrReload: true,
+      clientHash: 'aaaaaaaaaaaa',
+      serverHash: 'bbbbbbbbbbbb',
+      lastReloadedHash: 'bbbbbbbbbbbb',
+    }),
+    false,
+  );
 });
