@@ -210,9 +210,11 @@ const ContentImageBlock: React.FC<ContentImageBlockProps> = ({ block, onOpen }) 
   return (
     <figure style={figureStyle} className={`${placementClass} ${widthClass}`}>
       <div
-        className={`group relative overflow-hidden rounded-xl border border-white/[0.08] ${
-          block.invertOnDark ? 'bg-[#0B0B10]' : 'bg-[#FAFAFA]'
-        }`}
+        className={`group relative overflow-hidden rounded-xl border border-white/[0.1] transition-[transform,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none motion-reduce:hover:scale-100 ${
+          status === 'loaded'
+            ? 'hover:z-10 hover:scale-[1.025] hover:border-white/[0.3] hover:shadow-[0_16px_42px_-12px_rgba(0,0,0,0.85),0_0_0_1px_rgba(255,255,255,0.08)] has-[:active]:scale-[0.995]'
+            : ''
+        } ${block.invertOnDark ? 'bg-[#0B0B10]' : 'bg-[#FAFAFA]'}`}
       >
         {status === 'loading' && (
           <div
@@ -238,7 +240,7 @@ const ContentImageBlock: React.FC<ContentImageBlockProps> = ({ block, onOpen }) 
             type="button"
             onClick={handleOpen}
             aria-label={`Открыть изображение на весь экран: ${block.caption || block.alt}`}
-            className={`relative block w-full cursor-zoom-in p-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/40 sm:p-3 ${
+            className={`relative block w-full cursor-pointer p-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/40 sm:p-3 ${
               status === 'loading' ? 'min-h-48 sm:min-h-60' : ''
             }`}
           >
@@ -250,16 +252,19 @@ const ContentImageBlock: React.FC<ContentImageBlockProps> = ({ block, onOpen }) 
               decoding="async"
               onLoad={() => setStatus('loaded')}
               onError={() => setStatus('error')}
-              className={`mx-auto block h-auto max-h-[540px] w-full object-contain transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.01] ${
+              className={`mx-auto block h-auto max-h-[540px] w-full object-contain transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.015] motion-reduce:transition-none motion-reduce:group-hover:scale-100 ${
                 status === 'loaded' ? 'opacity-100' : 'opacity-0'
               } ${block.invertOnDark ? 'diagram-invert-dark' : 'rounded-lg'}`}
             />
             {status === 'loaded' && (
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute top-2.5 right-2.5 inline-flex h-7 w-7 items-center justify-center rounded-md border border-white/[0.16] bg-[#09090D]/75 text-[#E4E4E7] opacity-85 backdrop-blur-md transition-opacity group-hover:opacity-100"
+                className="absolute top-2.5 right-2.5 inline-flex h-8 min-w-8 items-center justify-center rounded-lg border border-white/[0.2] bg-[#09090D]/78 px-2 text-[#E4E4E7] shadow-[0_4px_14px_rgba(0,0,0,0.45)] backdrop-blur-md transition-[transform,background-color,border-color,color,box-shadow,padding,filter] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 group-hover:border-white/[0.45] group-hover:bg-[#14141B]/92 group-hover:px-2.5 group-hover:text-white group-hover:shadow-[0_8px_22px_rgba(0,0,0,0.65)] group-active:scale-95 group-focus-visible:border-white/70 group-focus-visible:text-white hover:ring-1 hover:ring-white/55 hover:brightness-125 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
               >
-                <Maximize2 className="h-3.5 w-3.5" />
+                <Maximize2 className="h-3.5 w-3.5 shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110" />
+                <span className="hidden overflow-hidden whitespace-nowrap text-[11px] font-medium tracking-wide transition-[max-width,opacity,margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:inline-block sm:max-w-0 sm:opacity-0 sm:group-hover:ml-1.5 sm:group-hover:max-w-[5.5rem] sm:group-hover:opacity-100 sm:group-focus-visible:ml-1.5 sm:group-focus-visible:max-w-[5.5rem] sm:group-focus-visible:opacity-100">
+                  Расширить
+                </span>
               </span>
             )}
           </button>

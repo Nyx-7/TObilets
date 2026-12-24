@@ -320,7 +320,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({ image, onClose }) 
           }
         }}
         className={`relative flex flex-1 touch-none items-center justify-center overflow-hidden p-3 sm:p-6 ${
-          scale > 1.02 ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'
+          scale > 1.02 ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'
         }`}
       >
         <div
