@@ -515,7 +515,7 @@ export const SpaceBackground: React.FC<SpaceBackgroundProps> = ({
   return (
     <div
       aria-hidden="true"
-      className="vt-layer-bg pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#040406]"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#040406]"
       style={{
         backgroundImage:
           'radial-gradient(ellipse 75% 45% at 50% 0%, rgba(255, 255, 255, 0.022) 0%, rgba(255, 255, 255, 0) 100%)',

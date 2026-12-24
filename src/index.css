@@ -41,7 +41,6 @@ html {
   overflow-x: clip;
   overscroll-behavior-x: auto;
   min-height: 100%;
-  scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -321,15 +320,21 @@ body,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-
   .animate-backdrop-in,
   .animate-surface-in,
   .animate-sheet-up,
-  .animate-page-in {
+  .animate-page-in,
+  .animate-footer-in,
+  .route-fade-in {
     animation: surface-fade-in 120ms linear both;
+  }
+
+  .route-fade-out {
+    transition-duration: 0.01ms !important;
+  }
+
+  .accordion-panel {
+    transition-duration: 0.01ms !important;
   }
 
   .obs-surface,
@@ -737,224 +742,70 @@ body,
   opacity: 0 !important;
 }
 
-/* Native View Transitions API: freeze chrome (bg/header/dock), animate ONLY <main> (app-content) */
-html.vt-active .vt-layer-bg {
-  view-transition-name: app-bg;
+/* Sequential 2-phase route fade on <main>: fade-out 75ms -> instant swap & scroll -> fade-in 140ms */
+.route-fade-out {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 75ms ease-out;
 }
 
-html.vt-active .vt-layer-dock {
-  view-transition-name: app-dock;
-}
-
-html.vt-active .vt-layer-content {
-  view-transition-name: app-content;
-}
-
-html.vt-active .vt-layer-header-single {
-  view-transition-name: app-header;
-}
-
-@media (min-width: 768px) {
-  html.vt-active .vt-layer-header-desktop {
-    view-transition-name: app-header;
-  }
-}
-
-@media (max-width: 767px) {
-  html.vt-active .vt-layer-header-mobile {
-    view-transition-name: app-header;
-  }
-}
-
-/* Prevent animate-page-in from re-bouncing content right after View Transition */
-html[data-vt-capable='true'] .animate-page-in {
-  animation: none !important;
-}
-
-html.vt-active::view-transition-old(root),
-html.vt-active::view-transition-new(root),
-html.vt-active::view-transition-old(app-bg),
-html.vt-active::view-transition-new(app-bg),
-html.vt-active::view-transition-old(app-dock),
-html.vt-active::view-transition-new(app-dock) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-
-html.vt-active::view-transition-old(app-header),
-html.vt-active::view-transition-new(app-header) {
-  animation-duration: 120ms;
-  animation-timing-function: ease-out;
-  mix-blend-mode: normal;
-}
-
-html.vt-active::view-transition-old(app-header) {
-  animation-name: vt-fade-out;
-}
-
-html.vt-active::view-transition-new(app-header) {
-  animation-name: vt-fade-in;
-}
-
-@keyframes vt-slide-in-right {
-  from {
-    transform: translate3d(100%, 0, 0);
-  }
-  to {
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes vt-slide-out-left-dim {
-  from {
-    transform: translate3d(0, 0, 0);
-    opacity: 1;
-  }
-  to {
-    transform: translate3d(-12%, 0, 0);
-    opacity: 0.5;
-  }
-}
-
-@keyframes vt-slide-out-right {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    transform: translate3d(100%, 0, 0);
-  }
-}
-
-@keyframes vt-slide-in-left-dim {
-  from {
-    transform: translate3d(-12%, 0, 0);
-    opacity: 0.5;
-  }
-  to {
-    transform: translate3d(0, 0, 0);
-    opacity: 1;
-  }
-}
-
-@keyframes vt-soft-push-in {
-  from {
-    transform: translate3d(18%, 0, 0);
-    opacity: 0;
-  }
-  to {
-    transform: translate3d(0, 0, 0);
-    opacity: 1;
-  }
-}
-
-@keyframes vt-soft-push-out {
-  from {
-    transform: translate3d(0, 0, 0);
-    opacity: 1;
-  }
-  to {
-    transform: translate3d(-8%, 0, 0);
-    opacity: 0;
-  }
-}
-
-@keyframes vt-soft-pop-out {
-  from {
-    transform: translate3d(0, 0, 0);
-    opacity: 1;
-  }
-  to {
-    transform: translate3d(18%, 0, 0);
-    opacity: 0;
-  }
-}
-
-@keyframes vt-soft-pop-in {
-  from {
-    transform: translate3d(-12%, 0, 0);
-    opacity: 0.5;
-  }
-  to {
-    transform: translate3d(0, 0, 0);
-    opacity: 1;
-  }
-}
-
-@keyframes vt-fade-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-
-@keyframes vt-fade-in {
+@keyframes route-fade-in-kf {
   from {
     opacity: 0;
+    transform: translate3d(0, 4px, 0);
   }
   to {
     opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 }
 
-/* Default / vt-tab / desktop: gentle pure fade without horizontal slide */
-html.vt-active::view-transition-old(app-content) {
-  animation: vt-fade-out 120ms ease-out both;
-  mix-blend-mode: normal;
+.route-fade-in {
+  animation: route-fade-in-kf 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-html.vt-active::view-transition-new(app-content) {
-  animation: vt-fade-in 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  mix-blend-mode: normal;
+/* Smooth GPU-friendly CSS Grid accordion for TopicsView categories */
+.accordion-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms ease-out;
 }
 
-@media (max-width: 1023px) {
-  /* Deep push: List -> Topic/Ticket reader (level 2 -> 3) */
-  html.vt-push-deep::view-transition-old(app-content) {
-    animation: vt-slide-out-left-dim 240ms cubic-bezier(0.32, 0.72, 0, 1) both;
-    z-index: 1;
-  }
+.accordion-panel[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
 
-  html.vt-push-deep::view-transition-new(app-content) {
-    animation: vt-slide-in-right 240ms cubic-bezier(0.32, 0.72, 0, 1) both;
-    box-shadow: -14px 0 36px rgba(0, 0, 0, 0.6);
-    z-index: 2;
-  }
+.accordion-panel-inner {
+  overflow: hidden;
+}
 
-  /* Deep pop: Reader -> List (level 3 -> 2) */
-  html.vt-pop-deep::view-transition-old(app-content) {
-    animation: vt-slide-out-right 220ms cubic-bezier(0.32, 0.72, 0, 1) both;
-    box-shadow: -14px 0 36px rgba(0, 0, 0, 0.6);
-    z-index: 2;
-  }
+.accordion-panel-list {
+  transform: translate3d(0, -4px, 0);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
 
-  html.vt-pop-deep::view-transition-new(app-content) {
-    animation: vt-slide-in-left-dim 220ms cubic-bezier(0.32, 0.72, 0, 1) both;
-    z-index: 1;
-  }
+.accordion-panel[data-open='true'] .accordion-panel-list {
+  transform: translate3d(0, 0, 0);
+}
 
-  /* Soft push: Home -> Disciplines, Disciplines -> Section (level 0->1, 1->2) */
-  html.vt-push-soft::view-transition-old(app-content) {
-    animation: vt-soft-push-out 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
-    z-index: 1;
+/* Subtle delayed footer reveal on Home and Disciplines */
+@keyframes footer-reveal-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
   }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
 
-  html.vt-push-soft::view-transition-new(app-content) {
-    animation: vt-soft-push-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
-    z-index: 2;
-  }
-
-  /* Soft pop: Section -> Disciplines/Home (level 2->1, 1->0) */
-  html.vt-pop-soft::view-transition-old(app-content) {
-    animation: vt-soft-pop-out 220ms cubic-bezier(0.32, 0.72, 0, 1) both;
-    z-index: 2;
-  }
-
-  html.vt-pop-soft::view-transition-new(app-content) {
-    animation: vt-soft-pop-in 220ms cubic-bezier(0.32, 0.72, 0, 1) both;
-    z-index: 1;
-  }
+.animate-footer-in {
+  animation: footer-reveal-in 340ms cubic-bezier(0.22, 1, 0.36, 1) 90ms both;
 }
 
 /* Tactile flashcard enter animation after swipe commit */

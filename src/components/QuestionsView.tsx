@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -54,6 +54,7 @@ interface QuestionsViewProps {
   initialSubTab?: TicketsSubTab | null;
   onInitialSubTabConsumed?: () => void;
   onGoHome: () => void;
+  onOpenCatalog: () => void;
   onGoDisciplineRoot: () => void;
   onSelectQuestion: (
     id: string | null,
@@ -143,6 +144,21 @@ const THREE_STATE_OPTIONS: Array<{ id: QuestionStatus; label: string; short: str
   { id: 'mastered', label: 'Знаю отлично', short: 'Знаю' },
 ];
 
+function useIsDesktop(): boolean {
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mql = window.matchMedia('(min-width: 1024px)');
+    const update = (e: MediaQueryListEvent | MediaQueryList) => setIsDesktop(e.matches);
+    update(mql);
+    mql.addEventListener('change', update);
+    return () => mql.removeEventListener('change', update);
+  }, []);
+  return isDesktop;
+}
+
 export const QuestionsView: React.FC<QuestionsViewProps> = ({
   data,
   disciplineId,
@@ -154,6 +170,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   initialSubTab = null,
   onInitialSubTabConsumed,
   onGoHome,
+  onOpenCatalog,
   onGoDisciplineRoot,
   onSelectQuestion,
   questionStatuses,
@@ -175,6 +192,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   onBeforeSwipeBack,
   onReturnToList,
 }) => {
+  const isDesktop = useIsDesktop();
   const [subTab, setSubTab] = useState<TicketsSubTab>(() => initialSubTab ?? 'all');
   const [category, setCategory] = useState<string>('all');
   const [priorityOnly, setPriorityOnly] = useState<boolean>(false);
@@ -285,16 +303,9 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     [data.questions, category, priorityOnly, statusFilter, questionStatuses],
   );
 
-  // Reset scroll to top only when viewing a newly selected ticket (never on returning to mobile list)
+  // Reset active topic filter on question change (scroll reset handled centrally in App.tsx applyRouteNow)
   useEffect(() => {
     setActiveTopicFilter('all');
-    if (typeof window === 'undefined') return;
-    if (subTab !== 'all') return;
-    const isMobileList = window.innerWidth < 1024 && !mobileDetailOpen;
-    if (!isMobileList && selectedQuestionId) {
-      window.scrollTo({ top: 0, behavior: 'auto' });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedQuestionId]);
 
   useEffect(() => {
@@ -350,11 +361,14 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   }, [onReadProgressChange]);
 
   const lastSelectedRef = useRef<string | null>(selectedQuestionId);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (selectedQuestionId && selectedQuestionId !== lastSelectedRef.current) {
       if (window.innerWidth < 1024) {
-        if (!mobileDetailOpen && subTab === 'all') {
-          listScrollMapRef.current.set(scrollKey, window.scrollY);
+        if (returnSubTabRef.current === 'priority') {
+          setSubTab('all');
+          setPriorityOnly(false);
+          setCategory('all');
+          setStatusFilter('all');
         }
         setMobileDetailOpen(true);
       }
@@ -367,25 +381,20 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
         returnSubTabRef.current = null;
         setSubTab('priority');
         if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-          requestAnimationFrame(() => {
-            window.scrollTo({ top: savedPriorityY, behavior: 'auto' });
-          });
+          window.scrollTo({ top: savedPriorityY, behavior: 'auto' });
         }
       }
     }
-  }, [selectedQuestionId, mobileDetailOpen, subTab, scrollKey, disciplineId]);
+  }, [selectedQuestionId, disciplineId]);
 
-  // Restore saved mobile list scroll position on return (both Back button AND Android hardware Back / popstate)
-  useEffect(() => {
+  // Synchronously restore saved mobile list scroll position before paint (button, swipe, or popstate)
+  useLayoutEffect(() => {
     const wasDetail = prevMobileDetailRef.current;
     prevMobileDetailRef.current = mobileDetailOpen;
     if (typeof window === 'undefined' || window.innerWidth >= 1024) return;
     if (subTab === 'all' && wasDetail && !mobileDetailOpen) {
       const savedY = listScrollMapRef.current.get(scrollKey) ?? 0;
-      const frame = requestAnimationFrame(() => {
-        window.scrollTo({ top: savedY, behavior: 'auto' });
-      });
-      return () => cancelAnimationFrame(frame);
+      window.scrollTo({ top: savedY, behavior: 'auto' });
     }
   }, [mobileDetailOpen, subTab, scrollKey]);
 
@@ -503,10 +512,6 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
       onSelectQuestion(question.id, { replace: true, skipTransition: true });
     }
     if (highlightQuery) onClearHighlight();
-    if (isMobile) {
-      setMobileDetailOpen(true);
-      window.scrollTo({ top: 0, behavior: 'auto' });
-    }
   };
 
   const handleStepQuestion = (questionId: string) => {
@@ -516,9 +521,6 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
       skipTransition: true,
     });
     if (highlightQuery) onClearHighlight();
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-      window.scrollTo({ top: 0, behavior: 'auto' });
-    }
   };
 
   const handleOpenPriorityTicket = (questionId: string) => {
@@ -526,22 +528,14 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     if (isMobile) {
       listScrollMapRef.current.set(`${disciplineId}:priority`, window.scrollY);
       returnSubTabRef.current = 'priority';
+      onSelectQuestion(questionId, { fromList: true, replace: false });
     } else {
       returnSubTabRef.current = null;
-    }
-    setSubTab('all');
-    setPriorityOnly(false);
-    setCategory('all');
-    setStatusFilter('all');
-    onSelectQuestion(
-      questionId,
-      isMobile ? { fromList: true, replace: false } : { replace: true, skipTransition: true },
-    );
-    if (typeof window !== 'undefined') {
-      if (isMobile) {
-        setMobileDetailOpen(true);
-      }
-      window.scrollTo({ top: 0, behavior: 'auto' });
+      setSubTab('all');
+      setPriorityOnly(false);
+      setCategory('all');
+      setStatusFilter('all');
+      onSelectQuestion(questionId, { replace: true, skipTransition: true });
     }
   };
 
@@ -644,40 +638,48 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     return (
       <section
         aria-label="Дополнительные вопросы и шпаргалка"
-        className="animate-page-in mx-auto w-full max-w-[1440px] flex-1 px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pb-16 xl:px-10"
+        className="mx-auto w-full max-w-[1440px] flex-1 px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pb-16 xl:px-10"
       >
         <header className="mb-7">
           <div className="mb-4 max-w-md">{subTabBar}</div>
 
           <nav
             aria-label="Хлебные крошки"
-            className="mb-3 flex flex-wrap items-center gap-1.5 text-xs text-[#A1A1AA]"
+            className="no-scrollbar mb-3 flex items-center gap-1.5 overflow-x-auto whitespace-nowrap text-xs text-[#A1A1AA]"
           >
             <button
               type="button"
               onClick={onGoHome}
-              className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+              className="shrink-0 cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
             >
               {APP_NAME}
             </button>
-            <span className="text-white/20">/</span>
+            <span className="shrink-0 text-white/20">/</span>
+            <button
+              type="button"
+              onClick={onOpenCatalog}
+              className="shrink-0 cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+            >
+              Дисциплины
+            </button>
+            <span className="shrink-0 text-white/20">/</span>
             <button
               type="button"
               onClick={onGoDisciplineRoot}
-              className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+              className="shrink-0 cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
             >
               {disciplineCode}
             </button>
-            <span className="text-white/20">/</span>
+            <span className="shrink-0 text-white/20">/</span>
             <button
               type="button"
               onClick={() => handleSwitchSubTab('all')}
-              className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+              className="shrink-0 cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
             >
               Билеты
             </button>
-            <span className="text-white/20">/</span>
-            <span className="text-[#E4E4E7]">Доп. вопросы</span>
+            <span className="shrink-0 text-white/20">/</span>
+            <span className="shrink-0 text-[#E4E4E7]">Доп. вопросы</span>
           </nav>
 
           <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#EAB308]">
@@ -817,40 +819,48 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     return (
       <section
         aria-label="Карточки для самопроверки"
-        className="animate-page-in mx-auto w-full max-w-[960px] flex-1 px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pb-16"
+        className="mx-auto w-full max-w-[960px] flex-1 px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pb-16"
       >
         <header className="mb-6">
           <div className="mb-4 max-w-md">{subTabBar}</div>
 
           <nav
             aria-label="Хлебные крошки"
-            className="mb-3 flex flex-wrap items-center gap-1.5 text-xs text-[#A1A1AA]"
+            className="no-scrollbar mb-3 flex items-center gap-1.5 overflow-x-auto whitespace-nowrap text-xs text-[#A1A1AA]"
           >
             <button
               type="button"
               onClick={onGoHome}
-              className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+              className="shrink-0 cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
             >
               {APP_NAME}
             </button>
-            <span className="text-white/20">/</span>
+            <span className="shrink-0 text-white/20">/</span>
+            <button
+              type="button"
+              onClick={onOpenCatalog}
+              className="shrink-0 cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+            >
+              Дисциплины
+            </button>
+            <span className="shrink-0 text-white/20">/</span>
             <button
               type="button"
               onClick={onGoDisciplineRoot}
-              className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+              className="shrink-0 cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
             >
               {disciplineCode}
             </button>
-            <span className="text-white/20">/</span>
+            <span className="shrink-0 text-white/20">/</span>
             <button
               type="button"
               onClick={() => handleSwitchSubTab('all')}
-              className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+              className="shrink-0 cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
             >
               Билеты
             </button>
-            <span className="text-white/20">/</span>
-            <span className="text-[#E4E4E7]">Карточки</span>
+            <span className="shrink-0 text-white/20">/</span>
+            <span className="shrink-0 text-[#E4E4E7]">Карточки</span>
           </nav>
 
           <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#FAFAFA] sm:text-3xl text-balance">
@@ -875,7 +885,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   return (
     <section
       aria-label="Экзаменационные билеты"
-      className="animate-page-in mx-auto flex w-full max-w-[1920px] flex-1 flex-col lg:flex-row"
+      className="mx-auto flex w-full max-w-[1920px] flex-1 flex-col lg:flex-row"
     >
       {/* Left Column: sticky ticket list + sub-tabs + progress gauge + filters */}
       <aside
@@ -892,6 +902,38 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
         } shrink-0 flex-col border-white/[0.08] bg-[#0C0C0F]/60 backdrop-blur-md lg:sticky lg:top-14 lg:h-[calc(100vh-56px)] lg:border-r`}
       >
         <div className="space-y-2.5 border-b border-white/[0.08] px-3 py-3">
+          {/* Mobile breadcrumbs on tickets list */}
+          <nav
+            aria-label="Хлебные крошки"
+            className="no-scrollbar flex items-center gap-1.5 overflow-x-auto whitespace-nowrap text-xs text-[#A1A1AA] lg:hidden"
+          >
+            <button
+              type="button"
+              onClick={onGoHome}
+              className="shrink-0 cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+            >
+              {APP_NAME}
+            </button>
+            <span className="shrink-0 text-white/20">/</span>
+            <button
+              type="button"
+              onClick={onOpenCatalog}
+              className="shrink-0 cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+            >
+              Дисциплины
+            </button>
+            <span className="shrink-0 text-white/20">/</span>
+            <button
+              type="button"
+              onClick={onGoDisciplineRoot}
+              className="shrink-0 cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+            >
+              {disciplineCode}
+            </button>
+            <span className="shrink-0 text-white/20">/</span>
+            <span className="shrink-0 text-[#E4E4E7]">Билеты</span>
+          </nav>
+
           {subTabBar}
 
           {/* Progress gauge inside Tickets tab */}
@@ -1031,7 +1073,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
           ) : (
             <ul className="divide-y divide-white/[0.06]" aria-label="Список билетов">
               {filteredQuestions.map((question) => {
-                const isSelected = selectedQuestion?.id === question.id;
+                const isSelected = isDesktop && selectedQuestion?.id === question.id;
                 const qStatus = getQuestionStatus(questionStatuses, question.id);
                 return (
                   <li key={question.id}>
@@ -1049,7 +1091,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleRowClick(question)}
-                        className="flex min-h-[44px] min-w-0 flex-1 items-start gap-2.5 rounded-md px-2 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+                        className="flex min-h-[44px] min-w-0 flex-1 items-start gap-2.5 rounded-md px-2 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.99] active:bg-white/[0.08]"
                       >
                         <span
                           className={`mt-0.5 shrink-0 font-mono text-xs font-medium tabular-nums ${
@@ -1199,34 +1241,42 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               {/* Clickable Breadcrumbs */}
               <nav
                 aria-label="Хлебные крошки"
-                className="mb-4 flex flex-wrap items-center gap-1.5 text-xs text-[#A1A1AA]"
+                className="no-scrollbar mb-4 flex items-center gap-1.5 overflow-x-auto whitespace-nowrap text-xs text-[#A1A1AA]"
               >
                 <button
                   type="button"
                   onClick={onGoHome}
-                  className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+                  className="shrink-0 cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
                 >
                   {APP_NAME}
                 </button>
-                <span className="text-white/20">/</span>
+                <span className="shrink-0 text-white/20">/</span>
+                <button
+                  type="button"
+                  onClick={onOpenCatalog}
+                  className="shrink-0 cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+                >
+                  Дисциплины
+                </button>
+                <span className="shrink-0 text-white/20">/</span>
                 <button
                   type="button"
                   onClick={onGoDisciplineRoot}
-                  className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+                  className="shrink-0 cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
                 >
                   {disciplineCode}
                 </button>
-                <span className="text-white/20">/</span>
+                <span className="shrink-0 text-white/20">/</span>
                 <button
                   type="button"
                   onClick={handleBackToList}
-                  className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4 lg:hidden"
+                  className="shrink-0 cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4 lg:hidden"
                 >
                   Билеты
                 </button>
-                <span className="hidden lg:inline">Билеты</span>
-                <span className="text-white/20">/</span>
-                <span className="font-mono text-[#E4E4E7] tabular-nums">
+                <span className="hidden shrink-0 lg:inline">Билеты</span>
+                <span className="shrink-0 text-white/20">/</span>
+                <span className="shrink-0 font-mono text-[#E4E4E7] tabular-nums">
                   Билет #{formatQuestionNumber(selectedQuestion.number)}
                 </span>
               </nav>

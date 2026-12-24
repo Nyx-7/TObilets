@@ -1,9 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   ChevronDown,
-  ChevronRight,
   List,
   Maximize2,
   Minimize2,
@@ -47,6 +46,7 @@ interface TopicsViewProps {
   selectedTopicId: string | null;
   questionStatuses: Record<string, QuestionStatus>;
   onGoHome: () => void;
+  onOpenCatalog: () => void;
   onGoDisciplineRoot: () => void;
   onSelectTopic: (
     topicId: string | null,
@@ -91,6 +91,23 @@ function isTheoryKind(kind: TopicKind | undefined): kind is TheoryMode {
   return kind === 'theme' || kind === 'lecture' || kind === 'practice' || kind === 'lab';
 }
 
+const expandedCatsCache = new Map<string, Record<string, boolean>>();
+
+function useIsDesktop(): boolean {
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mql = window.matchMedia('(min-width: 1024px)');
+    const update = (e: MediaQueryListEvent | MediaQueryList) => setIsDesktop(e.matches);
+    update(mql);
+    mql.addEventListener('change', update);
+    return () => mql.removeEventListener('change', update);
+  }, []);
+  return isDesktop;
+}
+
 export const TopicsView: React.FC<TopicsViewProps> = ({
   data,
   disciplineId,
@@ -98,6 +115,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
   selectedTopicId,
   questionStatuses,
   onGoHome,
+  onOpenCatalog,
   onGoDisciplineRoot,
   onSelectTopic,
   onOpenQuestion,
@@ -148,9 +166,9 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
     return defaultMode;
   });
 
+  const isDesktop = useIsDesktop();
   const [typeFilter, setTypeFilter] = useState<TopicTypeFilter>('all');
   const [localQuery, setLocalQuery] = useState<string>('');
-  const [collapsedCats, setCollapsedCats] = useState<Record<string, boolean>>({});
   const [mobileTocOpen, setMobileTocOpen] = useState<boolean>(false);
   const [readProgress, setReadProgress] = useState<number>(0);
   const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
@@ -165,12 +183,19 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
   const listScrollMapRef = useRef<Map<string, number>>(new Map());
   const prevMobileDetailRef = useRef<boolean>(mobileDetailOpen);
   const scrollKey = hasKindModes ? `${disciplineId}:${activeMode}` : `${disciplineId}:all`;
+  const [expandedCats, setExpandedCats] = useState<Record<string, boolean>>(
+    () => expandedCatsCache.get(scrollKey) ?? {},
+  );
+
+  // Sync expanded categories from module cache when discipline or mode changes
+  useEffect(() => {
+    setExpandedCats(expandedCatsCache.get(scrollKey) ?? {});
+  }, [scrollKey]);
 
   // Reset mode on discipline switch
   useEffect(() => {
     setLocalQuery('');
     setTypeFilter('all');
-    setCollapsedCats({});
     const target = selectedTopicId ? data.topics.find((t) => t.id === selectedTopicId) : null;
     if (target && isTheoryKind(target.kind)) {
       setActiveMode(target.kind);
@@ -277,12 +302,9 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
   }, [allGroupedTopics]);
 
   const lastSelectedRef = useRef<string | null>(selectedTopicId);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (selectedTopicId && selectedTopicId !== lastSelectedRef.current) {
       if (window.innerWidth < 1024) {
-        if (!mobileDetailOpen) {
-          listScrollMapRef.current.set(scrollKey, window.scrollY);
-        }
         setMobileDetailOpen(true);
       }
       lastSelectedRef.current = selectedTopicId;
@@ -290,21 +312,31 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
       setMobileDetailOpen(false);
       lastSelectedRef.current = null;
     }
-  }, [selectedTopicId, mobileDetailOpen, scrollKey]);
+  }, [selectedTopicId]);
 
-  // Restore saved mobile list scroll position when returning from reader (button OR popstate)
-  useEffect(() => {
+  // Synchronously restore saved mobile list scroll position before paint (button, swipe, or popstate)
+  useLayoutEffect(() => {
     const wasDetail = prevMobileDetailRef.current;
     prevMobileDetailRef.current = mobileDetailOpen;
     if (typeof window === 'undefined' || window.innerWidth >= 1024) return;
     if (wasDetail && !mobileDetailOpen) {
       const savedY = listScrollMapRef.current.get(scrollKey) ?? 0;
-      const frame = requestAnimationFrame(() => {
-        window.scrollTo({ top: savedY, behavior: 'auto' });
-      });
-      return () => cancelAnimationFrame(frame);
+      window.scrollTo({ top: savedY, behavior: 'auto' });
     }
   }, [mobileDetailOpen, scrollKey]);
+
+  // Auto-expand the category containing an explicitly selected topic (direct link / search / cross-link)
+  useEffect(() => {
+    if (!selectedTopicId) return;
+    const ownerGroup = allGroupedTopics.find((g) => g.topics.some((t) => t.id === selectedTopicId));
+    if (!ownerGroup) return;
+    setExpandedCats((prev) => {
+      if (prev[ownerGroup.category]) return prev;
+      const next = { ...prev, [ownerGroup.category]: true };
+      expandedCatsCache.set(scrollKey, next);
+      return next;
+    });
+  }, [selectedTopicId, allGroupedTopics, scrollKey]);
 
   // Always keep a topic open on desktop (lg+) matching Tickets workspace
   useEffect(() => {
@@ -351,15 +383,10 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
     [activeTopic],
   );
 
-  // Reset scroll + TOC state on topic change (only when actually reading, never on mobile list return)
+  // Reset TOC state on topic change (scroll reset handled centrally in App.tsx applyRouteNow)
   useEffect(() => {
     setMobileTocOpen(false);
     setActiveHeadingId(tocItems[0]?.id ?? null);
-    if (typeof window === 'undefined') return;
-    const isMobileList = window.innerWidth < 1024 && !mobileDetailOpen;
-    if (!isMobileList && activeTopic) {
-      window.scrollTo({ top: 0, behavior: 'auto' });
-    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTopic?.id]);
 
@@ -447,8 +474,29 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
     }
   };
 
-  const toggleCategoryCollapse = (cat: string) => {
-    setCollapsedCats((prev) => ({ ...prev, [cat]: !prev[cat] }));
+  const toggleCategoryExpand = (cat: string) => {
+    setExpandedCats((prev) => {
+      const next = { ...prev, [cat]: !prev[cat] };
+      expandedCatsCache.set(scrollKey, next);
+      return next;
+    });
+  };
+
+  const allGroupsExpanded =
+    groupedTopics.length > 0 && groupedTopics.every((g) => Boolean(expandedCats[g.category]));
+
+  const handleToggleAllCategories = () => {
+    if (allGroupsExpanded) {
+      expandedCatsCache.set(scrollKey, {});
+      setExpandedCats({});
+    } else {
+      const next: Record<string, boolean> = {};
+      for (const g of groupedTopics) {
+        next[g.category] = true;
+      }
+      expandedCatsCache.set(scrollKey, next);
+      setExpandedCats(next);
+    }
   };
 
   const handleOpenTopic = (topicId: string) => {
@@ -462,18 +510,11 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
       onSelectTopic(topicId, { replace: true, skipTransition: true });
     }
     if (highlightQuery) onClearHighlight();
-    if (isMobile) {
-      setMobileDetailOpen(true);
-      window.scrollTo({ top: 0, behavior: 'auto' });
-    }
   };
 
   const handleStepTopic = (topicId: string) => {
     onSelectTopic(topicId, { replace: true, preserveFromList: true, skipTransition: true });
     if (highlightQuery) onClearHighlight();
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-      window.scrollTo({ top: 0, behavior: 'auto' });
-    }
   };
 
   const handleBackToList = () => {
@@ -509,7 +550,6 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
     }
     setActiveMode(nextMode);
     setLocalQuery('');
-    setCollapsedCats({});
     const nextTopics = data.topics.filter((t) => t.kind === nextMode);
     const nextGrouped = groupTopicsByCategory(nextTopics, data.categories);
     const firstTopic = nextGrouped[0]?.topics[0] ?? nextTopics[0] ?? null;
@@ -520,9 +560,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
       onSelectTopic(null, { replace: true, skipTransition: true });
       const nextKey = `${disciplineId}:${nextMode}`;
       const savedY = listScrollMapRef.current.get(nextKey) ?? 0;
-      requestAnimationFrame(() => {
-        window.scrollTo({ top: savedY, behavior: 'auto' });
-      });
+      window.scrollTo({ top: savedY, behavior: 'auto' });
     }
   };
 
@@ -543,7 +581,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
   return (
     <section
       aria-label="Теория: темы, лекции, практики и лабораторные работы"
-      className="animate-page-in mx-auto flex w-full max-w-[1920px] flex-1 flex-col lg:flex-row"
+      className="mx-auto flex w-full max-w-[1920px] flex-1 flex-col lg:flex-row"
     >
       {/* Left Glass Navigation Panel (360px on lg/xl, 400px on 2K) */}
       <aside
@@ -563,25 +601,33 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
           {/* Mobile breadcrumbs on list view */}
           <nav
             aria-label="Хлебные крошки"
-            className="flex items-center gap-1.5 text-xs text-[#A1A1AA] lg:hidden"
+            className="no-scrollbar flex items-center gap-1.5 overflow-x-auto whitespace-nowrap text-xs text-[#A1A1AA] lg:hidden"
           >
             <button
               type="button"
               onClick={onGoHome}
-              className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+              className="shrink-0 cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
             >
               {APP_NAME}
             </button>
-            <span className="text-white/20">/</span>
+            <span className="shrink-0 text-white/20">/</span>
+            <button
+              type="button"
+              onClick={onOpenCatalog}
+              className="shrink-0 cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+            >
+              Дисциплины
+            </button>
+            <span className="shrink-0 text-white/20">/</span>
             <button
               type="button"
               onClick={onGoDisciplineRoot}
-              className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+              className="shrink-0 cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
             >
               {disciplineCode}
             </button>
-            <span className="text-white/20">/</span>
-            <span className="text-[#E4E4E7]">Теория</span>
+            <span className="shrink-0 text-white/20">/</span>
+            <span className="shrink-0 text-[#E4E4E7]">Теория</span>
           </nav>
 
           {/* Mode switcher: Темы | Лекции | Практики | ЛР */}
@@ -676,9 +722,23 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
               />
             </div>
           )}
+          {groupedTopics.length > 0 && !localQuery.trim() && (
+            <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] text-[#71717A]">
+              <span className="font-mono tabular-nums">
+                {modeDisplayLabel}: {filteredTopics.length}
+              </span>
+              <button
+                type="button"
+                onClick={handleToggleAllCategories}
+                className="transition-colors hover:text-[#FAFAFA]"
+              >
+                {allGroupsExpanded ? 'Свернуть все' : 'Развернуть все'}
+              </button>
+            </div>
+          )}
         </div>
 
-        {/* Collapsible category tree with clean dense rows (01..N, zero gaps) */}
+        {/* Smooth CSS Grid accordion category tree (collapsed by default on both mobile & desktop) */}
         <div className="space-scroll flex-1 overflow-y-auto pb-24 lg:pb-6">
           {groupedTopics.length === 0 ? (
             <div className="px-5 py-12 text-center">
@@ -695,92 +755,102 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
           ) : (
             <div className="divide-y divide-white/[0.06]">
               {groupedTopics.map((group) => {
-                const isCollapsed = Boolean(collapsedCats[group.category]) && !localQuery.trim();
+                const isExpanded = Boolean(localQuery.trim()) || Boolean(expandedCats[group.category]);
                 return (
                   <div key={group.category}>
                     <button
                       type="button"
-                      onClick={() => toggleCategoryCollapse(group.category)}
-                      aria-expanded={!isCollapsed}
-                      className="flex min-h-[40px] w-full items-center justify-between gap-2 bg-white/[0.02] px-3.5 py-2 text-left text-[11px] font-medium text-[#A1A1AA] transition-colors hover:bg-white/[0.045] hover:text-[#FAFAFA]"
+                      onClick={() => toggleCategoryExpand(group.category)}
+                      aria-expanded={isExpanded}
+                      className={`flex min-h-[42px] w-full items-center justify-between gap-2 bg-white/[0.02] px-3.5 py-2 text-left text-[11px] font-medium transition-colors hover:bg-white/[0.045] hover:text-[#FAFAFA] ${
+                        isExpanded ? 'text-[#E4E4E7]' : 'text-[#A1A1AA]'
+                      }`}
                     >
                       <span className="truncate font-semibold tracking-wide uppercase">
                         {group.category}
                       </span>
                       <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[10px] text-[#71717A] tabular-nums">
                         <span>{group.topics.length}</span>
-                        {isCollapsed ? (
-                          <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                        ) : (
-                          <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
+                        <ChevronDown
+                          className={`h-3.5 w-3.5 transition-transform duration-[250ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                            isExpanded ? 'rotate-0 text-[#D4D4D8]' : '-rotate-90'
+                          }`}
+                          aria-hidden="true"
+                        />
                       </span>
                     </button>
 
-                    {!isCollapsed && (
-                      <ul className="divide-y divide-white/[0.05]">
-                        {group.topics.map((topic) => {
-                          const isActive = activeTopic?.id === topic.id;
-                          const seqNum = sequentialNumbers.get(topic.id) ?? topic.order;
-                          return (
-                            <li key={topic.id}>
-                              <button
-                                type="button"
-                                onClick={() => handleOpenTopic(topic.id)}
-                                className={`relative flex min-h-[48px] w-full items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/30 ${
-                                  isActive
-                                    ? 'bg-white/[0.08] text-[#FAFAFA]'
-                                    : 'text-[#D4D4D8] hover:bg-white/[0.04] hover:text-[#FAFAFA]'
-                                }`}
-                              >
-                                {isActive && (
-                                  <span
-                                    aria-hidden="true"
-                                    className="absolute top-0 bottom-0 left-0 w-[2px] bg-[#FAFAFA]"
-                                  />
-                                )}
-                                <span
-                                  className={`mt-[1px] shrink-0 font-mono text-xs font-medium tabular-nums ${
-                                    isActive ? 'text-[#FAFAFA]' : 'text-[#71717A]'
+                    <div
+                      className="accordion-panel"
+                      data-open={isExpanded ? 'true' : 'false'}
+                      aria-hidden={!isExpanded}
+                    >
+                      <div className="accordion-panel-inner">
+                        <ul className="accordion-panel-list divide-y divide-white/[0.05]">
+                          {group.topics.map((topic) => {
+                            const isActive = isDesktop && activeTopic?.id === topic.id;
+                            const seqNum = sequentialNumbers.get(topic.id) ?? topic.order;
+                            return (
+                              <li key={topic.id}>
+                                <button
+                                  type="button"
+                                  tabIndex={isExpanded ? 0 : -1}
+                                  onClick={() => handleOpenTopic(topic.id)}
+                                  className={`relative flex min-h-[48px] w-full items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/30 active:scale-[0.99] active:bg-white/[0.08] ${
+                                    isActive
+                                      ? 'bg-white/[0.08] text-[#FAFAFA]'
+                                      : 'text-[#D4D4D8] hover:bg-white/[0.04] hover:text-[#FAFAFA]'
                                   }`}
                                 >
-                                  {String(seqNum).padStart(2, '0')}
-                                </span>
-                                <span className="min-w-0 flex-1">
+                                  {isActive && (
+                                    <span
+                                      aria-hidden="true"
+                                      className="absolute top-0 bottom-0 left-0 w-[2px] bg-[#FAFAFA]"
+                                    />
+                                  )}
                                   <span
-                                    className={`line-clamp-2 text-[13px] leading-[1.35] ${
-                                      isActive ? 'font-medium text-[#FAFAFA]' : 'text-[#D4D4D8]'
+                                    className={`mt-[1px] shrink-0 font-mono text-xs font-medium tabular-nums ${
+                                      isActive ? 'text-[#FAFAFA]' : 'text-[#71717A]'
                                     }`}
                                   >
-                                    {topic.title}
+                                    {String(seqNum).padStart(2, '0')}
                                   </span>
-                                  {(topic.tags.length > 0 || topic.isPriority) && (
-                                    <span className="mt-1.5 flex flex-wrap items-center gap-1">
-                                      {topic.tags.slice(0, 2).map((tag) => (
-                                        <span
-                                          key={tag}
-                                          className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${getTagBadgeClass(
-                                            classifyTopicTag(tag),
-                                          )}`}
-                                        >
-                                          {tag}
-                                        </span>
-                                      ))}
-                                      {topic.isPriority && (
-                                        <Star
-                                          className="ml-0.5 h-3 w-3 fill-[#EAB308] text-[#EAB308]"
-                                          aria-label="Приоритетная тема"
-                                        />
-                                      )}
+                                  <span className="min-w-0 flex-1">
+                                    <span
+                                      className={`line-clamp-2 text-[13px] leading-[1.35] ${
+                                        isActive ? 'font-medium text-[#FAFAFA]' : 'text-[#D4D4D8]'
+                                      }`}
+                                    >
+                                      {topic.title}
                                     </span>
-                                  )}
-                                </span>
-                              </button>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
+                                    {(topic.tags.length > 0 || topic.isPriority) && (
+                                      <span className="mt-1.5 flex flex-wrap items-center gap-1">
+                                        {topic.tags.slice(0, 2).map((tag) => (
+                                          <span
+                                            key={tag}
+                                            className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${getTagBadgeClass(
+                                              classifyTopicTag(tag),
+                                            )}`}
+                                          >
+                                            {tag}
+                                          </span>
+                                        ))}
+                                        {topic.isPriority && (
+                                          <Star
+                                            className="ml-0.5 h-3 w-3 fill-[#EAB308] text-[#EAB308]"
+                                            aria-label="Приоритетная тема"
+                                          />
+                                        )}
+                                      </span>
+                                    )}
+                                  </span>
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    </div>
                   </div>
                 );
               })}
@@ -854,34 +924,42 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <nav
                   aria-label="Хлебные крошки"
-                  className="flex flex-wrap items-center gap-1.5 text-xs text-[#A1A1AA]"
+                  className="no-scrollbar flex items-center gap-1.5 overflow-x-auto whitespace-nowrap text-xs text-[#A1A1AA]"
                 >
                   <button
                     type="button"
                     onClick={onGoHome}
-                    className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+                    className="shrink-0 cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
                   >
                     {APP_NAME}
                   </button>
-                  <span className="text-white/20">/</span>
+                  <span className="shrink-0 text-white/20">/</span>
+                  <button
+                    type="button"
+                    onClick={onOpenCatalog}
+                    className="shrink-0 cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+                  >
+                    Дисциплины
+                  </button>
+                  <span className="shrink-0 text-white/20">/</span>
                   <button
                     type="button"
                     onClick={onGoDisciplineRoot}
-                    className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
+                    className="shrink-0 cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
                   >
                     {disciplineCode}
                   </button>
-                  <span className="text-white/20">/</span>
+                  <span className="shrink-0 text-white/20">/</span>
                   <button
                     type="button"
                     onClick={handleBackToList}
-                    className="cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4 lg:hidden"
+                    className="shrink-0 cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4 lg:hidden"
                   >
                     {modeDisplayLabel}
                   </button>
-                  <span className="hidden lg:inline">{modeDisplayLabel}</span>
-                  <span className="text-white/20">/</span>
-                  <span className="font-mono text-[#E4E4E7] tabular-nums">
+                  <span className="hidden shrink-0 lg:inline">{modeDisplayLabel}</span>
+                  <span className="shrink-0 text-white/20">/</span>
+                  <span className="shrink-0 font-mono text-[#E4E4E7] tabular-nums">
                     №{String(activeSeqNum).padStart(2, '0')}
                   </span>
                 </nav>

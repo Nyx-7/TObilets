@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
 import {
   DEFAULT_DISCIPLINE_ID,
   DISCIPLINES,
@@ -52,15 +51,8 @@ interface NavigationApiLike {
   removeEventListener: (type: 'navigate', listener: (event: NavigationApiEvent) => void) => void;
 }
 
-interface DocumentWithViewTransition {
-  documentElement: HTMLElement;
-  startViewTransition?: (updateCallback: () => void) => {
-    finished: Promise<void>;
-  };
-}
-
 type TransitionType = 'tab' | 'push' | 'pop' | 'none';
-type TransitionClass = 'vt-tab' | 'vt-push-deep' | 'vt-push-soft' | 'vt-pop-deep' | 'vt-pop-soft';
+type RoutePhase = 'idle' | 'out' | 'in';
 
 interface NavigateOptions {
   replace?: boolean;
@@ -70,73 +62,11 @@ interface NavigateOptions {
   transitionType?: TransitionType;
 }
 
-const VT_CLASSES = [
-  'vt-active',
-  'vt-tab',
-  'vt-push-deep',
-  'vt-push-soft',
-  'vt-pop-deep',
-  'vt-pop-soft',
-] as const;
-
 function getRouteDepth(r: AppRoute): number {
   if (r.page === 'home') return 0;
   if (r.page === 'disciplines') return 1;
   if (r.page === 'discipline') return r.itemId ? 3 : 2;
   return 0;
-}
-
-function resolveTransitionClass(
-  prevRoute: AppRoute,
-  nextRoute: AppRoute,
-  explicitType?: TransitionType,
-): TransitionClass | null {
-  if (explicitType === 'none') return null;
-
-  const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 1024;
-  if (isDesktop) {
-    if (
-      prevRoute.page === 'discipline' &&
-      nextRoute.page === 'discipline' &&
-      prevRoute.disciplineId === nextRoute.disciplineId &&
-      prevRoute.section === nextRoute.section
-    ) {
-      return null;
-    }
-    return 'vt-tab';
-  }
-
-  if (explicitType === 'tab') return 'vt-tab';
-
-  if (
-    prevRoute.page === 'discipline' &&
-    nextRoute.page === 'discipline' &&
-    !prevRoute.itemId &&
-    !nextRoute.itemId
-  ) {
-    return 'vt-tab';
-  }
-
-  const prevDepth = getRouteDepth(prevRoute);
-  const nextDepth = getRouteDepth(nextRoute);
-
-  if (prevDepth === 2 && nextDepth === 3) return 'vt-push-deep';
-  if (prevDepth === 3 && nextDepth === 2) return 'vt-pop-deep';
-  if (prevDepth === 3 && nextDepth === 3) {
-    if (
-      prevRoute.disciplineId === nextRoute.disciplineId &&
-      prevRoute.section === nextRoute.section
-    ) {
-      return null;
-    }
-    return 'vt-tab';
-  }
-
-  if (explicitType === 'push') return 'vt-push-soft';
-  if (explicitType === 'pop') return 'vt-pop-soft';
-  if (nextDepth > prevDepth) return 'vt-push-soft';
-  if (nextDepth < prevDepth) return 'vt-pop-soft';
-  return 'vt-tab';
 }
 
 export default function App() {
@@ -469,28 +399,63 @@ export default function App() {
     return () => nav.removeEventListener('navigate', onNavigate);
   }, []);
 
-  // Expose capability flag so CSS suppresses animate-page-in when View Transitions handle motion
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const rootEl = document.documentElement;
-    if ('startViewTransition' in document && bgAnimationEnabled) {
-      rootEl.setAttribute('data-vt-capable', 'true');
-    } else {
-      rootEl.removeAttribute('data-vt-capable');
+  const [routePhase, setRoutePhase] = useState<RoutePhase>('idle');
+  const fadeOutTimerRef = useRef<number | null>(null);
+  const fadeInTimerRef = useRef<number | null>(null);
+  const fadeRafRef = useRef<number | null>(null);
+
+  const cancelPendingTransition = useCallback(() => {
+    if (fadeOutTimerRef.current !== null) {
+      window.clearTimeout(fadeOutTimerRef.current);
+      fadeOutTimerRef.current = null;
     }
-    return () => {
-      rootEl.removeAttribute('data-vt-capable');
-    };
-  }, [bgAnimationEnabled]);
+    if (fadeInTimerRef.current !== null) {
+      window.clearTimeout(fadeInTimerRef.current);
+      fadeInTimerRef.current = null;
+    }
+    if (fadeRafRef.current !== null) {
+      window.cancelAnimationFrame(fadeRafRef.current);
+      fadeRafRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => cancelPendingTransition();
+  }, [cancelPendingTransition]);
+
+  const applyRouteNow = useCallback((nextRoute: AppRoute, prevRoute: AppRoute) => {
+    const isMobile = typeof window !== 'undefined' && window.innerWidth < 1024;
+    const isMobileListReturn =
+      isMobile &&
+      prevRoute.page === 'discipline' &&
+      nextRoute.page === 'discipline' &&
+      prevRoute.disciplineId === nextRoute.disciplineId &&
+      prevRoute.section === nextRoute.section &&
+      Boolean(prevRoute.itemId) &&
+      !nextRoute.itemId;
+
+    currentRouteRef.current = nextRoute;
+    currentPathRef.current = buildRoutePath(nextRoute);
+
+    if (typeof window !== 'undefined' && !isMobileListReturn) {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      if (!isMobile && readerScrollRef.current) {
+        readerScrollRef.current.scrollTop = 0;
+      }
+    }
+
+    setRoute(nextRoute);
+  }, []);
 
   const commitRouteTransition = useCallback(
     (
       nextRoute: AppRoute,
       options: { skipTransition?: boolean; transitionType?: TransitionType } = {},
     ) => {
+      cancelPendingTransition();
+
       const prevRoute = currentRouteRef.current;
       const nextPath = buildRoutePath(nextRoute);
-      currentRouteRef.current = nextRoute;
       currentPathRef.current = nextPath;
 
       const skipFromSwipe = skipNextTransitionRef.current;
@@ -498,45 +463,53 @@ export default function App() {
       skipNextTransitionRef.current = false;
       hasUAVisualTransitionRef.current = false;
 
-      const vtClass = resolveTransitionClass(prevRoute, nextRoute, options.transitionType);
-      const doc =
-        typeof document !== 'undefined'
-          ? (document as unknown as DocumentWithViewTransition)
-          : null;
-      const shouldTransition = Boolean(
-        doc?.startViewTransition &&
-          bgAnimationEnabledRef.current &&
-          vtClass !== null &&
-          !options.skipTransition &&
-          !skipFromSwipe &&
-          !skipFromUA &&
-          buildRoutePath(prevRoute) !== nextPath,
-      );
+      const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 1024;
+      const sameDisciplineSection =
+        prevRoute.page === 'discipline' &&
+        nextRoute.page === 'discipline' &&
+        prevRoute.disciplineId === nextRoute.disciplineId &&
+        prevRoute.section === nextRoute.section;
+      const prevDepth = getRouteDepth(prevRoute);
+      const nextDepth = getRouteDepth(nextRoute);
+      const isItemToItemSameSection =
+        sameDisciplineSection && prevDepth === 3 && nextDepth === 3;
 
-      if (!shouldTransition || !doc?.startViewTransition || !vtClass) {
-        setRoute(nextRoute);
+      const shouldSkip =
+        !bgAnimationEnabledRef.current ||
+        options.skipTransition === true ||
+        options.transitionType === 'none' ||
+        skipFromSwipe ||
+        skipFromUA ||
+        buildRoutePath(prevRoute) === nextPath ||
+        (isDesktop && sameDisciplineSection) ||
+        isItemToItemSameSection;
+
+      if (shouldSkip || typeof window === 'undefined') {
+        setRoutePhase('idle');
+        applyRouteNow(nextRoute, prevRoute);
         return;
       }
 
-      const rootEl = doc.documentElement;
-      rootEl.classList.remove(...VT_CLASSES);
-      rootEl.classList.add('vt-active', vtClass);
+      // Phase 1: fade old screen completely out (75ms) so transparent screens never overlap
+      setRoutePhase('out');
 
-      try {
-        const vt = doc.startViewTransition(() => {
-          flushSync(() => {
-            setRoute(nextRoute);
-          });
+      fadeOutTimerRef.current = window.setTimeout(() => {
+        fadeOutTimerRef.current = null;
+        // Phase 2: swap route + instant scroll reset (or useLayoutEffect restore for mobile list return)
+        applyRouteNow(nextRoute, prevRoute);
+
+        // Phase 3: fade new screen cleanly in (140ms), then clear transform via idle
+        fadeRafRef.current = window.requestAnimationFrame(() => {
+          fadeRafRef.current = null;
+          setRoutePhase('in');
+          fadeInTimerRef.current = window.setTimeout(() => {
+            fadeInTimerRef.current = null;
+            setRoutePhase('idle');
+          }, 150);
         });
-        void vt.finished.finally(() => {
-          rootEl.classList.remove(...VT_CLASSES);
-        });
-      } catch {
-        rootEl.classList.remove(...VT_CLASSES);
-        setRoute(nextRoute);
-      }
+      }, 75);
     },
-    [],
+    [applyRouteNow, cancelPendingTransition],
   );
 
   const navigate = useCallback(
@@ -587,7 +560,6 @@ export default function App() {
       const parsed = parseRoute(path);
       navigate(parsed);
       setHighlightQuery('');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
     },
     [navigate],
   );
@@ -872,7 +844,6 @@ export default function App() {
           { page: 'home', disciplineId: null, section: null, itemId: null },
           { transitionType: 'pop' },
         );
-        window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
 
@@ -881,7 +852,6 @@ export default function App() {
           { page: 'disciplines', disciplineId: null, section: null, itemId: null },
           { transitionType: curr.page === 'home' ? 'push' : 'pop' },
         );
-        window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
 
@@ -897,7 +867,6 @@ export default function App() {
           },
           { replace: onList, transitionType: 'tab' },
         );
-        window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
 
@@ -934,7 +903,6 @@ export default function App() {
           { transitionType: 'push' },
         );
       }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
     },
     [navigate, activeDisciplineId, handleReturnToList],
   );
@@ -943,14 +911,12 @@ export default function App() {
     setHighlightQuery('');
     setDisciplinesMenuOpen(false);
     navigate({ page: 'disciplines', disciplineId: null, section: null, itemId: null });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [navigate]);
 
   const handleOpenDiscipline = useCallback(
     (disciplineId: string, section: DisciplineSection) => {
       setHighlightQuery('');
       navigate({ page: 'discipline', disciplineId, section, itemId: null });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
     },
     [navigate],
   );
@@ -988,7 +954,6 @@ export default function App() {
           itemId,
         });
       }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
     },
     [navigate],
   );
@@ -1042,7 +1007,6 @@ export default function App() {
       section,
       itemId: null,
     });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [navigate, activeDisciplineId, activeDiscipline, availableTabs]);
 
   const handleOpenQuestion = useCallback(
@@ -1054,7 +1018,6 @@ export default function App() {
         section: 'tickets',
         itemId: questionId,
       });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
     },
     [navigate, activeDisciplineId],
   );
@@ -1068,7 +1031,6 @@ export default function App() {
         section: 'topics',
         itemId: topicId,
       });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
     },
     [navigate, activeDisciplineId],
   );
@@ -1127,10 +1089,6 @@ export default function App() {
     setDisciplinesMenuOpen(false);
     setSyncOpen(true);
   }, []);
-
-  const openSearchFromNav = useCallback(() => {
-    openGlobalSearch(null);
-  }, [openGlobalSearch]);
 
   const closeSearch = useCallback(() => {
     setSearchOpen(false);
@@ -1223,16 +1181,10 @@ export default function App() {
   const backToTopBottomClass =
     activeTab === 'home'
       ? 'right-4 bottom-4 lg:right-5 lg:bottom-5'
-      : activeTab === 'disciplines'
-        ? 'right-4 bottom-20 md:right-5 md:bottom-5'
-        : 'right-4 bottom-20 lg:right-5 lg:bottom-5';
+      : 'right-4 bottom-20 lg:right-5 lg:bottom-5';
 
   const bottomStackClass =
-    activeTab === 'home'
-      ? 'bottom-4 lg:bottom-5'
-      : activeTab === 'disciplines'
-        ? 'bottom-[72px] md:bottom-5'
-        : 'bottom-[72px] lg:bottom-5';
+    activeTab === 'home' ? 'bottom-4 lg:bottom-5' : 'bottom-[72px] lg:bottom-5';
 
   return (
     <>
@@ -1269,7 +1221,15 @@ export default function App() {
         onOpenSync={openSyncFromHeader}
       />
 
-      <main className="vt-layer-content flex flex-1 flex-col">
+      <main
+        className={`flex flex-1 flex-col ${
+          routePhase === 'out'
+            ? 'route-fade-out'
+            : routePhase === 'in'
+              ? 'route-fade-in'
+              : ''
+        }`}
+      >
         {activeTab === 'home' && (
           <HomeView
             defaultDiscipline={activeDiscipline}
@@ -1277,6 +1237,7 @@ export default function App() {
             recentItems={recentItems}
             syncId={syncId}
             syncState={syncState}
+            bgAnimationEnabled={bgAnimationEnabled}
             welcomeOpen={welcomeOpen}
             onNavigatePath={navigateByPath}
             onOpenDiscipline={handleOpenDiscipline}
@@ -1292,6 +1253,7 @@ export default function App() {
             disciplines={DISCIPLINES}
             syncId={syncId}
             syncState={syncState}
+            bgAnimationEnabled={bgAnimationEnabled}
             onGoHome={handleGoHome}
             onOpenDiscipline={handleOpenDiscipline}
             onOpenSync={openSync}
@@ -1312,6 +1274,7 @@ export default function App() {
               initialSubTab={ticketsInitialSubTab}
               onInitialSubTabConsumed={consumeTicketsInitialSubTab}
               onGoHome={handleGoHome}
+              onOpenCatalog={handleOpenCatalog}
               onGoDisciplineRoot={handleGoDisciplineRoot}
               onSelectQuestion={handleSelectQuestion}
               questionStatuses={questionStatuses}
@@ -1346,6 +1309,7 @@ export default function App() {
               selectedTopicId={route.itemId}
               questionStatuses={questionStatuses}
               onGoHome={handleGoHome}
+              onOpenCatalog={handleOpenCatalog}
               onGoDisciplineRoot={handleGoDisciplineRoot}
               onSelectTopic={handleSelectTopic}
               onOpenQuestion={handleOpenQuestion}
@@ -1371,8 +1335,6 @@ export default function App() {
         activeTab={activeTab}
         availableTabs={availableTabs}
         onSelectTab={handleTabChange}
-        onOpenSearch={openSearchFromNav}
-        onOpenSync={openSync}
       />
 
       <BackToTop

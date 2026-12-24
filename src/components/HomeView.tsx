@@ -15,6 +15,7 @@ interface HomeViewProps {
   recentItems: RecentStudyItem[];
   syncId: string | null;
   syncState: SyncState;
+  bgAnimationEnabled?: boolean;
   onNavigatePath: (path: string) => void;
   onOpenDiscipline: (disciplineId: string, section: DisciplineSection) => void;
   onOpenCatalog: () => void;
@@ -30,6 +31,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   recentItems,
   syncId,
   syncState,
+  bgAnimationEnabled = true,
   onNavigatePath,
   onOpenDiscipline,
   onOpenCatalog,
@@ -61,33 +63,33 @@ export const HomeView: React.FC<HomeViewProps> = ({
   };
 
   return (
-    <div className="animate-page-in flex min-h-[calc(100vh-68px)] w-full flex-col justify-between">
-      {/* Centered cinematic single-screen menu with generous cosmic air */}
-      <div className="flex flex-1 flex-col items-center justify-center px-4 py-12 sm:px-6 lg:py-16">
+    <div className="flex min-h-[calc(100dvh-52px)] w-full flex-col justify-between md:min-h-[calc(100dvh-68px)]">
+      {/* Centered cinematic single-screen menu sized to fit 100dvh on mobile without scroll */}
+      <div className="flex flex-1 flex-col items-center justify-center px-4 py-5 sm:px-6 sm:py-12 lg:py-16">
         <div className="mx-auto w-full max-w-[680px] text-center">
           <p className="font-mono text-[11px] font-medium tracking-[0.22em] text-[#71717A] uppercase">
             Учебная база знаний
           </p>
 
-          <h1 className="font-display mt-4 text-4xl leading-[1.08] font-semibold tracking-[-0.03em] text-[#FAFAFA] sm:text-5xl lg:text-6xl text-balance">
+          <h1 className="font-display mt-2.5 text-[30px] leading-[1.08] font-semibold tracking-[-0.03em] text-[#FAFAFA] sm:mt-4 sm:text-5xl lg:text-6xl text-balance">
             Конспекты и знания в одном месте
           </h1>
 
-          <p className="mx-auto mt-4 max-w-md text-sm leading-relaxed text-[#A1A1AA] sm:text-base">
+          <p className="mx-auto mt-2.5 max-w-md text-[13px] leading-relaxed text-[#A1A1AA] sm:mt-4 sm:text-base">
             Структурированная теория, практики и подготовка к экзаменам с синхронизацией и
             офлайн-доступом.
           </p>
 
           {/* Interactive glass global search trigger */}
-          <div className="mx-auto mt-8 max-w-lg">
+          <div className="mx-auto mt-5 max-w-lg sm:mt-8">
             <button
               ref={searchBtnRef}
               type="button"
               onClick={() => onOpenSearch(searchBtnRef.current)}
               aria-label="Поиск по темам, терминам и билетам (Ctrl+K)"
-              className="group flex h-12 w-full items-center justify-between gap-3 rounded-xl border border-white/[0.11] bg-white/[0.04] px-4 text-sm text-[#A1A1AA] backdrop-blur-md transition-colors hover:border-white/[0.20] hover:bg-white/[0.07] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.99]"
+              className="group flex h-11 w-full items-center justify-between gap-3 rounded-xl border border-white/[0.11] bg-white/[0.04] px-3.5 text-[13px] text-[#A1A1AA] backdrop-blur-md transition-colors hover:border-white/[0.20] hover:bg-white/[0.07] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.99] sm:h-12 sm:px-4 sm:text-sm"
             >
-              <span className="inline-flex min-w-0 items-center gap-3">
+              <span className="inline-flex min-w-0 items-center gap-2.5 sm:gap-3">
                 <Search
                   className="h-4 w-4 shrink-0 text-[#71717A] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:rotate-[12deg] group-hover:text-[#D4D4D8]"
                   aria-hidden="true"
@@ -100,26 +102,26 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </button>
           </div>
 
-          {/* Two clean action buttons */}
-          <div className="mt-5 flex flex-col items-center justify-center gap-3 sm:flex-row">
+          {/* Two clean action buttons: side-by-side in 1 row on mobile */}
+          <div className="mt-4 grid grid-cols-2 items-center justify-center gap-2.5 sm:mt-5 sm:flex sm:flex-row sm:gap-3">
             <button
               type="button"
               onClick={onOpenCatalog}
-              className="group inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#FAFAFA] px-5 py-2.5 text-sm font-medium text-[#09090B] transition-colors hover:bg-[#E4E4E7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 active:scale-[0.98] sm:w-auto"
+              className="group inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#FAFAFA] px-3 py-2.5 text-[13px] font-medium text-[#09090B] transition-colors hover:bg-[#E4E4E7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 active:scale-[0.98] sm:w-auto sm:px-5 sm:text-sm"
             >
               <BookshelfIcon className="h-4 w-4 shrink-0" aria-hidden={true} />
-              <span>Дисциплины</span>
+              <span className="truncate">Дисциплины</span>
             </button>
 
             {lastStudyRoute ? (
               <button
                 type="button"
                 onClick={() => onNavigatePath(lastStudyRoute)}
-                className="group inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-white/[0.12] bg-white/[0.05] px-5 py-2.5 text-sm font-medium text-[#FAFAFA] backdrop-blur-md transition-colors hover:border-white/[0.22] hover:bg-white/[0.10] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] sm:w-auto"
+                className="group inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.05] px-3 py-2.5 text-[13px] font-medium text-[#FAFAFA] backdrop-blur-md transition-colors hover:border-white/[0.22] hover:bg-white/[0.10] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] sm:w-auto sm:gap-2 sm:px-5 sm:text-sm"
               >
-                <span>Продолжить</span>
+                <span className="truncate">Продолжить</span>
                 <ArrowRight
-                  className="h-4 w-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1"
+                  className="h-4 w-4 shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1"
                   aria-hidden="true"
                 />
               </button>
@@ -129,33 +131,35 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 onClick={() =>
                   onOpenDiscipline(defaultDiscipline.id, getDisciplineDefaultSection(defaultDiscipline))
                 }
-                className="group inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-white/[0.12] bg-white/[0.05] px-5 py-2.5 text-sm font-medium text-[#FAFAFA] backdrop-blur-md transition-colors hover:border-white/[0.22] hover:bg-white/[0.10] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] sm:w-auto"
+                className="group inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.05] px-3 py-2.5 text-[13px] font-medium text-[#FAFAFA] backdrop-blur-md transition-colors hover:border-white/[0.22] hover:bg-white/[0.10] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] sm:w-auto sm:gap-2 sm:px-5 sm:text-sm"
               >
-                <span>Открыть {defaultDiscipline.code}</span>
+                <span className="truncate">{defaultDiscipline.code}</span>
                 <ArrowRight
-                  className="h-4 w-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1"
+                  className="h-4 w-4 shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1"
                   aria-hidden="true"
                 />
               </button>
             )}
           </div>
 
-          {/* Subtle single-row recent history capsule */}
+          {/* Subtle recent history capsule (1 item on mobile, up to 2 on sm+) */}
           {visibleRecent.length > 0 && (
-            <div className="mt-7 flex justify-center">
-              <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-3.5 py-1.5 text-xs text-[#A1A1AA] backdrop-blur-md">
+            <div className="mt-4 flex justify-center sm:mt-7">
+              <div className="inline-flex max-w-full flex-nowrap items-center justify-center gap-x-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3.5 py-1.5 text-xs text-[#A1A1AA] backdrop-blur-md sm:flex-wrap sm:gap-y-1.5">
                 <span className="shrink-0 text-[#71717A]">Недавнее:</span>
                 {visibleRecent.map((item, idx) => (
                   <React.Fragment key={item.path}>
                     {idx > 0 && (
-                      <span aria-hidden="true" className="text-white/15">
+                      <span aria-hidden="true" className="hidden text-white/15 sm:inline">
                         ·
                       </span>
                     )}
                     <button
                       type="button"
                       onClick={() => onNavigatePath(item.path)}
-                      className="group inline-flex max-w-[260px] items-center gap-1 truncate text-[#D4D4D8] transition-colors hover:text-[#FAFAFA]"
+                      className={`group max-w-[210px] items-center gap-1 truncate text-[#D4D4D8] transition-colors hover:text-[#FAFAFA] sm:max-w-[260px] ${
+                        idx > 0 ? 'hidden sm:inline-flex' : 'inline-flex'
+                      }`}
                     >
                       <span className="truncate">
                         {item.disciplineCode} · {item.title}
@@ -173,7 +177,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
           {/* Subtle dismissible PWA install capsule */}
           {showInstallHint && (
-            <div className="mt-4 flex justify-center">
+            <div className="mt-3 flex justify-center sm:mt-4">
               <div className="inline-flex max-w-full items-center gap-1 rounded-full border border-white/[0.10] bg-white/[0.035] p-1 pl-3 text-xs text-[#D4D4D8] backdrop-blur-md">
                 <button
                   type="button"
@@ -184,7 +188,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     className="h-3.5 w-3.5 shrink-0 text-[#A1A1AA] transition-transform duration-300 group-hover:translate-y-[1px] group-hover:text-[#FAFAFA]"
                     aria-hidden="true"
                   />
-                  <span className="truncate">
+                  <span className="truncate whitespace-nowrap">
                     <span className="sm:hidden">Установить для офлайна</span>
                     <span className="hidden sm:inline">
                       {isIOS
@@ -215,6 +219,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       <Footer
         syncId={syncId}
         syncState={syncState}
+        bgAnimationEnabled={bgAnimationEnabled}
         onOpenAbout={onOpenAbout}
         onOpenSync={onOpenSync}
       />

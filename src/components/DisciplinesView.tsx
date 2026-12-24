@@ -16,6 +16,7 @@ interface DisciplinesViewProps {
   disciplines: DisciplineMeta[];
   syncId: string | null;
   syncState: SyncState;
+  bgAnimationEnabled?: boolean;
   onGoHome: () => void;
   onOpenDiscipline: (disciplineId: string, section: DisciplineSection) => void;
   onOpenAbout: () => void;
@@ -26,6 +27,7 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({
   disciplines,
   syncId,
   syncState,
+  bgAnimationEnabled = true,
   onGoHome,
   onOpenDiscipline,
   onOpenAbout,
@@ -63,8 +65,8 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({
   const isSingleCard = filtered.length === 1;
 
   return (
-    <div className="animate-page-in flex min-h-[calc(100vh-68px)] w-full flex-col justify-between">
-      <div className="mx-auto w-full max-w-[1200px] flex-1 px-4 pt-8 pb-24 sm:px-6 md:pt-12 lg:pb-16">
+    <div className="flex min-h-[calc(100dvh-52px)] w-full flex-col justify-between pb-[58px] md:min-h-[calc(100dvh-68px)] lg:pb-0">
+      <div className="mx-auto w-full max-w-[1200px] flex-1 px-4 pt-6 pb-10 sm:px-6 md:pt-12 lg:pb-16">
         {/* Breadcrumbs */}
         <nav aria-label="Навигация" className="flex items-center gap-1.5 text-xs text-[#A1A1AA]">
           <button
@@ -244,6 +246,7 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({
       <Footer
         syncId={syncId}
         syncState={syncState}
+        bgAnimationEnabled={bgAnimationEnabled}
         onOpenAbout={onOpenAbout}
         onOpenSync={onOpenSync}
       />
