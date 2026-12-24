@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
+import { Download } from 'lucide-react';
 import { APP_NAME } from '../config/brand';
 import type { SyncState } from '../types/exam';
+import { usePwaInstall } from '../hooks/usePwaInstall';
 import { InstallPwaButton } from './InstallPwaButton';
 
 interface FooterProps {
@@ -72,6 +74,7 @@ export const Footer: React.FC<FooterProps> = ({
   onOpenSync,
 }) => {
   const isOnline = useOnlineStatus();
+  const { isInstalled, triggerInstall } = usePwaInstall();
   const isSynced = Boolean(syncId && syncState !== 'error' && syncState !== 'unconfigured');
 
   const dotClass = !isOnline
@@ -83,10 +86,8 @@ export const Footer: React.FC<FooterProps> = ({
   const mobileStatusText = !isOnline
     ? 'Офлайн'
     : syncState === 'error'
-      ? 'Ошибка синхр.'
-      : isSynced
-        ? 'Облако'
-        : 'Онлайн';
+      ? 'Ошибка'
+      : 'Синхронизация';
 
   const desktopStatusText = !isOnline
     ? 'Офлайн'
@@ -98,47 +99,52 @@ export const Footer: React.FC<FooterProps> = ({
 
   return (
     <footer
-      className={`relative mt-auto w-full bg-[#07070B]/45 backdrop-blur-sm sm:bg-[#07070B]/40 ${
+      className={`relative mt-auto w-full bg-transparent sm:bg-[#07070B]/40 sm:backdrop-blur-sm ${
         bgAnimationEnabled ? 'animate-footer-in' : ''
       }`}
     >
-      {/* Subtle architectural gradient hairline */}
+      {/* Subtle architectural gradient hairline (desktop only) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/[0.12] to-transparent"
+        className="pointer-events-none absolute inset-x-0 top-0 hidden h-px bg-gradient-to-r from-transparent via-white/[0.12] to-transparent sm:block"
       />
 
-      {/* Mobile (< sm): live status button on the left, balanced links on the right */}
-      <div className="flex items-center justify-between gap-2 px-4 py-2.5 sm:hidden">
-        <button
-          type="button"
-          onClick={onOpenSync}
-          title={desktopStatusText}
-          className="inline-flex shrink-0 items-center gap-1.5 text-[11px] text-[#A1A1AA] transition-colors hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
-        >
-          <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotClass}`} aria-hidden="true" />
-          <span className="whitespace-nowrap">{mobileStatusText}</span>
-        </button>
-
-        <div className="flex min-w-0 items-center gap-2.5 text-[11px] text-[#A1A1AA]">
-          <button
-            type="button"
-            onClick={onOpenAbout}
-            className="whitespace-nowrap transition-colors hover:text-[#FAFAFA]"
-          >
-            О платформе
-          </button>
-          <span aria-hidden="true" className="text-white/20">
-            ·
-          </span>
+      {/* Mobile (< sm): centered floating glass capsule */}
+      <div className="flex justify-center px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:hidden">
+        <div className="inline-flex max-w-full items-center rounded-full border border-white/[0.10] bg-[#0A0A0E]/72 p-1 text-[11px] text-[#A1A1AA] shadow-[0_8px_24px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl">
           <button
             type="button"
             onClick={onOpenSync}
-            className="whitespace-nowrap transition-colors hover:text-[#FAFAFA]"
+            title={desktopStatusText}
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 whitespace-nowrap text-[#D4D4D8] transition-colors hover:bg-white/[0.07] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.97] min-[390px]:px-3"
           >
-            Синхронизация
+            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotClass}`} aria-hidden="true" />
+            <span>{mobileStatusText}</span>
           </button>
-          <InstallPwaButton variant="link" className="px-2 py-1 text-[11px]" />
+
+          <span aria-hidden="true" className="h-3.5 w-px shrink-0 bg-white/[0.10]" />
+
+          <button
+            type="button"
+            onClick={onOpenAbout}
+            className="inline-flex h-8 shrink-0 items-center rounded-full px-2.5 whitespace-nowrap transition-colors hover:bg-white/[0.07] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.97] min-[390px]:px-3"
+          >
+            О платформе
+          </button>
+
+          {!isInstalled && (
+            <>
+              <span aria-hidden="true" className="h-3.5 w-px shrink-0 bg-white/[0.10]" />
+              <button
+                type="button"
+                onClick={() => void triggerInstall(true)}
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 whitespace-nowrap text-[#FAFAFA] transition-colors hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.97] min-[390px]:px-3"
+              >
+                <Download className="h-[13px] w-[13px] shrink-0" aria-hidden="true" />
+                <span>Установить</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
 
