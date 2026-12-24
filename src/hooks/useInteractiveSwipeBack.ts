@@ -16,7 +16,6 @@ interface UseInteractiveSwipeBackOptions {
 interface UseInteractiveSwipeBackResult {
   readerRef: React.RefObject<HTMLElement | null>;
   underlayRef: React.RefObject<HTMLElement | null>;
-  dimRef: React.RefObject<HTMLDivElement | null>;
   edgeHintRef: React.RefObject<HTMLDivElement | null>;
   isSwiping: boolean;
 }
@@ -50,9 +49,9 @@ function computeVelocityX(samples: VelocitySampleX[], now: number): number {
 }
 
 /**
- * Telegram-style interactive rightward swipe-back for mobile detail views (< 1024px).
- * Temporarily exposes the list underlay with parallax and dim scrim during drag,
- * while strictly ignoring horizontally scrollable tables/bars and OS edge zones.
+ * Transparent interactive rightward swipe-back for mobile detail views (< 1024px).
+ * Clips the underlay list precisely along the moving reader edge so both layers stay
+ * bg-transparent over the live 3D space background without text overlap or dimming.
  */
 export function useInteractiveSwipeBack({
   enabled,
@@ -62,7 +61,6 @@ export function useInteractiveSwipeBack({
 }: UseInteractiveSwipeBackOptions): UseInteractiveSwipeBackResult {
   const readerRef = useRef<HTMLElement | null>(null);
   const underlayRef = useRef<HTMLElement | null>(null);
-  const dimRef = useRef<HTMLDivElement | null>(null);
   const edgeHintRef = useRef<HTMLDivElement | null>(null);
 
   const [isSwiping, setIsSwiping] = useState(false);
@@ -77,7 +75,7 @@ export function useInteractiveSwipeBack({
   const finishTimerRef = useRef<number | null>(null);
   const safetyResetTimerRef = useRef<number | null>(null);
   const awaitingResetRef = useRef<boolean>(false);
-  const pendingDragRef = useRef<{ dx: number; progress: number } | null>(null);
+  const pendingDragRef = useRef<{ dx: number; progress: number; width: number } | null>(null);
   const gestureRef = useRef<{
     active: boolean;
     locked: boolean;
@@ -101,7 +99,6 @@ export function useInteractiveSwipeBack({
   const clearInlineStyles = useCallback(() => {
     const reader = readerRef.current;
     const underlay = underlayRef.current;
-    const dim = dimRef.current;
     const hint = edgeHintRef.current;
 
     if (reader) {
@@ -114,13 +111,11 @@ export function useInteractiveSwipeBack({
     }
     if (underlay) {
       underlay.style.transform = '';
+      underlay.style.clipPath = '';
+      underlay.style.opacity = '';
       underlay.style.transition = '';
       underlay.style.willChange = '';
       underlay.style.visibility = '';
-    }
-    if (dim) {
-      dim.style.opacity = '';
-      dim.style.transition = '';
     }
     if (hint) {
       hint.style.opacity = '';
@@ -129,10 +124,9 @@ export function useInteractiveSwipeBack({
     }
   }, []);
 
-  const applyFrame = useCallback((dx: number, progress: number) => {
+  const applyFrame = useCallback((dx: number, progress: number, width: number) => {
     const reader = readerRef.current;
     const underlay = underlayRef.current;
-    const dim = dimRef.current;
     const hint = edgeHintRef.current;
 
     if (reader) {
@@ -141,16 +135,14 @@ export function useInteractiveSwipeBack({
       reader.style.position = 'relative';
       reader.style.zIndex = '30';
       reader.style.transform = `translate3d(${dx}px, 0, 0)`;
-      reader.style.boxShadow = '-16px 0 42px rgba(0, 0, 0, 0.65)';
+      reader.style.boxShadow = '-8px 0 20px rgba(0, 0, 0, 0.35)';
     }
     if (underlay) {
+      const clipRight = Math.max(0, width - dx);
       underlay.style.transition = 'none';
-      underlay.style.willChange = 'transform';
-      underlay.style.transform = `translate3d(${-26 * (1 - progress)}%, 0, 0)`;
-    }
-    if (dim) {
-      dim.style.transition = 'none';
-      dim.style.opacity = String(0.55 * (1 - progress));
+      underlay.style.willChange = 'clip-path, opacity';
+      underlay.style.clipPath = `inset(0 ${clipRight}px 0 0)`;
+      underlay.style.opacity = String(0.45 + 0.55 * progress);
     }
     if (hint) {
       hint.style.transition = 'none';
@@ -170,7 +162,11 @@ export function useInteractiveSwipeBack({
       underlay.style.visibility = 'visible';
     }
     if (pendingDragRef.current) {
-      applyFrame(pendingDragRef.current.dx, pendingDragRef.current.progress);
+      applyFrame(
+        pendingDragRef.current.dx,
+        pendingDragRef.current.progress,
+        pendingDragRef.current.width,
+      );
       pendingDragRef.current = null;
     }
   }, [isSwiping, applyFrame]);
@@ -252,7 +248,7 @@ export function useInteractiveSwipeBack({
         if (dx > 12 && dx > Math.abs(dy) * 1.45) {
           g.locked = true;
           const clampedDx = Math.max(0, Math.min(dx, g.width));
-          pendingDragRef.current = { dx: clampedDx, progress: clampedDx / g.width };
+          pendingDragRef.current = { dx: clampedDx, progress: clampedDx / g.width, width: g.width };
           if (underlayRef.current) {
             underlayRef.current.style.visibility = 'hidden';
           }
@@ -271,7 +267,7 @@ export function useInteractiveSwipeBack({
       if (g.samples.length > 12) {
         g.samples.shift();
       }
-      applyFrame(clampedDx, clampedDx / g.width);
+      applyFrame(clampedDx, clampedDx / g.width, g.width);
     };
 
     const finishGesture = (e: TouchEvent) => {
@@ -302,7 +298,6 @@ export function useInteractiveSwipeBack({
       g.animating = true;
       const readerEl = readerRef.current;
       const underlayEl = underlayRef.current;
-      const dimEl = dimRef.current;
       const hintEl = edgeHintRef.current;
 
       if (shouldCommit) {
@@ -311,12 +306,9 @@ export function useInteractiveSwipeBack({
           readerEl.style.transform = 'translate3d(100%, 0, 0)';
         }
         if (underlayEl) {
-          underlayEl.style.transition = `transform 230ms ${COMPLETE_EASING}`;
-          underlayEl.style.transform = 'translate3d(0%, 0, 0)';
-        }
-        if (dimEl) {
-          dimEl.style.transition = `opacity 230ms ${COMPLETE_EASING}`;
-          dimEl.style.opacity = '0';
+          underlayEl.style.transition = `clip-path 230ms ${COMPLETE_EASING}, opacity 230ms ${COMPLETE_EASING}`;
+          underlayEl.style.clipPath = 'inset(0 0px 0 0)';
+          underlayEl.style.opacity = '1';
         }
         if (hintEl) {
           hintEl.style.transition = `opacity 150ms ${COMPLETE_EASING}`;
@@ -344,12 +336,9 @@ export function useInteractiveSwipeBack({
           readerEl.style.transform = 'translate3d(0, 0, 0)';
         }
         if (underlayEl) {
-          underlayEl.style.transition = `transform 280ms ${CANCEL_EASING}`;
-          underlayEl.style.transform = 'translate3d(-26%, 0, 0)';
-        }
-        if (dimEl) {
-          dimEl.style.transition = `opacity 280ms ${CANCEL_EASING}`;
-          dimEl.style.opacity = '0.55';
+          underlayEl.style.transition = `clip-path 280ms ${CANCEL_EASING}, opacity 280ms ${CANCEL_EASING}`;
+          underlayEl.style.clipPath = `inset(0 ${width}px 0 0)`;
+          underlayEl.style.opacity = '0.45';
         }
         if (hintEl) {
           hintEl.style.transition = `opacity 200ms ${CANCEL_EASING}`;
@@ -388,7 +377,6 @@ export function useInteractiveSwipeBack({
   return {
     readerRef,
     underlayRef,
-    dimRef,
     edgeHintRef,
     isSwiping,
   };

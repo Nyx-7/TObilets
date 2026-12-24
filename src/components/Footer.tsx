@@ -1,7 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { APP_NAME } from '../config/brand';
 import type { SyncState } from '../types/exam';
-import { usePwaInstall } from '../hooks/usePwaInstall';
 import { InstallPwaButton } from './InstallPwaButton';
 
 interface FooterProps {
@@ -45,6 +44,26 @@ const FolioMiniMark: React.FC<{ className?: string }> = ({ className = 'h-4 w-4'
   </svg>
 );
 
+function useOnlineStatus(): boolean {
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  return isOnline;
+}
+
 export const Footer: React.FC<FooterProps> = ({
   syncId,
   syncState,
@@ -52,15 +71,30 @@ export const Footer: React.FC<FooterProps> = ({
   onOpenAbout,
   onOpenSync,
 }) => {
-  const { isInstalled } = usePwaInstall();
+  const isOnline = useOnlineStatus();
   const isSynced = Boolean(syncId && syncState !== 'error' && syncState !== 'unconfigured');
-  const statusText =
-    syncState === 'error'
+
+  const dotClass = !isOnline
+    ? 'bg-[#EAB308]'
+    : syncState === 'error'
+      ? 'bg-[#F87171]'
+      : 'bg-[#34D399]';
+
+  const mobileStatusText = !isOnline
+    ? 'Офлайн'
+    : syncState === 'error'
+      ? 'Ошибка синхр.'
+      : isSynced
+        ? 'Облако'
+        : 'Онлайн';
+
+  const desktopStatusText = !isOnline
+    ? 'Офлайн'
+    : syncState === 'error'
       ? 'Ошибка синхронизации'
       : isSynced
         ? 'Синхронизация активна'
-        : 'Готово к работе офлайн';
-  const dotClass = syncState === 'error' ? 'bg-[#F87171]' : 'bg-[#34D399]';
+        : 'Онлайн · готово к офлайну';
 
   return (
     <footer
@@ -74,19 +108,17 @@ export const Footer: React.FC<FooterProps> = ({
         className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/[0.12] to-transparent"
       />
 
-      {/* Mobile (< sm): compact single row with brand+status anchor and balanced links */}
+      {/* Mobile (< sm): live status button on the left, balanced links on the right */}
       <div className="flex items-center justify-between gap-2 px-4 py-2.5 sm:hidden">
-        <span
-          className="group inline-flex shrink-0 items-center gap-1.5 text-[15px] font-medium text-[#FAFAFA]"
-          title={statusText}
+        <button
+          type="button"
+          onClick={onOpenSync}
+          title={desktopStatusText}
+          className="inline-flex shrink-0 items-center gap-1.5 text-[11px] text-[#A1A1AA] transition-colors hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
         >
-          <FolioMiniMark className="h-3.5 w-3.5" />
-          <span className="font-display leading-none tracking-[-0.015em]">{APP_NAME}</span>
-          <span
-            className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotClass}`}
-            aria-label={statusText}
-          />
-        </span>
+          <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotClass}`} aria-hidden="true" />
+          <span className="whitespace-nowrap">{mobileStatusText}</span>
+        </button>
 
         <div className="flex min-w-0 items-center gap-2.5 text-[11px] text-[#A1A1AA]">
           <button
@@ -106,17 +138,11 @@ export const Footer: React.FC<FooterProps> = ({
           >
             Синхронизация
           </button>
-          {isInstalled ? (
-            <span className="shrink-0 rounded-full border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 font-mono text-[10px] leading-none text-[#A1A1AA]">
-              Офлайн
-            </span>
-          ) : (
-            <InstallPwaButton variant="link" className="px-2 py-1 text-[11px]" />
-          )}
+          <InstallPwaButton variant="link" className="px-2 py-1 text-[11px]" />
         </div>
       </div>
 
-      {/* Desktop (sm+): preserved single-line composition with gradient hairline & subtle glass */}
+      {/* Desktop (sm+): preserved single-line composition with live network/sync status */}
       <div className="mx-auto hidden w-full items-center justify-between gap-3 px-6 py-4 sm:flex lg:px-8 xl:px-10">
         <div className="flex min-w-0 items-center gap-x-2 text-xs text-[#A1A1AA]">
           <span className="group inline-flex shrink-0 items-center gap-1.5 font-medium text-[#FAFAFA]">
@@ -147,7 +173,7 @@ export const Footer: React.FC<FooterProps> = ({
           <InstallPwaButton variant="link" />
           <span className="inline-flex items-center gap-1.5 text-[#71717A]">
             <span className={`h-1.5 w-1.5 rounded-full ${dotClass}`} aria-hidden="true" />
-            <span>{statusText}</span>
+            <span>{desktopStatusText}</span>
           </span>
         </div>
       </div>

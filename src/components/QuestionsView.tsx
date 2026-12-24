@@ -878,7 +878,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
         className={`${
           mobileDetailOpen
             ? swipeBack.isSwiping
-              ? 'fixed inset-x-0 top-[52px] bottom-0 z-20 block overflow-y-auto bg-[#040406] pb-24 md:top-[56px] lg:static lg:inset-auto lg:z-auto lg:flex lg:overflow-visible lg:bg-transparent lg:pb-0'
+              ? 'fixed inset-x-0 top-[52px] bottom-0 z-20 block overflow-y-auto bg-transparent pb-24 md:top-[56px] lg:static lg:inset-auto lg:z-auto lg:flex lg:overflow-visible lg:bg-transparent lg:pb-0'
               : 'hidden lg:flex'
             : 'flex'
         } ${
@@ -1123,15 +1123,6 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
         </div>
       </aside>
 
-      {/* Dim scrim over underlay list during interactive swipe-back */}
-      {mobileDetailOpen && swipeBack.isSwiping && (
-        <div
-          ref={swipeBack.dimRef}
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-[25] bg-black opacity-0 lg:hidden"
-        />
-      )}
-
       {/* Subtle left-edge glass back arrow hint during swipe-back */}
       {mobileDetailOpen && swipeBack.isSwiping && (
         <div
@@ -1157,7 +1148,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
         className={`${
           mobileDetailOpen
             ? swipeBack.isSwiping
-              ? 'flex flex-col border-l border-white/[0.10] bg-[#040406] lg:border-l-0 lg:bg-transparent'
+              ? 'flex flex-col border-l border-white/[0.12] bg-transparent lg:border-l-0'
               : 'flex flex-col'
             : 'hidden lg:block'
         } min-w-0 flex-1 pb-4 lg:pb-16`}
