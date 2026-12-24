@@ -324,6 +324,7 @@ function MainApp() {
     lastStudyRoute,
     toastMessage,
     pendingRemoteUpdate,
+    pendingBannerUpdate,
     focusMode,
     setAutoApplyRemote,
     setLastStudyRoute,
@@ -1409,7 +1410,7 @@ function MainApp() {
           appUpdateAvailable={appUpdateAvailable}
           onConfirmAppUpdate={applyAppUpdate}
           onDismissAppUpdate={dismissAppUpdate}
-          pendingUpdate={pendingRemoteUpdate}
+          pendingUpdate={pendingBannerUpdate}
           toastMessage={appUpdatedToast ?? toastMessage}
           onApplyUpdate={applyPendingRemoteUpdate}
           onDismissUpdate={dismissPendingRemoteUpdate}
@@ -1466,6 +1467,8 @@ function MainApp() {
         syncState={syncState}
         syncError={syncError}
         lastSyncedAt={lastSyncedAt}
+        hasPendingUpdate={Boolean(pendingRemoteUpdate)}
+        onApplyPendingUpdate={applyPendingRemoteUpdate}
         autoApplyRemote={autoApplyRemote}
         onToggleAutoApplyRemote={setAutoApplyRemote}
         onCreateCloudSync={createCloudSync}

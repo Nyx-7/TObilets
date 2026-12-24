@@ -33,6 +33,7 @@ const KEYS = {
   syncId: 'mdk0101_sync_id',
   syncRev: 'baza_sync_rev',
   syncUpdatedAt: 'baza_sync_updated_at',
+  lastSyncedHash: 'baza_last_synced_hash',
   autoApplyRemote: 'baza_auto_apply_remote',
   fontSize: 'mdk0101_font_size',
   lastRoute: 'baza_last_study_route',
@@ -203,6 +204,7 @@ export function useExamProgress({
   const [importedNotice, setImportedNotice] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [pendingRemoteUpdate, setPendingRemoteUpdate] = useState<PendingRemoteUpdate | null>(null);
+  const [pendingToastDismissed, setPendingToastDismissed] = useState<boolean>(false);
   const [focusMode, setFocusMode] = useState<boolean>(false);
 
   const canPersist = true;
@@ -217,13 +219,23 @@ export function useExamProgress({
   const syncIdRef = useRef(syncId);
   const syncRevRef = useRef(syncRev);
   const autoApplyRef = useRef(autoApplyRemote);
-  const lastSyncedPayloadHashRef = useRef<string>(hashDisciplinesPayload(disciplines));
+  const pendingRemoteUpdateRef = useRef<PendingRemoteUpdate | null>(null);
+  const lastSyncedPayloadHashRef = useRef<string>(
+    (typeof window !== 'undefined' ? readString(KEYS.lastSyncedHash) : null) ||
+      hashDisciplinesPayload(disciplines),
+  );
   const userMutatedRef = useRef<boolean>(false);
+
+  const persistLastSyncedHash = useCallback((hash: string) => {
+    lastSyncedPayloadHashRef.current = hash;
+    writeString(KEYS.lastSyncedHash, hash);
+  }, []);
 
   disciplinesRef.current = disciplines;
   syncIdRef.current = syncId;
   syncRevRef.current = syncRev;
   autoApplyRef.current = autoApplyRemote;
+  pendingRemoteUpdateRef.current = pendingRemoteUpdate;
 
   const showToast = useCallback((message: string) => {
     setToastMessage(message);
@@ -324,7 +336,7 @@ export function useExamProgress({
           ? mergeAllDisciplines(disciplinesRef.current, snapshot.disciplines)
           : snapshot.disciplines;
       const hash = hashDisciplinesPayload(nextDisciplines);
-      lastSyncedPayloadHashRef.current = hash;
+      persistLastSyncedHash(hash);
       userMutatedRef.current = false;
       setDisciplines(nextDisciplines);
       disciplinesRef.current = nextDisciplines;
@@ -332,9 +344,11 @@ export function useExamProgress({
       syncRevRef.current = snapshot.rev;
       setLastSyncedAt(snapshot.updatedAt);
       setPendingRemoteUpdate(null);
+      pendingRemoteUpdateRef.current = null;
+      setPendingToastDismissed(false);
       return nextDisciplines;
     },
-    [],
+    [persistLastSyncedHash],
   );
 
   const pushToCloud = useCallback(
@@ -347,6 +361,7 @@ export function useExamProgress({
         pow?: PowSolution;
         turnstileToken?: string;
         website?: string;
+        isConflictRetry?: boolean;
       } = {},
     ): Promise<{ ok: boolean; conflict?: boolean; error?: string }> => {
       const normalized = normalizeSyncId(targetId);
@@ -406,41 +421,59 @@ export function useExamProgress({
           if (conflictJson?.data) {
             const remote = normalizeCloudPayload(conflictJson.data, DEFAULT_DISCIPLINE_ID);
             if (remote) {
-              // Resolve cleanly: merge local + remote, update rev & lastSyncedPayloadHashRef
-              // so no automatic retry loop occurs!
+              // Merge local + remote so neither device loses edits
               const merged = mergeAllDisciplines(disciplinesRef.current, remote.disciplines);
               const mergedHash = hashDisciplinesPayload(merged);
               const remoteHash = hashDisciplinesPayload(remote.disciplines);
-              lastSyncedPayloadHashRef.current = remoteHash;
-              userMutatedRef.current = false;
-              setSyncRev(remote.rev);
-              syncRevRef.current = remote.rev;
-              setLastSyncedAt(remote.updatedAt);
 
               if (mergedHash === remoteHash) {
+                persistLastSyncedHash(remoteHash);
+                userMutatedRef.current = false;
                 setDisciplines(remote.disciplines);
                 disciplinesRef.current = remote.disciplines;
-                lastSyncedPayloadHashRef.current = remoteHash;
+                setSyncRev(remote.rev);
+                syncRevRef.current = remote.rev;
+                setLastSyncedAt(remote.updatedAt);
                 setSyncState('saved');
                 setPendingRemoteUpdate(null);
-                showToast('Обновлено с другого устройства');
-              } else if (autoApplyRef.current) {
+                pendingRemoteUpdateRef.current = null;
+                setPendingToastDismissed(false);
+                showToast('Синхронизировано с другого устройства');
+              } else if (autoApplyRef.current && !options.isConflictRetry) {
                 setDisciplines(merged);
                 disciplinesRef.current = merged;
-                lastSyncedPayloadHashRef.current = mergedHash;
-                setSyncState('saved');
+                lastSyncedPayloadHashRef.current = remoteHash;
+                setSyncRev(remote.rev);
+                syncRevRef.current = remote.rev;
+                setLastSyncedAt(remote.updatedAt);
                 setPendingRemoteUpdate(null);
-                showToast('Прогресс объединён с серверной версией');
+                pendingRemoteUpdateRef.current = null;
+                setPendingToastDismissed(false);
+                const retryRes = await pushToCloud(normalized, merged, {
+                  action: 'update',
+                  baseRev: remote.rev,
+                  isConflictRetry: true,
+                });
+                if (retryRes.ok) {
+                  showToast('Прогресс объединён и синхронизирован');
+                }
+                return retryRes;
               } else {
+                // Keep syncRevRef.current at the OLD revision so subsequent local edits
+                // never silently overwrite remote changes on the server!
+                userMutatedRef.current = true;
                 setSyncState('conflict');
-                setPendingRemoteUpdate({
+                const nextPending: PendingRemoteUpdate = {
                   rev: remote.rev,
                   updatedAt: remote.updatedAt,
-                  disciplines: merged,
+                  disciplines: remote.disciplines,
                   source: 'conflict',
-                });
+                };
+                pendingRemoteUpdateRef.current = nextPending;
+                setPendingRemoteUpdate(nextPending);
+                setPendingToastDismissed(false);
               }
-              return { ok: false, conflict: true, error: 'Обнаружено обновление с другого устройства.' };
+              return { ok: false, conflict: true, error: 'Обнаружены изменения с другого устройства.' };
             }
           }
           setSyncState('error');
@@ -464,12 +497,14 @@ export function useExamProgress({
         const newRev = typeof okJson.rev === 'number' ? okJson.rev : syncRevRef.current + 1;
         const newTs = typeof okJson.updatedAt === 'number' ? okJson.updatedAt : Date.now();
 
-        lastSyncedPayloadHashRef.current = outgoingHash;
+        persistLastSyncedHash(outgoingHash);
         userMutatedRef.current = false;
         setSyncRev(newRev);
         syncRevRef.current = newRev;
         setLastSyncedAt(newTs);
         setPendingRemoteUpdate(null);
+        pendingRemoteUpdateRef.current = null;
+        setPendingToastDismissed(false);
         setSyncState('saved');
         return { ok: true };
       } catch {
@@ -479,14 +514,17 @@ export function useExamProgress({
         return { ok: false, error: msg };
       }
     },
-    [showToast],
+    [persistLastSyncedHash, showToast],
   );
 
   const isUnconfigured = syncState === 'unconfigured';
 
-  // Debounced auto-sync strictly when the user mutates progress AND payload hash actually changed
+  // Debounced auto-sync strictly when the user mutates progress AND payload hash actually changed.
+  // While a remote update is awaiting sync, pause auto-push so local edits stay safe in localStorage
+  // and get cleanly merged + pushed when the user taps "Синхронизировать".
   useEffect(() => {
     if (!syncId || !canPersist || isUnconfigured) return;
+    if (pendingRemoteUpdate) return;
     if (!userMutatedRef.current) return;
 
     const currentHash = hashDisciplinesPayload(disciplines);
@@ -501,6 +539,7 @@ export function useExamProgress({
 
     pushTimerRef.current = window.setTimeout(() => {
       pushTimerRef.current = null;
+      if (pendingRemoteUpdateRef.current) return;
       const latestHash = hashDisciplinesPayload(disciplinesRef.current);
       if (latestHash === lastSyncedPayloadHashRef.current) {
         userMutatedRef.current = false;
@@ -517,7 +556,7 @@ export function useExamProgress({
         window.clearTimeout(pushTimerRef.current);
       }
     };
-  }, [disciplines, syncId, canPersist, isUnconfigured, pushToCloud]);
+  }, [disciplines, syncId, canPersist, isUnconfigured, pendingRemoteUpdate, pushToCloud]);
 
   const fetchFromCloud = useCallback(
     async (
@@ -620,24 +659,64 @@ export function useExamProgress({
           if (remote.rev > syncRevRef.current) {
             if (remoteHash !== localHash) {
               if (options.silent && !autoApplyRef.current && syncRevRef.current > 0) {
-                // Background check detected updates from another device -> show glass notification bar
-                setPendingRemoteUpdate({
+                // Background check detected updates from another device -> yellow dot + sync prompt
+                const isNewRev = pendingRemoteUpdateRef.current?.rev !== remote.rev;
+                const nextPending: PendingRemoteUpdate = {
                   rev: remote.rev,
                   updatedAt: remote.updatedAt,
                   disciplines: remote.disciplines,
-                  source: 'poll',
-                });
+                  source: pendingRemoteUpdateRef.current?.source === 'conflict' ? 'conflict' : 'poll',
+                };
+                pendingRemoteUpdateRef.current = nextPending;
+                setPendingRemoteUpdate(nextPending);
+                setSyncState('conflict');
+                if (isNewRev) {
+                  setPendingToastDismissed(false);
+                }
                 return { ok: true, found: true, changed: true };
               }
-              applyServerSnapshot(remote, 'replace');
-              if (options.silent) {
-                showToast('Синхронизировано с другого устройства');
+              const hasStoredSyncedHash = Boolean(readString(KEYS.lastSyncedHash));
+              const localHasUnsyncedChanges =
+                hasStoredSyncedHash && localHash !== lastSyncedPayloadHashRef.current;
+
+              if (localHasUnsyncedChanges) {
+                const merged = mergeAllDisciplines(disciplinesRef.current, remote.disciplines);
+                const mergedHash = hashDisciplinesPayload(merged);
+                setDisciplines(merged);
+                disciplinesRef.current = merged;
+                setSyncRev(remote.rev);
+                syncRevRef.current = remote.rev;
+                setLastSyncedAt(remote.updatedAt);
+                persistLastSyncedHash(remoteHash);
+                userMutatedRef.current = false;
+                setPendingRemoteUpdate(null);
+                pendingRemoteUpdateRef.current = null;
+                setPendingToastDismissed(false);
+                if (mergedHash !== remoteHash && canPersist) {
+                  const pushRes = await pushToCloud(normalized, merged, {
+                    action: 'update',
+                    baseRev: remote.rev,
+                    isConflictRetry: true,
+                  });
+                  if (pushRes.ok) {
+                    showToast('Прогресс объединён и синхронизирован');
+                  }
+                  return { ok: pushRes.ok, found: true, changed: true };
+                }
+              } else {
+                applyServerSnapshot(remote, 'replace');
+                if (options.silent) {
+                  showToast('Синхронизировано с другого устройства');
+                }
               }
             } else {
-              lastSyncedPayloadHashRef.current = remoteHash;
+              persistLastSyncedHash(remoteHash);
               setSyncRev(remote.rev);
               syncRevRef.current = remote.rev;
               setLastSyncedAt(remote.updatedAt);
+              setPendingRemoteUpdate(null);
+              pendingRemoteUpdateRef.current = null;
+              setPendingToastDismissed(false);
             }
             setSyncState('saved');
             return { ok: true, found: true, changed: remoteHash !== localHash };
@@ -654,7 +733,7 @@ export function useExamProgress({
           }
 
           // Equal revisions -> do nothing (zero POST!)
-          lastSyncedPayloadHashRef.current = localHash;
+          persistLastSyncedHash(localHash);
           setSyncRev(remote.rev);
           syncRevRef.current = remote.rev;
           setLastSyncedAt(remote.updatedAt);
@@ -683,6 +762,8 @@ export function useExamProgress({
         lastSyncedPayloadHashRef.current = remoteHash;
         userMutatedRef.current = false;
         setPendingRemoteUpdate(null);
+        pendingRemoteUpdateRef.current = null;
+        setPendingToastDismissed(false);
 
         if (mergedHash !== remoteHash && canPersist) {
           // Local had extra progress -> save merged snapshot once
@@ -704,7 +785,7 @@ export function useExamProgress({
         isFetchingRef.current = false;
       }
     },
-    [applyServerSnapshot, canPersist, pushToCloud, showToast],
+    [applyServerSnapshot, canPersist, persistLastSyncedHash, pushToCloud, showToast],
   );
 
   // Automatic initial cloud sync on mount / F5 if syncId is saved and consent is granted
@@ -751,36 +832,57 @@ export function useExamProgress({
   }, [syncId, canPersist, isUnconfigured, fetchFromCloud]);
 
   const applyPendingRemoteUpdate = useCallback(() => {
-    if (!pendingRemoteUpdate) return;
-    const isConflict = pendingRemoteUpdate.source === 'conflict';
-    const nextDisciplines = isConflict
-      ? mergeAllDisciplines(disciplinesRef.current, pendingRemoteUpdate.disciplines)
-      : pendingRemoteUpdate.disciplines;
+    const pending = pendingRemoteUpdateRef.current;
+    if (!pending) return;
+
+    if (pushTimerRef.current) {
+      window.clearTimeout(pushTimerRef.current);
+      pushTimerRef.current = null;
+    }
+
+    const remoteHash = hashDisciplinesPayload(pending.disciplines);
+    const localHash = hashDisciplinesPayload(disciplinesRef.current);
+    const localDirty =
+      pending.source === 'conflict' ||
+      userMutatedRef.current ||
+      localHash !== lastSyncedPayloadHashRef.current;
+
+    const nextDisciplines = localDirty
+      ? mergeAllDisciplines(disciplinesRef.current, pending.disciplines)
+      : pending.disciplines;
     const nextHash = hashDisciplinesPayload(nextDisciplines);
+
     setDisciplines(nextDisciplines);
     disciplinesRef.current = nextDisciplines;
-    setSyncRev(pendingRemoteUpdate.rev);
-    syncRevRef.current = pendingRemoteUpdate.rev;
-    setLastSyncedAt(pendingRemoteUpdate.updatedAt);
-    lastSyncedPayloadHashRef.current = nextHash;
+    setSyncRev(pending.rev);
+    syncRevRef.current = pending.rev;
+    setLastSyncedAt(pending.updatedAt);
+    lastSyncedPayloadHashRef.current = remoteHash;
     userMutatedRef.current = false;
     setPendingRemoteUpdate(null);
-    setSyncState('saved');
-    showToast('Данные обновлены с другого устройства');
-    if (isConflict && syncIdRef.current) {
+    pendingRemoteUpdateRef.current = null;
+    setPendingToastDismissed(false);
+
+    if (nextHash !== remoteHash && syncIdRef.current) {
       void pushToCloud(syncIdRef.current, nextDisciplines, {
         action: 'update',
-        baseRev: pendingRemoteUpdate.rev,
+        baseRev: pending.rev,
+      }).then((res) => {
+        if (res.ok) {
+          showToast('Прогресс объединён и синхронизирован');
+        }
       });
+    } else {
+      persistLastSyncedHash(nextHash);
+      setSyncState('saved');
+      showToast('Данные синхронизированы');
     }
-  }, [pendingRemoteUpdate, pushToCloud, showToast]);
+  }, [persistLastSyncedHash, pushToCloud, showToast]);
 
   const dismissPendingRemoteUpdate = useCallback(() => {
-    setPendingRemoteUpdate(null);
-    if (syncState === 'conflict') {
-      setSyncState('saved');
-    }
-  }, [syncState]);
+    // Only hide the floating toast; keep pendingRemoteUpdate so the yellow indicator stays active
+    setPendingToastDismissed(true);
+  }, []);
 
   const createCloudSync = useCallback(
     async (options: { turnstileToken?: string; website?: string } = {}) => {
@@ -829,12 +931,16 @@ export function useExamProgress({
 
   const retrySync = useCallback(async () => {
     if (!syncIdRef.current) return false;
+    if (pendingRemoteUpdateRef.current) {
+      applyPendingRemoteUpdate();
+      return true;
+    }
     const res = await pushToCloud(syncIdRef.current, disciplinesRef.current, {
       action: 'update',
       baseRev: syncRevRef.current,
     });
     return res.ok;
-  }, [pushToCloud]);
+  }, [applyPendingRemoteUpdate, pushToCloud]);
 
   const disconnectCloudSync = useCallback(() => {
     if (pushTimerRef.current) {
@@ -847,12 +953,15 @@ export function useExamProgress({
     syncRevRef.current = 0;
     setLastSyncedAt(null);
     setPendingRemoteUpdate(null);
+    pendingRemoteUpdateRef.current = null;
+    setPendingToastDismissed(false);
     setSyncState('idle');
     setSyncError(null);
     userMutatedRef.current = false;
     removeKey(KEYS.syncId);
     removeKey(KEYS.syncRev);
     removeKey(KEYS.syncUpdatedAt);
+    removeKey(KEYS.lastSyncedHash);
   }, []);
 
   const applyOfflineCode = useCallback(
@@ -1037,6 +1146,7 @@ export function useExamProgress({
     importedNotice,
     toastMessage,
     pendingRemoteUpdate,
+    pendingBannerUpdate: pendingToastDismissed ? null : pendingRemoteUpdate,
     focusMode,
     setAutoApplyRemote,
     setLastStudyRoute,

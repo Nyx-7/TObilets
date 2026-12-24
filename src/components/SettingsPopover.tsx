@@ -180,7 +180,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
     syncState === 'error'
       ? 'Ошибка - нажмите для повтора'
       : hasPendingUpdate || syncState === 'conflict'
-        ? 'Есть обновления с другого устройства'
+        ? 'Нужно синхронизировать'
         : syncId && syncState !== 'unconfigured'
           ? `Подключена · ${shortSyncId}`
           : 'Перенос по ID или QR-коду';

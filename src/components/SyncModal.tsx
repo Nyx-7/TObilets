@@ -27,6 +27,8 @@ interface SyncModalProps {
   syncState: SyncState;
   syncError: string | null;
   lastSyncedAt: number | null;
+  hasPendingUpdate?: boolean;
+  onApplyPendingUpdate?: () => void;
   autoApplyRemote: boolean;
   onToggleAutoApplyRemote: (value: boolean) => void;
   onCreateCloudSync: (options?: {
@@ -128,6 +130,8 @@ export const SyncModal: React.FC<SyncModalProps> = ({
   syncState,
   syncError,
   lastSyncedAt,
+  hasPendingUpdate = false,
+  onApplyPendingUpdate,
   autoApplyRemote,
   onToggleAutoApplyRemote,
   onCreateCloudSync,
@@ -389,13 +393,14 @@ export const SyncModal: React.FC<SyncModalProps> = ({
   };
 
   const formattedTime = formatSyncTime(lastSyncedAt);
+  const needsSync = Boolean(hasPendingUpdate || syncState === 'conflict');
   const statusLabel =
     syncState === 'saving'
       ? 'Сохранение...'
       : syncState === 'error'
         ? 'Офлайн-режим'
-        : syncState === 'conflict'
-          ? 'Доступно обновление'
+        : needsSync
+          ? 'Нужна синхронизация'
           : syncState === 'unconfigured'
             ? 'Офлайн-режим'
             : formattedTime
@@ -407,7 +412,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
   const statusDotClass =
     syncState === 'saving'
       ? 'animate-pulse bg-[#FAFAFA]'
-      : syncState === 'conflict'
+      : needsSync
         ? 'bg-[#EAB308]'
         : syncState === 'error' || syncState === 'unconfigured'
           ? 'bg-[#F87171]'
@@ -584,6 +589,22 @@ export const SyncModal: React.FC<SyncModalProps> = ({
 
             {tab === 'cloud' && (
               <div className="divide-y divide-white/[0.07]">
+                    {needsSync && onApplyPendingUpdate && (
+                      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#EAB308]/[0.09] px-5 py-3 text-xs text-[#FEF08A]">
+                        <span className="min-w-0 leading-relaxed">
+                          На другом устройстве есть новые данные. Нажмите, чтобы безопасно объединить изменения.
+                        </span>
+                        <button
+                          type="button"
+                          onClick={onApplyPendingUpdate}
+                          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-[#EAB308] px-3 font-semibold text-[#09090B] transition-colors hover:bg-[#FACC15]"
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Синхронизировать</span>
+                        </button>
+                      </div>
+                    )}
+
                     {syncState === 'error' && syncError && (
                       <div className="flex items-center justify-between gap-3 bg-rose-500/[0.07] px-5 py-3 text-xs text-rose-200">
                         <span className="min-w-0 leading-relaxed">{syncError}</span>
@@ -685,7 +706,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                               Обновлять автоматически с других устройств
                             </p>
                             <p className="mt-0.5 text-[11px] text-[#71717A]">
-                              Если выключено - появится плашка с кнопкой «Обновить».
+                              Если выключено - загорится жёлтый значок и появится плашка «Синхронизировать».
                             </p>
                           </div>
                           <IosSwitch
