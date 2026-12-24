@@ -13,6 +13,7 @@ import {
   GitBranch,
   KeyRound,
   Loader2,
+  Moon,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -22,10 +23,12 @@ import {
   SlidersHorizontal,
   Smartphone,
   Sparkles,
+  Sun,
   Trash2,
   Undo2,
 } from 'lucide-react';
 import type { ContentBlock, ExamQuestion, ExamTopic, FontSizeOption, TopicKind } from '../types/exam';
+import { useTheme } from '../hooks/useTheme';
 import { ContentRenderer } from '../components/ContentRenderer';
 import { ArchiveModal } from './ArchiveModal';
 import { BlockEditor } from './BlockEditor';
@@ -223,6 +226,7 @@ function buildMetaForm(disc: StudioDisciplineFull['data'], summary?: StudioDisci
 }
 
 export default function StudioApp() {
+  const { theme, toggleTheme } = useTheme();
   const [session, setSession] = useState<StudioSession | null>(null);
   const [loadingSession, setLoadingSession] = useState(true);
   const [tokenInput, setTokenInput] = useState('');
@@ -1215,6 +1219,20 @@ export default function StudioApp() {
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Импорт</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={theme === 'light' ? 'Переключить на тёмную тему' : 'Переключить на светлую тему'}
+            aria-label={theme === 'light' ? 'Переключить на тёмную тему' : 'Переключить на светлую тему'}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.10] bg-white/[0.03] text-[#E4E4E7] transition-all duration-150 hover:bg-white/[0.09] active:scale-[0.95]"
+          >
+            {theme === 'light' ? (
+              <Moon className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Sun className="h-4 w-4" aria-hidden="true" />
+            )}
           </button>
 
           <button

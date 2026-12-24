@@ -11,6 +11,7 @@ import type {
   DisciplineSection,
   SyncState,
 } from '../types/exam';
+import type { ThemeMode } from '../hooks/useTheme';
 import { APP_NAME } from '../config/brand';
 import { BookshelfIcon, OpenBookIcon } from './AnimatedIcons';
 import { DisciplinesMenu } from './DisciplinesMenu';
@@ -36,6 +37,11 @@ interface HeaderProps {
   hasPendingUpdate: boolean;
   bgAnimationEnabled: boolean;
   onToggleBgAnimation: (enabled: boolean) => void;
+  theme: ThemeMode;
+  onChangeTheme: (next: ThemeMode) => void;
+  winterAvailable: boolean;
+  winterEnabled: boolean;
+  onToggleWinter: (next: boolean) => void;
   focusMode: boolean;
   onToggleFocusMode: () => void;
   onOpenAbout: () => void;
@@ -120,6 +126,11 @@ export const Header: React.FC<HeaderProps> = ({
   hasPendingUpdate,
   bgAnimationEnabled,
   onToggleBgAnimation,
+  theme,
+  onChangeTheme,
+  winterAvailable,
+  winterEnabled,
+  onToggleWinter,
   focusMode,
   onToggleFocusMode,
   onOpenAbout,
@@ -228,6 +239,11 @@ export const Header: React.FC<HeaderProps> = ({
       onOpenSync={handleOpenSyncFromSettings}
       bgAnimationEnabled={bgAnimationEnabled}
       onToggleBgAnimation={onToggleBgAnimation}
+      theme={theme}
+      onChangeTheme={onChangeTheme}
+      winterAvailable={winterAvailable}
+      winterEnabled={winterEnabled}
+      onToggleWinter={onToggleWinter}
       showFocusMode={showFocusMode}
       focusMode={focusMode}
       onToggleFocusMode={onToggleFocusMode}

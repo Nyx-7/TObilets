@@ -293,6 +293,7 @@ export const QrScannerView: React.FC<QrScannerViewProps> = ({ isOpen, onClose, o
 
   const modal = (
     <div
+      data-theme-keep-dark="true"
       className="animate-backdrop-in fixed inset-0 z-[60] flex flex-col bg-[#040406]/96 backdrop-blur-xl"
       role="dialog"
       aria-modal="true"

@@ -11,7 +11,7 @@
 - **Глобальный поиск (`Ctrl+K` / `Cmd+K`):** работает и на русской раскладке, ищет по темам, терминам и номерам билетов с учётом `ё/е`.
 - **Облачная синхронизация и офлайн-перенос:** синхронизация v2 по Sync ID через `/api/sync`, QR-код и встроенный сканер камеры, компактный офлайн-кодек прогресса.
 - **Мобильная навигация и жесты:** морфинг нижнего дока (2 / 3 / 4 кнопки), интерактивный свайп назад с восстановлением точного скролла списка, шторки drag-to-dismiss, учёт Android Predictive Back (`hasUAVisualTransition`).
-- **Атмосфера и PWA:** 3D-космос с Млечным Путём (отключаемая анимация), установка PWA с SVG-инструкцией, полноценный офлайн-режим и уведомления об обновлениях.
+- **Атмосфера, темы и PWA:** 3D-космос с Млечным Путём в тёмной теме и дневной «Светлый небесный атлас» в светлой (`useTheme`, `src/styles/lightTheme.css`), отключаемая анимация фона, автоматический зимний режим с микро-гирляндой и снегом (`src/config/season.ts`, `mode: 'auto' | 'on' | 'off'`), установка PWA с SVG-инструкцией, полноценный офлайн-режим и уведомления об обновлениях.
 
 ## Технологический стек
 
@@ -36,7 +36,10 @@
 │   ├── App.tsx                  # Роутер, переходы экранов, загрузка дисциплин и модалки
 │   ├── main.tsx                 # Точка входа React
 │   ├── index.css                # Tailwind v4, тема, аккордеон, морфинг дока, скроллбары
-│   ├── config/brand.ts          # Название и константы бренда
+│   ├── styles/lightTheme.css    # Калиброванный слой светлой темы («Светлый небесный атлас»)
+│   ├── config/
+│   │   ├── brand.ts             # Название и константы бренда
+│   │   └── season.ts            # Конфиг зимнего/новогоднего режима (mode: 'auto' | 'on' | 'off')
 │   ├── types/exam.ts            # Типы дисциплин, тем, билетов, блоков и синхронизации
 │   ├── data/
 │   │   ├── flashcards.ts        # Карточки для повторения
@@ -50,7 +53,9 @@
 │   │   ├── useModalHistoryBack.ts   # Закрытие модалок через History API Back
 │   │   ├── usePinnedDisciplines.ts  # Закрепление дисциплин в localStorage с синхронизацией вкладок
 │   │   ├── usePwaInstall.ts         # Установка PWA и определение iOS/mobile
-│   │   └── useSwipeSheet.ts         # Drag-to-dismiss для мобильных шторок
+│   │   ├── useSeasonalMode.ts       # Управление зимним режимом (localStorage + синхронизация вкладок)
+│   │   ├── useSwipeSheet.ts         # Drag-to-dismiss для мобильных шторок
+│   │   └── useTheme.ts              # Переключение тёмной и светлой тем (localStorage + CSP-безопасный init)
 │   ├── utils/
 │   │   ├── examHelpers.ts       # Фильтры, разделы (extractTopicSections), группировка, оглавление
 │   │   ├── pinnedDisciplines.ts # Валидация, переключение и сортировка закреплённых дисциплин
@@ -75,7 +80,7 @@
 │       ├── SearchOverlay.tsx, SyncModal.tsx, QrScannerView.tsx
 │       ├── WelcomeModal.tsx, AboutModal.tsx, SettingsPopover.tsx
 │       ├── InstallPwaButton.tsx, UpdateToast.tsx, OfflineIndicator.tsx
-│       ├── SpaceBackground.tsx, BrandLogo.tsx, AnimatedIcons.tsx
+│       ├── SpaceBackground.tsx, SeasonalOverlay.tsx, BrandLogo.tsx, AnimatedIcons.tsx
 │       └── BackToTop.tsx, FontSizeControl.tsx, StatusToggle.tsx
 ├── AGENTS.md                    # Компактная карта проекта и правила для ИИ-агентов
 ├── .aiignore                    # Исключения тяжёлых файлов из ИИ-индексации
@@ -105,7 +110,7 @@ npm run lint                                 # tsc --noEmit
 npx tsc -p api/tsconfig.json --noEmit        # проверка API
 npm run build                                # сборка production-бандла в dist/
 node --check dist/sw.js                      # синтаксис собранного Service Worker
-npx tsx --test src/utils/*.test.ts src/studio/*.test.ts  # unit-тесты
+npx tsx --test src/utils/*.test.ts src/studio/*.test.ts src/config/*.test.ts  # unit-тесты
 ```
 
 Локальный предпросмотр собранного приложения:

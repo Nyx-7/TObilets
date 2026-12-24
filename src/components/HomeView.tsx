@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { ArrowRight, Download, Search, X } from 'lucide-react';
+import { ArrowRight, Download, Search, Snowflake, X } from 'lucide-react';
 import type { DisciplineMeta, DisciplineSection, SyncState } from '../types/exam';
 import type { RecentStudyItem } from '../utils/recentHistory';
 import { getDisciplineDefaultSection } from '../data/disciplines';
@@ -16,6 +16,7 @@ interface HomeViewProps {
   syncId: string | null;
   syncState: SyncState;
   bgAnimationEnabled?: boolean;
+  winterEnabled?: boolean;
   onNavigatePath: (path: string) => void;
   onOpenDiscipline: (disciplineId: string, section: DisciplineSection) => void;
   onOpenCatalog: () => void;
@@ -32,6 +33,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   syncId,
   syncState,
   bgAnimationEnabled = true,
+  winterEnabled = false,
   onNavigatePath,
   onOpenDiscipline,
   onOpenCatalog,
@@ -68,8 +70,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
       <div className="flex flex-1 flex-col items-center px-4 sm:px-6">
         <div className="min-h-[16px] flex-[0.65] sm:flex-1" aria-hidden="true" />
         <div className="mx-auto w-full max-w-[680px] text-center">
-          <p className="font-mono text-[11px] font-medium tracking-[0.22em] text-[#71717A] uppercase">
-            Учебная база знаний
+          <p className="inline-flex items-center justify-center gap-1.5 font-mono text-[11px] font-medium tracking-[0.22em] text-[#71717A] uppercase">
+            <span>Учебная база знаний</span>
+            {winterEnabled && (
+              <Snowflake
+                className="h-3 w-3 shrink-0 opacity-75"
+                aria-hidden="true"
+              />
+            )}
           </p>
 
           <h1 className="font-display mt-3 text-[32px] leading-[1.12] font-semibold tracking-[-0.03em] text-[#FAFAFA] sm:mt-4 sm:text-5xl lg:text-6xl text-balance">

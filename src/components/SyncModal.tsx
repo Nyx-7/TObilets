@@ -451,6 +451,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
             alt={altText}
             width={176}
             height={176}
+            data-theme-keep-light="true"
             className="rounded-xl bg-[#FAFAFA] p-2"
           />
         ) : (

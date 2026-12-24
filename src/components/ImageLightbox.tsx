@@ -266,6 +266,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({ image, onClose }) 
       role="dialog"
       aria-modal="true"
       aria-label={titleText}
+      data-theme-keep-dark="true"
       className="animate-backdrop-in fixed inset-0 z-[70] flex flex-col select-none"
       style={{ backgroundColor: `rgba(4, 4, 6, ${backdropAlpha})` }}
     >

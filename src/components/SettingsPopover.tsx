@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronRight, Cloud, CloudOff, Download, Info, Maximize2, Sparkles, Wifi, WifiOff, Wrench, X } from 'lucide-react';
+import { ChevronRight, Cloud, CloudOff, Download, Info, Maximize2, Moon, Snowflake, Sparkles, Sun, Wifi, WifiOff, Wrench, X } from 'lucide-react';
 import type { SyncState } from '../types/exam';
+import type { ThemeMode } from '../hooks/useTheme';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 import { useModalHistoryBack } from '../hooks/useModalHistoryBack';
 import { useSwipeSheet } from '../hooks/useSwipeSheet';
@@ -16,6 +17,11 @@ interface SettingsPopoverProps {
   onOpenSync: () => void;
   bgAnimationEnabled: boolean;
   onToggleBgAnimation: (enabled: boolean) => void;
+  theme: ThemeMode;
+  onChangeTheme: (next: ThemeMode) => void;
+  winterAvailable: boolean;
+  winterEnabled: boolean;
+  onToggleWinter: (next: boolean) => void;
   showFocusMode: boolean;
   focusMode: boolean;
   onToggleFocusMode: () => void;
@@ -62,6 +68,11 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
   onOpenSync,
   bgAnimationEnabled,
   onToggleBgAnimation,
+  theme,
+  onChangeTheme,
+  winterAvailable,
+  winterEnabled,
+  onToggleWinter,
   showFocusMode,
   focusMode,
   onToggleFocusMode,
@@ -273,7 +284,72 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
         )}
       </div>
 
-      {/* 2. Starfield background animation toggle */}
+      {/* 2. Appearance (Theme & seasonal winter mode) */}
+      <div className="space-y-3 px-4 py-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-mono text-[10px] font-medium tracking-wider text-[#71717A] uppercase">
+            Оформление
+          </span>
+        </div>
+        <div
+          role="radiogroup"
+          aria-label="Тема оформления"
+          className="grid grid-cols-2 gap-1 rounded-xl border border-white/[0.09] bg-white/[0.03] p-1"
+        >
+          <button
+            type="button"
+            role="radio"
+            aria-checked={theme === 'dark'}
+            onClick={() => onChangeTheme('dark')}
+            className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
+              theme === 'dark'
+                ? 'bg-white/[0.13] text-[#FAFAFA] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                : 'text-[#A1A1AA] hover:text-[#FAFAFA]'
+            }`}
+          >
+            <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Тёмная</span>
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={theme === 'light'}
+            onClick={() => onChangeTheme('light')}
+            className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
+              theme === 'light'
+                ? 'bg-white/[0.13] text-[#FAFAFA] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                : 'text-[#A1A1AA] hover:text-[#FAFAFA]'
+            }`}
+          >
+            <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Светлая</span>
+          </button>
+        </div>
+
+        {winterAvailable && (
+          <div className="group flex items-center justify-between gap-3 pt-0.5">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-[#E4E4E7]">
+                <Snowflake
+                  className="h-3.5 w-3.5 text-[#A1A1AA] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-45 group-hover:text-[#FAFAFA]"
+                  aria-hidden="true"
+                />
+                <span>Зимний режим</span>
+              </div>
+              <p className="mt-0.5 text-[11px] text-[#71717A]">
+                Снег и новогодние огоньки
+              </p>
+            </div>
+            <ToggleSwitch
+              checked={winterEnabled}
+              onChange={onToggleWinter}
+              label="Зимний режим"
+            />
+          </div>
+        )}
+      </div>
+
+      {/* 3. Starfield background animation toggle */}
       <div className="group flex items-center justify-between gap-3 px-4 py-3.5">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 text-xs font-medium text-[#E4E4E7]">
@@ -281,16 +357,16 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
               className="h-3.5 w-3.5 text-[#A1A1AA] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-115 group-hover:rotate-[18deg] group-hover:text-[#FAFAFA]"
               aria-hidden="true"
             />
-            <span>Анимация звёздного фона</span>
+            <span>Анимация фона</span>
           </div>
           <p className="mt-0.5 text-[11px] text-[#71717A]">
-            Работает независимо от настроек Windows
+            Работает независимо от настроек системы
           </p>
         </div>
         <ToggleSwitch
           checked={bgAnimationEnabled}
           onChange={onToggleBgAnimation}
-          label="Анимация звёздного фона"
+          label="Анимация фона"
         />
       </div>
 

@@ -82,4 +82,85 @@ describe('contentImporter', () => {
     assert.equal(res.warnings.length, 1);
     assert.ok(res.blocks.some((b) => b.type === 'h1' && b.text === 'Заголовок'));
   });
+
+  it('parses markdown tables with formulas, escaped pipes, and strict column alignment', () => {
+    const md = [
+      'Вводный абзац',
+      '| Величина | Обозначение | Примечание |',
+      '| --- | :---: | ---: |',
+      '| Сила тока | $I$ | Модуль \\|I\\| |',
+      '| Напряжение | $U$ |',
+      '| Сопротивление | $R$ | Ом | лишняя колонка |',
+    ].join('\n');
+
+    const blocks = parseMarkdownToBlocks(md);
+    assert.deepStrictEqual(blocks, [
+      { type: 'p', text: 'Вводный абзац' },
+      {
+        type: 'table',
+        headers: ['Величина', 'Обозначение', 'Примечание'],
+        rows: [
+          ['Сила тока', '$I$', 'Модуль |I|'],
+          ['Напряжение', '$U$', ''],
+          ['Сопротивление', '$R$', 'Ом'],
+        ],
+      },
+    ]);
+  });
+
+  it('parses markdown tables without outer pipes', () => {
+    const md = ['A | B', '--- | ---', '1 | 2'].join('\n');
+    const blocks = parseMarkdownToBlocks(md);
+    assert.deepStrictEqual(blocks, [
+      { type: 'table', headers: ['A', 'B'], rows: [['1', '2']] },
+    ]);
+  });
+
+  it('parses ### headings and ordered lists (1. and 1)) with custom start', () => {
+    const md = [
+      'Абзац перед списком',
+      '### Подзаголовок третьего уровня',
+      '1. Первый шаг',
+      '2. Второй шаг',
+      'Абзац перед вторым списком',
+      '3) Третий пункт',
+      '4) Четвёртый пункт',
+    ].join('\n');
+
+    const blocks = parseMarkdownToBlocks(md);
+    assert.deepStrictEqual(blocks, [
+      { type: 'p', text: 'Абзац перед списком' },
+      { type: 'h2', text: 'Подзаголовок третьего уровня' },
+      { type: 'ul', items: ['Первый шаг', 'Второй шаг'], listStyle: 'decimal' },
+      { type: 'p', text: 'Абзац перед вторым списком' },
+      { type: 'ul', items: ['Третий пункт', 'Четвёртый пункт'], listStyle: 'decimal-paren', start: 3 },
+    ]);
+  });
+
+  it('preserves listStyle, start, widthPercent, align, and layout during JSON sanitize', () => {
+    const json = JSON.stringify([
+      { type: 'ul', items: ['a', 'b'], listStyle: 'alpha-ru', start: 2 },
+      {
+        type: 'image',
+        src: '/images/test.webp',
+        alt: 'Схема',
+        widthPercent: 60,
+        align: 'center',
+        layout: 'float-left',
+      },
+    ]);
+    const res = parseImportedContent(json);
+    assert.equal(res.format, 'json-blocks');
+    assert.deepStrictEqual(res.blocks, [
+      { type: 'ul', items: ['a', 'b'], listStyle: 'alpha-ru', start: 2 },
+      {
+        type: 'image',
+        src: '/images/test.webp',
+        alt: 'Схема',
+        widthPercent: 60,
+        align: 'center',
+        layout: 'float-left',
+      },
+    ]);
+  });
 });

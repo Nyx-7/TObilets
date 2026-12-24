@@ -1,7 +1,11 @@
-import {createRoot} from 'react-dom/client';
+import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
-import {setupServiceWorkerUpdates} from './utils/swUpdater.ts';
+import { applyThemeToDocument, getSavedTheme } from './hooks/useTheme.ts';
+import { setupServiceWorkerUpdates } from './utils/swUpdater.ts';
+
+// Synchronous CSP-safe theme initialization before first React render (no inline scripts in index.html)
+applyThemeToDocument(getSavedTheme());
 
 createRoot(document.getElementById('root')!).render(<App />);
 

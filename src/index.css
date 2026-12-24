@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./styles/lightTheme.css";
 
 @theme {
   --font-display: "Onest", "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -1054,6 +1055,23 @@ body,
   animation: tour-replace-old 3.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
+@keyframes winter-bulb-glow {
+  0%, 100% {
+    opacity: 0.62;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+.winter-bulb {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: winter-bulb-glow var(--bulb-dur, 3.6s) ease-in-out var(--bulb-delay, 0s) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-studio-fade-in,
   .animate-studio-block-in,
@@ -1070,7 +1088,8 @@ body,
   .tour-slide-up-loop,
   .tour-drag-card,
   .tour-append-block,
-  .tour-replace-old {
+  .tour-replace-old,
+  .winter-bulb {
     animation: none;
   }
 }

@@ -91,6 +91,46 @@ function stripJsonCodeFence(raw: string): string {
   return match ? match[1].trim() : trimmed;
 }
 
+function isMarkdownTableSeparator(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed.includes('|')) return false;
+  const cells = splitMarkdownTableRow(trimmed);
+  if (cells.length === 0) return false;
+  return cells.every((cell) => /^:?-{1,}:?$/.test(cell.replace(/\s+/g, '')));
+}
+
+function splitMarkdownTableRow(line: string): string[] {
+  let trimmed = line.trim();
+  if (trimmed.startsWith('|')) {
+    trimmed = trimmed.slice(1);
+  }
+  if (trimmed.endsWith('|') && !trimmed.endsWith('\\|')) {
+    trimmed = trimmed.slice(0, -1);
+  }
+
+  const cells: string[] = [];
+  let current = '';
+  for (let idx = 0; idx < trimmed.length; idx += 1) {
+    const ch = trimmed[idx];
+    if (ch === '\\' && idx + 1 < trimmed.length && trimmed[idx + 1] === '|') {
+      current += '|';
+      idx += 1;
+      continue;
+    }
+    if (ch === '|') {
+      cells.push(current.trim());
+      current = '';
+      continue;
+    }
+    current += ch;
+  }
+  cells.push(current.trim());
+  return cells;
+}
+
+const ORDERED_DOT_RE = /^(\d+)\.\s+(.*)$/;
+const ORDERED_PAREN_RE = /^(\d+)\)\s+(.*)$/;
+
 export function parseMarkdownToBlocks(input: string): ContentBlock[] {
   const normalized = input.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
   const lines = normalized.split('\n');
@@ -141,7 +181,12 @@ export function parseMarkdownToBlocks(input: string): ContentBlock[] {
       continue;
     }
 
-    // Headings
+    // Headings (# -> h1, ## / ### -> h2)
+    if (/^###\s+/.test(trimmed)) {
+      blocks.push({ type: 'h2', text: trimmed.replace(/^###\s+/, '').trim() });
+      i += 1;
+      continue;
+    }
     if (/^##\s+/.test(trimmed)) {
       blocks.push({ type: 'h2', text: trimmed.replace(/^##\s+/, '').trim() });
       i += 1;
@@ -153,29 +198,21 @@ export function parseMarkdownToBlocks(input: string): ContentBlock[] {
       continue;
     }
 
-    // Markdown table (| H1 | H2 | followed by | --- | --- |)
+    // Markdown table (| H1 | H2 | followed by | --- | :---: | ---: | or --- | ---)
     if (
       trimmed.includes('|') &&
       i + 1 < lines.length &&
-      /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/.test(lines[i + 1].trim())
+      isMarkdownTableSeparator(lines[i + 1])
     ) {
-      const splitRow = (line: string): string[] =>
-        line
-          .trim()
-          .replace(/^\|/, '')
-          .replace(/\|$/, '')
-          .split('|')
-          .map((cell) => cell.trim());
-
-      const headers = splitRow(trimmed);
+      const headers = splitMarkdownTableRow(trimmed);
       i += 2;
       const rows: string[][] = [];
       while (i < lines.length) {
         const rowLine = lines[i].trim();
         if (!rowLine || !rowLine.includes('|')) break;
-        const cells = splitRow(rowLine);
+        const cells = splitMarkdownTableRow(rowLine);
         while (cells.length < headers.length) cells.push('');
-        rows.push(cells.slice(0, Math.max(headers.length, cells.length)));
+        rows.push(cells.slice(0, headers.length));
         i += 1;
       }
       if (headers.length > 0) {
@@ -197,6 +234,32 @@ export function parseMarkdownToBlocks(input: string): ContentBlock[] {
       continue;
     }
 
+    // Ordered list (1. ... -> decimal, 1) ... -> decimal-paren)
+    const dotMatch = ORDERED_DOT_RE.exec(trimmed);
+    const parenMatch = !dotMatch ? ORDERED_PAREN_RE.exec(trimmed) : null;
+    if (dotMatch || parenMatch) {
+      const listStyle: ListStyle = dotMatch ? 'decimal' : 'decimal-paren';
+      const re = dotMatch ? ORDERED_DOT_RE : ORDERED_PAREN_RE;
+      const startNum = Math.max(1, Number.parseInt((dotMatch ?? parenMatch)![1], 10) || 1);
+      const items: string[] = [];
+      while (i < lines.length) {
+        const m = re.exec(lines[i].trim());
+        if (!m) break;
+        const text = m[2].trim();
+        if (text) items.push(text);
+        i += 1;
+      }
+      if (items.length > 0) {
+        blocks.push({
+          type: 'ul',
+          items,
+          listStyle,
+          ...(startNum > 1 ? { start: startNum } : {}),
+        });
+      }
+      continue;
+    }
+
     // Paragraph (join contiguous plain lines)
     const paraLines: string[] = [];
     while (i < lines.length) {
@@ -204,11 +267,11 @@ export function parseMarkdownToBlocks(input: string): ContentBlock[] {
       if (
         !l ||
         l.startsWith('$$') ||
-        /^##?\s+/.test(l) ||
+        /^#{1,3}\s+/.test(l) ||
         /^[-*]\s+/.test(l) ||
-        (l.includes('|') &&
-          i + 1 < lines.length &&
-          /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/.test(lines[i + 1].trim()))
+        ORDERED_DOT_RE.test(l) ||
+        ORDERED_PAREN_RE.test(l) ||
+        (l.includes('|') && i + 1 < lines.length && isMarkdownTableSeparator(lines[i + 1]))
       ) {
         break;
       }

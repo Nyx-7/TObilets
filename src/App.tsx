@@ -24,8 +24,11 @@ import {
 } from './utils/recentHistory';
 import type { SearchableDisciplineEntry } from './utils/search';
 import { useExamProgress } from './hooks/useExamProgress';
+import { useTheme } from './hooks/useTheme';
+import { useSeasonalMode } from './hooks/useSeasonalMode';
 import { consumeActiveModalHistoryEntry } from './hooks/useModalHistoryBack';
 import { SpaceBackground } from './components/SpaceBackground';
+import { SeasonalOverlay } from './components/SeasonalOverlay';
 import { Header } from './components/Header';
 import { Navigation } from './components/Navigation';
 import { HomeView } from './components/HomeView';
@@ -79,6 +82,8 @@ const StudioApp = import.meta.env.DEV
 
 function StudioHost() {
   const [studioImpulse, setStudioImpulse] = useState(0);
+  const { theme } = useTheme();
+  const { enabled: winterEnabled } = useSeasonalMode();
 
   useEffect(() => {
     const onImpulse = () => setStudioImpulse((n) => n + 1);
@@ -94,6 +99,13 @@ function StudioHost() {
         animationEnabled={true}
         impulseKey={studioImpulse > 0 ? `studio:${studioImpulse}` : 'studio'}
         opacityMode="studio"
+        theme={theme}
+      />
+      <SeasonalOverlay
+        enabled={winterEnabled}
+        theme={theme}
+        animationEnabled={true}
+        showGarland={false}
       />
       <div className="relative z-10 min-h-dvh bg-transparent">
         <React.Suspense
@@ -125,6 +137,12 @@ export default function App() {
 }
 
 function MainApp() {
+  const { theme, setTheme } = useTheme();
+  const {
+    available: winterAvailable,
+    enabled: winterEnabled,
+    setEnabled: setWinterEnabled,
+  } = useSeasonalMode();
   const [route, setRoute] = useState<AppRoute>(() =>
     typeof window !== 'undefined'
       ? parseRoute(window.location.pathname)
@@ -1281,6 +1299,13 @@ function MainApp() {
         animationEnabled={bgAnimationEnabled}
         impulseKey={impulseKey}
         isHome={activeTab === 'home'}
+        theme={theme}
+      />
+      <SeasonalOverlay
+        enabled={winterEnabled}
+        theme={theme}
+        animationEnabled={bgAnimationEnabled}
+        showGarland={true}
       />
       <div className="relative z-10 flex min-h-dvh flex-col bg-transparent">
       <Header
@@ -1304,6 +1329,11 @@ function MainApp() {
         hasPendingUpdate={headerNeedsSync}
         bgAnimationEnabled={bgAnimationEnabled}
         onToggleBgAnimation={handleToggleBgAnimation}
+        theme={theme}
+        onChangeTheme={setTheme}
+        winterAvailable={winterAvailable}
+        winterEnabled={winterEnabled}
+        onToggleWinter={setWinterEnabled}
         focusMode={focusMode}
         onToggleFocusMode={toggleFocusMode}
         onOpenAbout={openAbout}
@@ -1329,6 +1359,7 @@ function MainApp() {
             syncId={syncId}
             syncState={syncState}
             bgAnimationEnabled={bgAnimationEnabled}
+            winterEnabled={winterEnabled}
             welcomeOpen={welcomeOpen}
             onNavigatePath={navigateByPath}
             onOpenDiscipline={handleOpenDiscipline}

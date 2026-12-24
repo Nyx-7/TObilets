@@ -161,7 +161,10 @@ export const PhoneConnectModal: React.FC<PhoneConnectModalProps> = ({
           )}
 
           {qrDataUrl ? (
-            <div className="mx-auto inline-flex rounded-2xl border border-white/[0.14] bg-[#FAFAFA] p-3">
+            <div
+              data-theme-keep-light="true"
+              className="mx-auto inline-flex rounded-2xl border border-white/[0.14] bg-[#FAFAFA] p-3"
+            >
               <img
                 src={qrDataUrl}
                 alt="QR-код для входа в Студию с телефона"
