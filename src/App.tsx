@@ -1305,7 +1305,7 @@ function MainApp() {
         enabled={winterEnabled}
         theme={theme}
         animationEnabled={bgAnimationEnabled}
-        showGarland={true}
+        showGarland={activeTab === 'home'}
       />
       <div className="relative z-10 flex min-h-dvh flex-col bg-transparent">
       <Header

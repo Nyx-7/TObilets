@@ -9,137 +9,404 @@ interface SeasonalOverlayProps {
   showGarland?: boolean;
 }
 
-interface Snowflake3D {
+interface SnowflakeCrystal {
   x: number;
   y: number;
-  z: number; // 0.15 (far) .. 1.0 (near)
-  radius: number;
+  z: number; // 0.2 (far) .. 1.0 (near)
+  size: number; // 6..18px on screen
   speedY: number;
   swayAmp: number;
   swaySpeed: number;
   swayPhase: number;
+  rotation: number;
+  rotSpeed: number;
   alpha: number;
-  isWarmTint: boolean;
+  spriteIdx: number;
 }
 
-function buildSnowflakes(width: number, height: number): Snowflake3D[] {
-  const count = width < 768 ? 32 : width < 1440 ? 52 : 68;
-  const flakes: Snowflake3D[] = [];
+interface BulbPoint {
+  x: number;
+  y: number;
+  angle: number; // degrees for teardrop orientation perpendicular to wire
+  color: string;
+  dur: string;
+  delay: string;
+}
+
+const SPRITE_SIZE = 48;
+
+/**
+ * Generates 4 distinct 6-ray crystalline snowflake sprites onto offscreen canvases.
+ */
+function createSnowflakeSprites(isLight: boolean): HTMLCanvasElement[] {
+  const sprites: HTMLCanvasElement[] = [];
+  const primaryStroke = isLight ? '#3B82F6' : '#F8FAFC';
+  const secondaryStroke = isLight ? '#64748B' : '#E2E8F0';
+  const glowColor = isLight ? 'rgba(255, 255, 255, 0.92)' : 'rgba(186, 230, 253, 0.55)';
+  const coreColor = isLight ? '#FFFFFF' : '#FFFFFF';
+
+  for (let variant = 0; variant < 4; variant += 1) {
+    const canvas = document.createElement('canvas');
+    canvas.width = SPRITE_SIZE;
+    canvas.height = SPRITE_SIZE;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) continue;
+
+    const c = SPRITE_SIZE / 2;
+    const armLen = variant === 3 ? 17.5 : 19;
+
+    // Soft icy center glow
+    const glow = ctx.createRadialGradient(c, c, 0, c, c, 15);
+    glow.addColorStop(0, glowColor);
+    glow.addColorStop(0.45, isLight ? 'rgba(186, 230, 253, 0.38)' : 'rgba(186, 230, 253, 0.16)');
+    glow.addColorStop(1, 'rgba(186, 230, 253, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(c, c, 15, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(c, c);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    for (let ray = 0; ray < 6; ray += 1) {
+      ctx.save();
+      ctx.rotate((ray * Math.PI) / 3);
+
+      // Main ray spine
+      ctx.strokeStyle = variant % 2 === 0 ? primaryStroke : secondaryStroke;
+      ctx.lineWidth = isLight ? 1.55 : 1.45;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, -armLen);
+      ctx.stroke();
+
+      // Side crystal branches per variant
+      ctx.strokeStyle = primaryStroke;
+      ctx.lineWidth = isLight ? 1.25 : 1.15;
+
+      if (variant === 0) {
+        // Classic fern crystal (two chevrons)
+        for (const [dist, len] of [
+          [7.5, 4.6],
+          [13, 4.2],
+        ]) {
+          ctx.beginPath();
+          ctx.moveTo(0, -dist);
+          ctx.lineTo(-len, -(dist + len * 0.8));
+          ctx.moveTo(0, -dist);
+          ctx.lineTo(len, -(dist + len * 0.8));
+          ctx.stroke();
+        }
+      } else if (variant === 1) {
+        // Star crystal with crisp inner hexagon tips
+        for (const [dist, len] of [
+          [6.5, 3.8],
+          [11.5, 5.2],
+          [15.5, 2.8],
+        ]) {
+          ctx.beginPath();
+          ctx.moveTo(0, -dist);
+          ctx.lineTo(-len, -(dist + len * 0.65));
+          ctx.moveTo(0, -dist);
+          ctx.lineTo(len, -(dist + len * 0.65));
+          ctx.stroke();
+        }
+      } else if (variant === 2) {
+        // Delicate diamond-tipped crystal
+        ctx.beginPath();
+        ctx.moveTo(0, -9.5);
+        ctx.lineTo(-4.8, -13.5);
+        ctx.moveTo(0, -9.5);
+        ctx.lineTo(4.8, -13.5);
+        ctx.stroke();
+
+        ctx.fillStyle = primaryStroke;
+        ctx.beginPath();
+        ctx.moveTo(0, -19.5);
+        ctx.lineTo(-2.2, -16.8);
+        ctx.lineTo(0, -14.2);
+        ctx.lineTo(2.2, -16.8);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // Minimalist geometric plate crystal
+        ctx.beginPath();
+        ctx.moveTo(-3.4, -7.2);
+        ctx.lineTo(0, -9.2);
+        ctx.lineTo(3.4, -7.2);
+        ctx.moveTo(0, -12.4);
+        ctx.lineTo(-4.1, -15.5);
+        ctx.moveTo(0, -12.4);
+        ctx.lineTo(4.1, -15.5);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    // Crisp white specular core dot
+    ctx.fillStyle = coreColor;
+    ctx.beginPath();
+    ctx.arc(0, 0, isLight ? 2.1 : 1.9, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+    sprites.push(canvas);
+  }
+
+  return sprites;
+}
+
+function buildSnowflakes(width: number, height: number): SnowflakeCrystal[] {
+  const count = width < 768 ? 26 : width < 1440 ? 42 : 55;
+  const flakes: SnowflakeCrystal[] = [];
   for (let i = 0; i < count; i += 1) {
     const z = 0.2 + Math.random() * 0.8;
     flakes.push({
       x: Math.random() * width,
       y: Math.random() * height,
       z,
-      radius: 0.9 + z * 2.1,
-      speedY: 14 + z * 34,
-      swayAmp: 8 + z * 22,
+      size: 6 + z * 12,
+      speedY: 16 + z * 34,
+      swayAmp: 10 + z * 24,
       swaySpeed: 0.45 + Math.random() * 0.75,
       swayPhase: Math.random() * Math.PI * 2,
-      alpha: 0.22 + z * 0.52,
-      isWarmTint: Math.random() < 0.15,
+      rotation: Math.random() * Math.PI * 2,
+      rotSpeed: (Math.random() < 0.5 ? -1 : 1) * (0.18 + Math.random() * 0.36),
+      alpha: 0.46 + z * 0.46,
+      spriteIdx: Math.floor(Math.random() * 4),
     });
   }
   return flakes;
 }
 
-const DARK_BULB_COLORS = ['#FDE68A', '#F8FAFC', '#BAE6FD'];
-const LIGHT_BULB_COLORS = ['#D97706', '#0284C7', '#94A3B8'];
+const DARK_BULB_COLORS = ['#FDE68A', '#FBBF24', '#F8FAFC', '#7DD3FC'];
+const LIGHT_BULB_COLORS = ['#D97706', '#F59E0B', '#0284C7', '#6366F1'];
 
-const MicroGarland: React.FC<{ theme: ThemeMode; animated: boolean }> = ({ theme, animated }) => {
-  const [bulbCount, setBulbCount] = useState<number>(() =>
-    typeof window !== 'undefined' && window.innerWidth < 640 ? 14 : 22,
+function buildEdgePathAndBulbs(
+  points: Array<{ x: number; y: number }>,
+  sagNormal: { x: number; y: number },
+  sagAmount: number,
+  bulbsPerSeg: number,
+  palette: string[],
+  startIndex: number,
+): { path: string; bulbs: BulbPoint[]; nextIndex: number } {
+  let d = '';
+  const bulbs: BulbPoint[] = [];
+  let idx = startIndex;
+
+  for (let s = 0; s < points.length - 1; s += 1) {
+    const p0 = points[s];
+    const p2 = points[s + 1];
+    const cx = (p0.x + p2.x) * 0.5 + sagNormal.x * sagAmount * 2;
+    const cy = (p0.y + p2.y) * 0.5 + sagNormal.y * sagAmount * 2;
+    if (s === 0) {
+      d += `M ${p0.x.toFixed(1)} ${p0.y.toFixed(1)}`;
+    }
+    d += ` Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+
+    for (let b = 0; b < bulbsPerSeg; b += 1) {
+      const t = (b + 0.5) / bulbsPerSeg;
+      const omt = 1 - t;
+      const x = omt * omt * p0.x + 2 * omt * t * cx + t * t * p2.x;
+      const y = omt * omt * p0.y + 2 * omt * t * cy + t * t * p2.y;
+      const baseAngle = Math.atan2(sagNormal.y, sagNormal.x) * (180 / Math.PI) - 90;
+      const phaseOffset = idx * 0.16;
+      bulbs.push({
+        x,
+        y,
+        angle: baseAngle,
+        color: palette[idx % palette.length],
+        dur: `${(2.8 + ((idx * 5) % 9) * 0.2).toFixed(2)}s`,
+        delay: `${(phaseOffset % 3.2).toFixed(2)}s`,
+      });
+      idx += 1;
+    }
+  }
+
+  return { path: d, bulbs, nextIndex: idx };
+}
+
+function makeLinearStops(
+  startX: number,
+  startY: number,
+  endX: number,
+  endY: number,
+  segments: number,
+): Array<{ x: number; y: number }> {
+  const pts: Array<{ x: number; y: number }> = [];
+  for (let i = 0; i <= segments; i += 1) {
+    const t = i / segments;
+    pts.push({
+      x: startX + (endX - startX) * t,
+      y: startY + (endY - startY) * t,
+    });
+  }
+  return pts;
+}
+
+const PerimeterGarland: React.FC<{ theme: ThemeMode; animated: boolean }> = ({
+  theme,
+  animated,
+}) => {
+  const [viewport, setViewport] = useState<{ width: number; height: number }>(() =>
+    typeof window !== 'undefined'
+      ? { width: window.innerWidth, height: window.innerHeight }
+      : { width: 1280, height: 720 },
   );
 
   useEffect(() => {
     const onResize = () => {
-      setBulbCount(window.innerWidth < 640 ? 14 : window.innerWidth < 1200 ? 18 : 22);
+      setViewport({ width: window.innerWidth, height: window.innerHeight });
     };
     onResize();
     window.addEventListener('resize', onResize, { passive: true });
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  const palette = theme === 'light' ? LIGHT_BULB_COLORS : DARK_BULB_COLORS;
-  const wireColor = theme === 'light' ? 'rgba(51, 65, 85, 0.22)' : 'rgba(226, 232, 240, 0.18)';
+  const isLight = theme === 'light';
+  const palette = isLight ? LIGHT_BULB_COLORS : DARK_BULB_COLORS;
+  const wireColor = isLight ? 'rgba(51, 65, 85, 0.28)' : 'rgba(226, 232, 240, 0.22)';
+  const socketColor = isLight ? '#334155' : '#1E293B';
 
-  const bulbs = useMemo(() => {
-    const list: Array<{ x: number; y: number; color: string; dur: string; delay: string }> = [];
-    const width = 1000;
-    const segments = Math.max(2, Math.round(bulbCount / 5));
-    const segWidth = width / segments;
+  const { width, height } = viewport;
+  const isCompact = width < 480;
+  const bulbR = isCompact ? 2.6 : 3.2;
+  const haloR = isCompact ? 13 : 17;
 
-    for (let i = 0; i < bulbCount; i += 1) {
-      const x = ((i + 0.5) / bulbCount) * width;
-      const segPos = (x % segWidth) / segWidth; // 0..1 inside sag arc
-      const y = 3 + Math.sin(segPos * Math.PI) * 15;
-      list.push({
-        x,
-        y,
-        color: palette[i % palette.length],
-        dur: `${(3.1 + ((i * 7) % 10) * 0.24).toFixed(2)}s`,
-        delay: `${(((i * 13) % 17) * 0.22).toFixed(2)}s`,
-      });
-    }
-    return list;
-  }, [bulbCount, palette]);
+  const { paths, bulbs } = useMemo(() => {
+    const padX = isCompact ? 3 : 6;
+    const padY = isCompact ? 3 : 5;
+    const topSegs = isCompact ? 3 : width < 1100 ? 4 : 6;
+    const sideSegs = isCompact ? 3 : height < 800 ? 4 : 5;
+    const topSag = isCompact ? 9 : 14;
+    const bottomSag = isCompact ? 8 : 11;
+    const sideSag = isCompact ? 5 : 8;
+    const topBulbsPerSeg = isCompact ? 3 : 4;
+    const sideBulbsPerSeg = isCompact ? 2 : 3;
 
-  const wirePath = useMemo(() => {
-    const width = 1000;
-    const segments = Math.max(2, Math.round(bulbCount / 5));
-    const segWidth = width / segments;
-    let d = 'M 0 3';
-    for (let s = 0; s < segments; s += 1) {
-      const x1 = s * segWidth + segWidth * 0.5;
-      const x2 = (s + 1) * segWidth;
-      d += ` Q ${x1.toFixed(1)} 33 ${x2.toFixed(1)} 3`;
-    }
-    return d;
-  }, [bulbCount]);
+    const topEdge = buildEdgePathAndBulbs(
+      makeLinearStops(padX, padY, width - padX, padY, topSegs),
+      { x: 0, y: 1 },
+      topSag,
+      topBulbsPerSeg,
+      palette,
+      0,
+    );
+
+    const rightEdge = buildEdgePathAndBulbs(
+      makeLinearStops(width - padX, padY, width - padX, height - padY, sideSegs),
+      { x: -1, y: 0 },
+      sideSag,
+      sideBulbsPerSeg,
+      palette,
+      topEdge.nextIndex,
+    );
+
+    const bottomEdge = buildEdgePathAndBulbs(
+      makeLinearStops(width - padX, height - padY, padX, height - padY, topSegs),
+      { x: 0, y: -1 },
+      bottomSag,
+      topBulbsPerSeg,
+      palette,
+      rightEdge.nextIndex,
+    );
+
+    const leftEdge = buildEdgePathAndBulbs(
+      makeLinearStops(padX, height - padY, padX, padY, sideSegs),
+      { x: 1, y: 0 },
+      sideSag,
+      sideBulbsPerSeg,
+      palette,
+      bottomEdge.nextIndex,
+    );
+
+    return {
+      paths: [topEdge.path, rightEdge.path, bottomEdge.path, leftEdge.path],
+      bulbs: [...topEdge.bulbs, ...rightEdge.bulbs, ...bottomEdge.bulbs, ...leftEdge.bulbs],
+    };
+  }, [width, height, isCompact, palette]);
 
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-x-0 top-0 z-30 h-[28px] overflow-hidden select-none"
+      className="pointer-events-none fixed inset-0 z-30 overflow-hidden select-none"
     >
       <svg
-        viewBox="0 0 1000 28"
-        preserveAspectRatio="none"
-        className="h-full w-full"
+        viewBox={`0 0 ${width} ${height}`}
+        preserveAspectRatio="xMidYMid slice"
+        className="block h-full w-full"
         fill="none"
       >
-        <path d={wirePath} stroke={wireColor} strokeWidth="1" />
-        {bulbs.map((b, idx) => (
-          <g key={idx}>
-            <circle
-              cx={b.x}
-              cy={b.y}
-              r="7.5"
-              fill={b.color}
-              opacity={theme === 'light' ? '0.18' : '0.24'}
-              className={animated ? 'winter-bulb' : undefined}
-              style={
-                {
-                  '--bulb-dur': b.dur,
-                  '--bulb-delay': b.delay,
-                } as React.CSSProperties
-              }
-            />
-            <circle
-              cx={b.x}
-              cy={b.y}
-              r="2.4"
-              fill={b.color}
-              className={animated ? 'winter-bulb' : undefined}
-              style={
-                {
-                  '--bulb-dur': b.dur,
-                  '--bulb-delay': b.delay,
-                } as React.CSSProperties
-              }
-            />
-          </g>
+        <defs>
+          {palette.map((hex, i) => (
+            <radialGradient
+              key={hex}
+              id={`winter-halo-${theme}-${i}`}
+              cx="50%"
+              cy="50%"
+              r="50%"
+            >
+              <stop offset="0%" stopColor={hex} stopOpacity={isLight ? '0.46' : '0.62'} />
+              <stop offset="35%" stopColor={hex} stopOpacity={isLight ? '0.2' : '0.28'} />
+              <stop offset="100%" stopColor={hex} stopOpacity="0" />
+            </radialGradient>
+          ))}
+        </defs>
+
+        {paths.map((d, idx) => (
+          <path key={idx} d={d} stroke={wireColor} strokeWidth="1" strokeLinecap="round" />
         ))}
+
+        {bulbs.map((b, idx) => {
+          const colorIdx = idx % palette.length;
+          const animStyle = {
+            '--bulb-dur': b.dur,
+            '--bulb-delay': b.delay,
+          } as React.CSSProperties;
+
+          return (
+            <g key={idx} transform={`translate(${b.x.toFixed(1)}, ${b.y.toFixed(1)}) rotate(${b.angle.toFixed(1)})`}>
+              {/* Soft multi-stop radial glow halo */}
+              <circle
+                cx="0"
+                cy={bulbR + 1.5}
+                r={haloR}
+                fill={`url(#winter-halo-${theme}-${colorIdx})`}
+                className={animated ? 'winter-bulb' : undefined}
+                style={animStyle}
+              />
+              {/* Tiny socket cap */}
+              <rect
+                x="-1.25"
+                y="-1.2"
+                width="2.5"
+                height="3"
+                rx="0.6"
+                fill={socketColor}
+              />
+              {/* Round/teardrop bulb glass */}
+              <circle
+                cx="0"
+                cy={bulbR + 1.5}
+                r={bulbR}
+                fill={b.color}
+                className={animated ? 'winter-bulb' : undefined}
+                style={animStyle}
+              />
+              {/* Bright white inner highlight core */}
+              <circle
+                cx={-bulbR * 0.22}
+                cy={bulbR + 1.1}
+                r={isCompact ? 1.0 : 1.25}
+                fill="#FFFFFF"
+                opacity="0.92"
+              />
+            </g>
+          );
+        })}
       </svg>
     </div>
   );
@@ -152,12 +419,7 @@ export const SeasonalOverlay: React.FC<SeasonalOverlayProps> = ({
   showGarland = true,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const themeRef = useRef<ThemeMode>(theme);
   const animRef = useRef<boolean>(animationEnabled);
-
-  useEffect(() => {
-    themeRef.current = theme;
-  }, [theme]);
 
   useEffect(() => {
     animRef.current = animationEnabled;
@@ -173,8 +435,9 @@ export const SeasonalOverlay: React.FC<SeasonalOverlayProps> = ({
     const ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) return;
 
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const isLight = theme === 'light';
+    const sprites = createSnowflakeSprites(isLight);
 
     let width = window.innerWidth;
     let height = window.innerHeight;
@@ -200,7 +463,6 @@ export const SeasonalOverlay: React.FC<SeasonalOverlayProps> = ({
 
     const drawFrame = (nowSec: number, dt: number, moving: boolean) => {
       ctx.clearRect(0, 0, width, height);
-      const isLight = themeRef.current === 'light';
 
       if (moving) {
         const lerp = 1 - Math.pow(1 - 0.04, dt * 60);
@@ -211,51 +473,32 @@ export const SeasonalOverlay: React.FC<SeasonalOverlayProps> = ({
         const f = flakes[i];
         if (moving) {
           f.y += f.speedY * dt;
-          f.x += (Math.sin(nowSec * f.swaySpeed + f.swayPhase) * f.swayAmp + mouseWind * f.z * 26) * dt;
+          f.x +=
+            (Math.sin(nowSec * f.swaySpeed + f.swayPhase) * f.swayAmp +
+              mouseWind * f.z * 28) *
+            dt;
+          f.rotation += f.rotSpeed * dt;
 
-          if (f.y > height + 8) {
-            f.y = -8;
+          if (f.y > height + f.size) {
+            f.y = -f.size;
             f.x = Math.random() * width;
           }
-          if (f.x > width + 10) f.x = -10;
-          else if (f.x < -10) f.x = width + 10;
+          if (f.x > width + f.size) f.x = -f.size;
+          else if (f.x < -f.size) f.x = width + f.size;
         }
 
-        const r = f.radius;
-        if (isLight) {
-          // Soft icy pearl-slate flakes visible against alabaster sky
-          ctx.fillStyle = f.isWarmTint
-            ? `rgba(148, 163, 184, ${(f.alpha * 0.56).toFixed(3)})`
-            : `rgba(100, 116, 139, ${(f.alpha * 0.44).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(f.x, f.y, r * 1.15, 0, Math.PI * 2);
-          ctx.fill();
+        const sprite = sprites[f.spriteIdx];
+        if (!sprite) continue;
 
-          ctx.fillStyle = `rgba(255, 255, 255, ${(f.alpha * 0.85).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(f.x, f.y, Math.max(0.6, r * 0.52), 0, Math.PI * 2);
-          ctx.fill();
-        } else {
-          // Soft silver-white flakes with delicate cool bokeh halo in dark space
-          if (f.z > 0.62) {
-            const grad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, r * 2.2);
-            grad.addColorStop(0, `rgba(248, 250, 252, ${(f.alpha * 0.88).toFixed(3)})`);
-            grad.addColorStop(0.45, `rgba(186, 230, 253, ${(f.alpha * 0.25).toFixed(3)})`);
-            grad.addColorStop(1, 'rgba(186, 230, 253, 0)');
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.arc(f.x, f.y, r * 2.2, 0, Math.PI * 2);
-            ctx.fill();
-          } else {
-            ctx.fillStyle = f.isWarmTint
-              ? `rgba(254, 243, 199, ${(f.alpha * 0.72).toFixed(3)})`
-              : `rgba(241, 245, 249, ${(f.alpha * 0.75).toFixed(3)})`;
-            ctx.beginPath();
-            ctx.arc(f.x, f.y, r, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
+        ctx.save();
+        ctx.translate(f.x, f.y);
+        ctx.rotate(f.rotation);
+        ctx.globalAlpha = isLight ? f.alpha * 0.88 : f.alpha;
+        const half = f.size * 0.5;
+        ctx.drawImage(sprite, -half, -half, f.size, f.size);
+        ctx.restore();
       }
+      ctx.globalAlpha = 1;
     };
 
     const tick = (now: number) => {
@@ -266,7 +509,7 @@ export const SeasonalOverlay: React.FC<SeasonalOverlayProps> = ({
       const rawDt = (now - lastTime) * 0.001;
       lastTime = now;
       const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
-      const moving = animRef.current && !prefersReduced;
+      const moving = animRef.current;
       drawFrame(now * 0.001, dt, moving);
       if (moving) {
         rafId = window.requestAnimationFrame(tick);
@@ -276,7 +519,7 @@ export const SeasonalOverlay: React.FC<SeasonalOverlayProps> = ({
     };
 
     const onPointerMove = (e: PointerEvent) => {
-      if (!finePointer.matches || !animRef.current || prefersReduced) return;
+      if (!finePointer.matches || !animRef.current) return;
       mouseWindTarget = (e.clientX / width - 0.5) * 1.4;
     };
 
@@ -290,7 +533,7 @@ export const SeasonalOverlay: React.FC<SeasonalOverlayProps> = ({
       if (hidden && rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
-      } else if (!hidden && animRef.current && !prefersReduced && !rafId) {
+      } else if (!hidden && animRef.current && !rafId) {
         lastTime = performance.now();
         rafId = window.requestAnimationFrame(tick);
       }
@@ -298,7 +541,7 @@ export const SeasonalOverlay: React.FC<SeasonalOverlayProps> = ({
 
     resize();
     drawFrame(performance.now() * 0.001, 0.016, false);
-    if (!hidden && animRef.current && !prefersReduced) {
+    if (!hidden && animRef.current) {
       lastTime = performance.now();
       rafId = window.requestAnimationFrame(tick);
     }
@@ -321,7 +564,7 @@ export const SeasonalOverlay: React.FC<SeasonalOverlayProps> = ({
 
   return (
     <>
-      {shouldShowGarland && <MicroGarland theme={theme} animated={animationEnabled} />}
+      {shouldShowGarland && <PerimeterGarland theme={theme} animated={animationEnabled} />}
       {showSnow && (
         <canvas
           ref={canvasRef}

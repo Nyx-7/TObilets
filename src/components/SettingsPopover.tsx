@@ -303,8 +303,8 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
             onClick={() => onChangeTheme('dark')}
             className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
               theme === 'dark'
-                ? 'bg-white/[0.13] text-[#FAFAFA] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
-                : 'text-[#A1A1AA] hover:text-[#FAFAFA]'
+                ? 'bg-[#FAFAFA] text-[#09090B] shadow-sm'
+                : 'text-[#A1A1AA] hover:bg-white/[0.05] hover:text-[#FAFAFA]'
             }`}
           >
             <Moon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -317,8 +317,8 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
             onClick={() => onChangeTheme('light')}
             className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
               theme === 'light'
-                ? 'bg-white/[0.13] text-[#FAFAFA] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
-                : 'text-[#A1A1AA] hover:text-[#FAFAFA]'
+                ? 'bg-[#FAFAFA] text-[#09090B] shadow-sm'
+                : 'text-[#A1A1AA] hover:bg-white/[0.05] hover:text-[#FAFAFA]'
             }`}
           >
             <Sun className="h-3.5 w-3.5" aria-hidden="true" />
@@ -360,7 +360,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
             <span>Анимация фона</span>
           </div>
           <p className="mt-0.5 text-[11px] text-[#71717A]">
-            Работает независимо от настроек системы
+            Движение звёзд, мерцание и зимние эффекты
           </p>
         </div>
         <ToggleSwitch

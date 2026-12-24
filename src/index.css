@@ -347,37 +347,6 @@ body,
   transform: translate3d(12px, 0, 0) scale(0.86);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .animate-backdrop-in,
-  .animate-surface-in,
-  .animate-sheet-up,
-  .animate-page-in,
-  .animate-footer-in,
-  .route-fade-in {
-    animation: surface-fade-in 120ms linear both;
-  }
-
-  .route-fade-out {
-    transition-duration: 0.01ms !important;
-  }
-
-  .accordion-panel,
-  .dock-slot {
-    transition-duration: 0.01ms !important;
-  }
-
-  .obs-surface,
-  .status-toggle-btn,
-  .status-tick-path,
-  .spotlight-card::before,
-  .spotlight-card::after {
-    transition-duration: 0.01ms !important;
-  }
-
-  .status-toggle-btn:active {
-    transform: none;
-  }
-}
 
 .text-balance {
   text-wrap: balance;
@@ -1057,40 +1026,17 @@ body,
 
 @keyframes winter-bulb-glow {
   0%, 100% {
-    opacity: 0.62;
+    opacity: 0.56;
     transform: scale(0.92);
   }
   50% {
     opacity: 1;
-    transform: scale(1.08);
+    transform: scale(1.1);
   }
 }
 
 .winter-bulb {
   transform-box: fill-box;
   transform-origin: center;
-  animation: winter-bulb-glow var(--bulb-dur, 3.6s) ease-in-out var(--bulb-delay, 0s) infinite;
+  animation: winter-bulb-glow var(--bulb-dur, 3.2s) ease-in-out var(--bulb-delay, 0s) infinite;
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-studio-fade-in,
-  .animate-studio-block-in,
-  .animate-studio-toast-in {
-    animation: surface-fade-in 120ms linear both;
-  }
-
-  .animate-studio-toast-progress,
-  .animate-studio-check-pop,
-  .tour-col-1,
-  .tour-col-2,
-  .tour-col-3,
-  .tour-float-pill,
-  .tour-slide-up-loop,
-  .tour-drag-card,
-  .tour-append-block,
-  .tour-replace-old,
-  .winter-bulb {
-    animation: none;
-  }
-}
-
