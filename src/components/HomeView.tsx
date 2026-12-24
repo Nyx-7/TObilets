@@ -65,29 +65,30 @@ export const HomeView: React.FC<HomeViewProps> = ({
   return (
     <div className="flex w-full flex-1 flex-col justify-between">
       {/* Centered cinematic single-screen menu sized to fit 100dvh on mobile without scroll */}
-      <div className="flex flex-1 flex-col items-center justify-center px-4 py-5 sm:px-6 sm:py-12 lg:py-16">
+      <div className="flex flex-1 flex-col items-center px-4 sm:px-6">
+        <div className="min-h-[16px] flex-[0.65] sm:flex-1" aria-hidden="true" />
         <div className="mx-auto w-full max-w-[680px] text-center">
           <p className="font-mono text-[11px] font-medium tracking-[0.22em] text-[#71717A] uppercase">
             Учебная база знаний
           </p>
 
-          <h1 className="font-display mt-2.5 text-[30px] leading-[1.08] font-semibold tracking-[-0.03em] text-[#FAFAFA] sm:mt-4 sm:text-5xl lg:text-6xl text-balance">
+          <h1 className="font-display mt-3 text-[32px] leading-[1.12] font-semibold tracking-[-0.03em] text-[#FAFAFA] sm:mt-4 sm:text-5xl lg:text-6xl text-balance">
             Конспекты и знания в одном месте
           </h1>
 
-          <p className="mx-auto mt-2.5 max-w-md text-[13px] leading-relaxed text-[#A1A1AA] sm:mt-4 sm:text-base">
+          <p className="mx-auto mt-3.5 max-w-md text-[14px] leading-relaxed text-[#A1A1AA] sm:mt-4 sm:text-base">
             Структурированная теория, практики и подготовка к экзаменам с синхронизацией и
             офлайн-доступом.
           </p>
 
           {/* Interactive glass global search trigger */}
-          <div className="mx-auto mt-5 max-w-lg sm:mt-8">
+          <div className="mx-auto mt-7 max-w-lg sm:mt-8">
             <button
               ref={searchBtnRef}
               type="button"
               onClick={() => onOpenSearch(searchBtnRef.current)}
               aria-label="Поиск по темам, терминам и билетам (Ctrl+K)"
-              className="group flex h-11 w-full items-center justify-between gap-3 rounded-xl border border-white/[0.11] bg-white/[0.04] px-3.5 text-[13px] text-[#A1A1AA] backdrop-blur-md transition-colors hover:border-white/[0.20] hover:bg-white/[0.07] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.99] sm:h-12 sm:px-4 sm:text-sm"
+              className="group flex h-12 w-full items-center justify-between gap-3 rounded-xl border border-white/[0.11] bg-white/[0.04] px-4 text-sm text-[#A1A1AA] backdrop-blur-md transition-colors hover:border-white/[0.20] hover:bg-white/[0.07] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.99]"
             >
               <span className="inline-flex min-w-0 items-center gap-2.5 sm:gap-3">
                 <Search
@@ -103,11 +104,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
 
           {/* Two clean action buttons: side-by-side in 1 row on mobile */}
-          <div className="mt-4 grid grid-cols-2 items-center justify-center gap-2.5 sm:mt-5 sm:flex sm:flex-row sm:gap-3">
+          <div className="mt-4 grid grid-cols-2 items-center justify-center gap-3 sm:mt-5 sm:flex sm:flex-row sm:gap-3">
             <button
               type="button"
               onClick={onOpenCatalog}
-              className="group inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#FAFAFA] px-3 py-2.5 text-[13px] font-medium text-[#09090B] transition-colors hover:bg-[#E4E4E7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 active:scale-[0.98] sm:w-auto sm:px-5 sm:text-sm"
+              className="group inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-lg bg-[#FAFAFA] px-3 py-2.5 text-[13px] font-medium text-[#09090B] transition-colors hover:bg-[#E4E4E7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 active:scale-[0.98] sm:w-auto sm:px-5 sm:text-sm"
             >
               <BookshelfIcon className="h-4 w-4 shrink-0" aria-hidden={true} />
               <span className="truncate">Дисциплины</span>
@@ -117,7 +118,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigatePath(lastStudyRoute)}
-                className="group inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.05] px-3 py-2.5 text-[13px] font-medium text-[#FAFAFA] backdrop-blur-md transition-colors hover:border-white/[0.22] hover:bg-white/[0.10] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] sm:w-auto sm:gap-2 sm:px-5 sm:text-sm"
+                className="group inline-flex min-h-[46px] w-full items-center justify-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.05] px-3 py-2.5 text-[13px] font-medium text-[#FAFAFA] backdrop-blur-md transition-colors hover:border-white/[0.22] hover:bg-white/[0.10] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] sm:w-auto sm:gap-2 sm:px-5 sm:text-sm"
               >
                 <span className="truncate">Продолжить</span>
                 <ArrowRight
@@ -131,7 +132,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 onClick={() =>
                   onOpenDiscipline(defaultDiscipline.id, getDisciplineDefaultSection(defaultDiscipline))
                 }
-                className="group inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.05] px-3 py-2.5 text-[13px] font-medium text-[#FAFAFA] backdrop-blur-md transition-colors hover:border-white/[0.22] hover:bg-white/[0.10] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] sm:w-auto sm:gap-2 sm:px-5 sm:text-sm"
+                className="group inline-flex min-h-[46px] w-full items-center justify-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.05] px-3 py-2.5 text-[13px] font-medium text-[#FAFAFA] backdrop-blur-md transition-colors hover:border-white/[0.22] hover:bg-white/[0.10] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] sm:w-auto sm:gap-2 sm:px-5 sm:text-sm"
               >
                 <span className="truncate">{defaultDiscipline.code}</span>
                 <ArrowRight
@@ -144,7 +145,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
           {/* Subtle recent history capsule (1 item on mobile, up to 2 on sm+) */}
           {visibleRecent.length > 0 && (
-            <div className="mt-4 flex justify-center sm:mt-7">
+            <div className="mt-6 flex justify-center sm:mt-7">
               <div className="inline-flex max-w-full flex-nowrap items-center justify-center gap-x-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3.5 py-1.5 text-xs text-[#A1A1AA] backdrop-blur-md sm:flex-wrap sm:gap-y-1.5">
                 <span className="shrink-0 text-[#71717A]">Недавнее:</span>
                 {visibleRecent.map((item, idx) => (
@@ -177,7 +178,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
           {/* Subtle dismissible PWA install capsule */}
           {showInstallHint && (
-            <div className="mt-3 flex justify-center sm:mt-4">
+            <div className="mt-3.5 flex justify-center sm:mt-4">
               <div className="inline-flex max-w-full items-center gap-1 rounded-full border border-white/[0.10] bg-white/[0.035] p-1 pl-3 text-xs text-[#D4D4D8] backdrop-blur-md">
                 <button
                   type="button"
@@ -214,6 +215,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </div>
           )}
         </div>
+        <div className="min-h-[20px] flex-[1.15] sm:flex-1" aria-hidden="true" />
       </div>
 
       <Footer

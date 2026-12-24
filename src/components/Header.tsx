@@ -321,7 +321,13 @@ export const Header: React.FC<HeaderProps> = ({
         </header>
 
         {/* Mobile compact top strip (< md) */}
-        <header className="sticky top-0 z-40 grid h-[52px] w-full grid-cols-[1fr_auto_1fr] items-center border-b border-white/[0.08] bg-[#07070A]/82 px-3 backdrop-blur-xl md:hidden">
+        <header
+          className={`sticky top-0 z-40 grid h-[52px] w-full grid-cols-[1fr_auto_1fr] items-center px-3 md:hidden ${
+            activeTab === 'home'
+              ? 'border-b border-transparent bg-transparent'
+              : 'border-b border-white/[0.08] bg-[#07070A]/45 backdrop-blur-md'
+          }`}
+        >
           <div className="flex items-center justify-start">
             <button
               ref={mobileSearchBtnRef}
@@ -351,7 +357,7 @@ export const Header: React.FC<HeaderProps> = ({
   }
 
   return (
-    <header className="sticky top-0 z-40 h-[52px] w-full border-b border-white/[0.08] bg-[#07070A]/84 backdrop-blur-xl md:h-[56px]">
+    <header className="sticky top-0 z-40 h-[52px] w-full border-b border-white/[0.08] bg-[#07070A]/45 backdrop-blur-md md:h-[56px]">
       <div className="flex h-full w-full items-center justify-between gap-2 px-3 sm:px-5 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-4 lg:px-6 xl:px-8">
         {/* Left: STUDIUM | Disciplines · Code */}
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">

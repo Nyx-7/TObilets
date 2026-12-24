@@ -58,78 +58,79 @@ export const Footer: React.FC<FooterProps> = ({
         ? 'Синхронизация активна'
         : 'Онлайн · готово к офлайну';
 
-  const mobileSyncLabel = !isOnline ? (
-    <span>Офлайн</span>
-  ) : syncState === 'error' ? (
-    <span>Ошибка</span>
-  ) : !isInstalled ? (
-    <>
-      <span className="min-[410px]:hidden">Синхр.</span>
-      <span className="hidden min-[410px]:inline">Синхронизация</span>
-    </>
-  ) : (
-    <span>Синхронизация</span>
-  );
+  const mobileSyncText = !isOnline
+    ? 'Офлайн'
+    : syncState === 'error'
+      ? 'Ошибка'
+      : 'Синхронизация';
 
   return (
     <footer
-      className={`relative mt-auto w-full bg-[#07070B]/45 backdrop-blur-sm ${
+      className={`relative mt-auto w-full bg-transparent ${
         bgAnimationEnabled ? 'animate-footer-in' : ''
       }`}
     >
       {/* Subtle architectural gradient hairline */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/[0.12] to-transparent"
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/[0.08] to-transparent"
       />
 
-      {/* Mobile (< sm): full-width minimal single row */}
-      <div className="flex items-center justify-between gap-2 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-[11px] sm:hidden">
-        <span className="min-w-0 truncate text-[#71717A]">
-          © {APP_YEAR} <span className="text-[#A1A1AA]">{APP_AUTHOR}</span>
-        </span>
-
-        <div className="flex shrink-0 items-center gap-3 text-[#A1A1AA]">
+      {/* Mobile (< sm): evenly distributed two-tier minimal full-width footer */}
+      <div className="flex flex-col items-center gap-2.5 px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:hidden">
+        <div
+          className={`flex w-full max-w-[400px] items-center text-[11px] text-[#A1A1AA] min-[390px]:text-xs ${
+            isInstalled ? 'justify-center gap-5' : 'justify-between gap-2'
+          }`}
+        >
           <button
             type="button"
             onClick={onOpenAbout}
-            className="whitespace-nowrap transition-colors hover:text-[#FAFAFA]"
+            className="inline-flex min-h-[28px] shrink-0 items-center whitespace-nowrap transition-colors hover:text-[#FAFAFA] active:scale-[0.97]"
           >
             О платформе
           </button>
+
+          <span aria-hidden="true" className="h-3 w-px shrink-0 bg-white/[0.12]" />
 
           <button
             type="button"
             onClick={onOpenSync}
             title={desktopStatusText}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap text-[#D4D4D8] transition-colors hover:text-[#FAFAFA]"
+            className="inline-flex min-h-[28px] shrink-0 items-center gap-1.5 whitespace-nowrap text-[#D4D4D8] transition-colors hover:text-[#FAFAFA] active:scale-[0.97]"
           >
             <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotClass}`} aria-hidden="true" />
-            {mobileSyncLabel}
+            <span>{mobileSyncText}</span>
           </button>
 
           {!isInstalled && (
-            <button
-              type="button"
-              onClick={() => void triggerInstall(true)}
-              aria-label="Установить приложение"
-              className="inline-flex items-center gap-1 whitespace-nowrap text-[#FAFAFA] transition-colors hover:text-white active:scale-[0.97]"
-            >
-              <Download className="h-[13px] w-[13px] shrink-0" aria-hidden="true" />
-              <span className="hidden min-[410px]:inline">Установить</span>
-            </button>
+            <>
+              <span aria-hidden="true" className="h-3 w-px shrink-0 bg-white/[0.12]" />
+              <button
+                type="button"
+                onClick={() => void triggerInstall(true)}
+                className="inline-flex min-h-[28px] shrink-0 items-center gap-1 whitespace-nowrap text-[#FAFAFA] transition-colors hover:text-white active:scale-[0.97]"
+              >
+                <Download className="h-[13px] w-[13px] shrink-0" aria-hidden="true" />
+                <span>Установить</span>
+              </button>
+            </>
           )}
         </div>
+
+        <p className="text-center text-[11px] tracking-[0.01em] text-[#71717A]">
+          © {APP_YEAR} <span className="text-[#A1A1AA]">{APP_NAME}</span> · {APP_AUTHOR}
+        </p>
       </div>
 
-      {/* Desktop (sm+): clean single-line composition */}
+      {/* Desktop (sm+): clean single-line composition with even spacing */}
       <div className="mx-auto hidden w-full items-center justify-between gap-4 px-6 py-3.5 text-xs sm:flex lg:px-8 xl:px-10">
         <span className="min-w-0 truncate text-[#71717A]">
           © {APP_YEAR} <span className="font-medium text-[#D4D4D8]">{APP_NAME}</span> ·{' '}
           <span className="text-[#A1A1AA]">{APP_AUTHOR}</span>
         </span>
 
-        <div className="flex shrink-0 items-center gap-x-5 text-xs">
+        <div className="flex shrink-0 items-center gap-x-4 text-xs lg:gap-x-6">
           <button
             type="button"
             onClick={onOpenAbout}
