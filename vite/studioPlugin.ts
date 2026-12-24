@@ -1038,6 +1038,43 @@ export function createStudioPlugin(options: StudioPluginOptions): Plugin {
             return sendJson(res, 200, result);
           }
 
+          // 5b. DELETE /__studio_api/disciplines/:id
+          if (method === 'DELETE' && discMatch) {
+            const disciplineId = decodeURIComponent(discMatch[1]);
+            const loc = getDisciplineLocation(disciplineId);
+            const removeImages = urlObj.searchParams.get('removeImages') !== '0';
+
+            // Refuse to follow symlinks outside allowed roots
+            if (fs.lstatSync(loc.targetPath).isSymbolicLink()) {
+              throw new HttpError(403, 'Удаление символических ссылок запрещено.');
+            }
+
+            const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+            const backupFolderName = `${stamp}_${disciplineId}`;
+            const backupTargetDir = resolveSafeChild(backupsDir, 'deleted-disciplines', backupFolderName);
+            fs.mkdirSync(backupTargetDir, {recursive: true});
+
+            if (loc.format === 'folder') {
+              fs.cpSync(loc.targetPath, path.join(backupTargetDir, 'data'), {recursive: true});
+              fs.rmSync(loc.targetPath, {recursive: true, force: true});
+            } else {
+              fs.copyFileSync(loc.targetPath, path.join(backupTargetDir, `${disciplineId}.json`));
+              fs.unlinkSync(loc.targetPath);
+            }
+
+            if (removeImages) {
+              const discImagesDir = resolveSafeChild(imagesDir, disciplineId);
+              if (fs.existsSync(discImagesDir) && !fs.lstatSync(discImagesDir).isSymbolicLink()) {
+                fs.cpSync(discImagesDir, path.join(backupTargetDir, 'images'), {recursive: true});
+                fs.rmSync(discImagesDir, {recursive: true, force: true});
+              }
+            }
+
+            const relBackupDir = path.relative(rootDir, backupTargetDir).replace(/\\/g, '/');
+            invalidateDisciplineModules(server, disciplineId, true);
+            return sendJson(res, 200, {ok: true, backupDir: relBackupDir});
+          }
+
           // 6. PUT /__studio_api/disciplines/:id/meta
           const metaMatch = /^\/__studio_api\/disciplines\/([^/]+)\/meta$/.exec(pathname);
           if (method === 'PUT' && metaMatch) {

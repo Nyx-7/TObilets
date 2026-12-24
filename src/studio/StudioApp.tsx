@@ -98,6 +98,20 @@ function clearDraft(discId: string, itemId: string): void {
   }
 }
 
+function clearDisciplineDrafts(discId: string): void {
+  try {
+    const prefix = `studium_studio_draft_${discId}_`;
+    const toRemove: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      if (key && key.startsWith(prefix)) toRemove.push(key);
+    }
+    for (const key of toRemove) window.localStorage.removeItem(key);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function deepClone<T>(val: T): T {
   return JSON.parse(JSON.stringify(val)) as T;
 }
@@ -186,6 +200,11 @@ export default function StudioApp() {
   const [gitOpen, setGitOpen] = useState(false);
   const [gitStatus, setGitStatus] = useState<StudioGitStatus | null>(null);
   const [pullingBanner, setPullingBanner] = useState(false);
+
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteRemoveImages, setDeleteRemoveImages] = useState(true);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deletingDiscipline, setDeletingDiscipline] = useState(false);
 
   const toastTimerRef = useRef<number | null>(null);
   const showToast = useCallback((type: 'ok' | 'error', text: string) => {
@@ -652,6 +671,59 @@ export default function StudioApp() {
     showToast('ok', `Дисциплина ${payload.code} создана.`);
   };
 
+  const openDeleteDisciplineModal = () => {
+    if (!activeDisciplineId) return;
+    setDeleteRemoveImages(true);
+    setDeleteConfirmText('');
+    setDeleteModalOpen(true);
+  };
+
+  const activeDisciplineSummary = useMemo(
+    () => disciplines.find((d) => d.id === activeDisciplineId) ?? null,
+    [disciplines, activeDisciplineId],
+  );
+
+  const activeDisciplineTotalItems = useMemo(() => {
+    if (!activeDisciplineSummary) return 0;
+    const s = activeDisciplineSummary.stats;
+    return s.topics + s.lectures + s.practices + s.labs + s.questions;
+  }, [activeDisciplineSummary]);
+
+  const handleConfirmDeleteDiscipline = async () => {
+    if (!activeDisciplineId) return;
+    const targetId = activeDisciplineId;
+    const targetLabel = activeDisciplineSummary?.shortTitle ?? targetId;
+    setDeletingDiscipline(true);
+    try {
+      await studioApi.deleteDiscipline(targetId, deleteRemoveImages);
+      clearDisciplineDrafts(targetId);
+      setDeleteModalOpen(false);
+      setDeleteConfirmText('');
+
+      const remaining = await studioApi.listDisciplines();
+      setDisciplines(remaining);
+      const nextId = remaining[0]?.id ?? null;
+      setActiveDisciplineId(nextId);
+      setActiveTab('themes');
+      if (!nextId) {
+        setDisciplineFull(null);
+        setSelectedTopicId(null);
+        setTopicDraft(null);
+        setSelectedQuestionId(null);
+        setQuestionsDraft([]);
+        setMetaForm(null);
+        setTopicDirty(false);
+        setQuestionsDirty(false);
+        setMetaDirty(false);
+      }
+      showToast('ok', `Дисциплина «${targetLabel}» удалена (копия в .studio-backups).`);
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Не удалось удалить дисциплину.');
+    } finally {
+      setDeletingDiscipline(false);
+    }
+  };
+
   const handleImportApply = (result: ImportResult, mode: 'replace' | 'append') => {
     if (activeTab === 'tickets' && selectedQuestion) {
       updateSelectedQuestion((q) => ({
@@ -1004,6 +1076,7 @@ export default function StudioApp() {
               setActiveDisciplineId(id);
             }}
             onCreateDiscipline={handleCreateDiscipline}
+            onRequestDeleteDiscipline={openDeleteDisciplineModal}
             activeTab={activeTab}
             onTabChange={(tab) => {
               setActiveTab(tab);
@@ -1190,6 +1263,35 @@ export default function StudioApp() {
                     />
                   </div>
                 </div>
+
+                {activeDisciplineSummary && (
+                  <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#F87171]/25 bg-[#F87171]/[0.04] p-4">
+                    <div className="min-w-0 space-y-0.5">
+                      <h3 className="text-xs font-semibold text-[#FECACA]">
+                        Удаление дисциплины
+                      </h3>
+                      <p className="text-[11px] leading-relaxed text-[#A1A1AA]">
+                        Переместит {activeDisciplineSummary.format === 'folder' ? 'папку' : 'файл'}{' '}
+                        <code className="rounded bg-white/[0.06] px-1 font-mono text-[#E4E4E7]">
+                          {activeDisciplineSummary.id}
+                        </code>{' '}
+                        в резервную копию{' '}
+                        <code className="rounded bg-white/[0.06] px-1 font-mono text-[#E4E4E7]">
+                          .studio-backups/deleted-disciplines/
+                        </code>
+                        .
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={openDeleteDisciplineModal}
+                      className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg border border-[#F87171]/40 bg-[#F87171]/12 px-3 text-xs font-medium text-[#FCA5A5] transition-colors hover:bg-[#F87171]/22"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Удалить дисциплину</span>
+                    </button>
+                  </div>
+                )}
               </div>
             ) : activeTab === 'tickets' ? (
               selectedQuestion && activeDisciplineId ? (
@@ -1650,6 +1752,101 @@ export default function StudioApp() {
           }
         }}
       />
+
+      {deleteModalOpen && activeDisciplineSummary && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="studio-delete-disc-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !deletingDiscipline) {
+              setDeleteModalOpen(false);
+            }
+          }}
+        >
+          <div className="w-full max-w-md space-y-4 rounded-2xl border border-white/[0.14] bg-[#0B0B10] p-5 shadow-2xl">
+            <div className="space-y-1">
+              <h3
+                id="studio-delete-disc-title"
+                className="font-display text-base font-semibold text-[#FAFAFA]"
+              >
+                Удалить дисциплину?
+              </h3>
+              <p className="text-xs leading-relaxed text-[#A1A1AA]">
+                <span className="font-medium text-[#FAFAFA]">
+                  {activeDisciplineSummary.code} - {activeDisciplineSummary.title}
+                </span>{' '}
+                (<span className="font-mono">{activeDisciplineSummary.id}</span>,{' '}
+                {activeDisciplineSummary.format === 'folder' ? 'папка' : 'json'}).
+                Перед удалением копия сохранится в{' '}
+                <code className="font-mono text-[#D4D4D8]">.studio-backups/deleted-disciplines/</code>.
+              </p>
+            </div>
+
+            {activeDisciplineTotalItems > 0 && (
+              <div className="space-y-1.5">
+                <label className="block text-[11px] text-[#A1A1AA]">
+                  В дисциплине есть материалы ({activeDisciplineTotalItems}). Для подтверждения введите{' '}
+                  <code className="rounded bg-white/[0.08] px-1 font-mono text-[#FAFAFA]">
+                    {activeDisciplineSummary.id}
+                  </code>
+                  :
+                </label>
+                <input
+                  type="text"
+                  autoFocus
+                  value={deleteConfirmText}
+                  onChange={(e) => setDeleteConfirmText(e.target.value)}
+                  placeholder={activeDisciplineSummary.id}
+                  className="min-h-[40px] w-full rounded-xl border border-white/[0.14] bg-[#07070A] px-3 font-mono text-xs text-[#FAFAFA] outline-none focus:border-[#F87171]/60"
+                />
+              </div>
+            )}
+
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 text-xs text-[#D4D4D8]">
+              <input
+                type="checkbox"
+                checked={deleteRemoveImages}
+                onChange={(e) => setDeleteRemoveImages(e.target.checked)}
+                className="h-4 w-4 rounded accent-[#F87171]"
+              />
+              <span>
+                Также удалить папку картинок{' '}
+                <code className="font-mono text-[#FAFAFA]">/images/{activeDisciplineSummary.id}/</code>
+              </span>
+            </label>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={deletingDiscipline}
+                onClick={() => setDeleteModalOpen(false)}
+                className="min-h-[38px] rounded-xl border border-white/[0.12] bg-white/[0.04] px-3.5 text-xs font-medium text-[#E4E4E7] transition-colors hover:bg-white/[0.09] disabled:opacity-45"
+              >
+                Отмена
+              </button>
+              <button
+                type="button"
+                disabled={
+                  deletingDiscipline ||
+                  (activeDisciplineTotalItems > 0 &&
+                    deleteConfirmText.trim().toLowerCase() !== activeDisciplineSummary.id.toLowerCase())
+                }
+                onClick={() => void handleConfirmDeleteDiscipline()}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#F87171]/45 bg-[#EF4444]/85 px-4 text-xs font-semibold text-white transition-colors hover:bg-[#DC2626] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {deletingDiscipline ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{deletingDiscipline ? 'Удаление...' : 'Удалить'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -169,6 +169,16 @@ export const studioApi = {
     return requestJson<StudioDisciplineFull>(`/__studio_api/disciplines/${encodeURIComponent(id)}`);
   },
 
+  deleteDiscipline(
+    id: string,
+    removeImages = true,
+  ): Promise<{ ok: boolean; backupDir: string | null }> {
+    return requestJson<{ ok: boolean; backupDir: string | null }>(
+      `/__studio_api/disciplines/${encodeURIComponent(id)}?removeImages=${removeImages ? '1' : '0'}`,
+      { method: 'DELETE' },
+    );
+  },
+
   updateMeta(
     id: string,
     payload: {

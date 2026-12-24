@@ -10,6 +10,7 @@ import {
   RotateCcw,
   Search,
   Settings,
+  Trash2,
   X,
 } from 'lucide-react';
 import type { ExamQuestion, ExamTopic } from '../types/exam';
@@ -29,6 +30,7 @@ interface StudioSidebarProps {
     direction: string;
     description: string;
   }) => Promise<void>;
+  onRequestDeleteDiscipline: () => void;
   activeTab: StudioSectionTab;
   onTabChange: (tab: StudioSectionTab) => void;
   topics: ExamTopic[];
@@ -70,6 +72,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
   activeDisciplineId,
   onSelectDiscipline,
   onCreateDiscipline,
+  onRequestDeleteDiscipline,
   activeTab,
   onTabChange,
   topics,
@@ -169,14 +172,27 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
           <label className="font-mono text-[10px] font-medium tracking-wider text-[#71717A] uppercase">
             Дисциплина
           </label>
-          <button
-            type="button"
-            onClick={() => setCreatingDisc((v) => !v)}
-            className="inline-flex min-h-[28px] items-center gap-1 rounded-md border border-white/[0.10] bg-white/[0.04] px-2 text-[11px] font-medium text-[#E4E4E7] transition-colors hover:border-white/[0.22] hover:bg-white/[0.09]"
-          >
-            {creatingDisc ? <X className="h-3 w-3" aria-hidden="true" /> : <FolderPlus className="h-3 w-3" aria-hidden="true" />}
-            <span>{creatingDisc ? 'Закрыть' : 'Новая'}</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            {activeDisciplineId && (
+              <button
+                type="button"
+                onClick={onRequestDeleteDiscipline}
+                title="Удалить выбранную дисциплину"
+                aria-label="Удалить выбранную дисциплину"
+                className="inline-flex h-[28px] w-[28px] items-center justify-center rounded-md border border-white/[0.10] bg-white/[0.03] text-[#A1A1AA] transition-colors hover:border-[#F87171]/40 hover:bg-[#F87171]/12 hover:text-[#FCA5A5]"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setCreatingDisc((v) => !v)}
+              className="inline-flex min-h-[28px] items-center gap-1 rounded-md border border-white/[0.10] bg-white/[0.04] px-2 text-[11px] font-medium text-[#E4E4E7] transition-colors hover:border-white/[0.22] hover:bg-white/[0.09]"
+            >
+              {creatingDisc ? <X className="h-3 w-3" aria-hidden="true" /> : <FolderPlus className="h-3 w-3" aria-hidden="true" />}
+              <span>{creatingDisc ? 'Закрыть' : 'Новая'}</span>
+            </button>
+          </div>
         </div>
 
         <select
