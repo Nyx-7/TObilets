@@ -1,6 +1,8 @@
 /* Service Worker for Baza - full offline SPA, reliable updates, NetworkOnly /api/* */
 const CACHE_NAME = 'baza-cache-__BUILD_HASH__';
 const FONT_CACHE_NAME = 'baza-fonts-v1';
+const IMAGE_CACHE_NAME = 'baza-images-v1';
+const MAX_IMAGE_CACHE_ENTRIES = 300;
 const PRECACHE_URLS = __PRECACHE_URLS__;
 
 function isHashedAsset(pathname) {
@@ -14,6 +16,17 @@ function isNetworkFirstStatic(pathname) {
     pathname === '/apple-touch-icon.png' ||
     pathname.startsWith('/pwa-')
   );
+}
+
+async function putImageWithLimit(cache, request, response) {
+  await cache.put(request, response);
+  const keys = await cache.keys();
+  if (keys.length > MAX_IMAGE_CACHE_ENTRIES) {
+    const excess = keys.length - MAX_IMAGE_CACHE_ENTRIES;
+    for (let i = 0; i < excess; i += 1) {
+      await cache.delete(keys[i]);
+    }
+  }
 }
 
 async function precacheApp(cache) {
@@ -57,7 +70,12 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME && key !== FONT_CACHE_NAME)
+            .filter(
+              (key) =>
+                key !== CACHE_NAME &&
+                key !== FONT_CACHE_NAME &&
+                key !== IMAGE_CACHE_NAME,
+            )
             .map((key) => caches.delete(key)),
         ),
       )
@@ -120,6 +138,29 @@ self.addEventListener('fetch', (event) => {
 
   // Only handle same-origin assets and navigations
   if (url.origin !== self.location.origin) {
+    return;
+  }
+
+  // Lazy Cache-First caching for /images/* with bounded entry count (never precached)
+  if (url.pathname.startsWith('/images/')) {
+    event.respondWith(
+      caches.open(IMAGE_CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match(request);
+        if (cached) {
+          return cached;
+        }
+        try {
+          const response = await fetch(request);
+          const contentType = (response.headers.get('content-type') || '').toLowerCase();
+          if (response.ok && !contentType.includes('text/html')) {
+            await putImageWithLimit(cache, request, response.clone());
+          }
+          return response;
+        } catch {
+          return Response.error();
+        }
+      }),
+    );
     return;
   }
 

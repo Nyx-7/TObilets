@@ -3,7 +3,16 @@ export type ContentBlock =
   | { type: 'h2'; text: string }
   | { type: 'p'; text: string }
   | { type: 'ul'; items: string[] }
-  | { type: 'table'; headers: string[]; rows: string[][] };
+  | { type: 'table'; headers: string[]; rows: string[][] }
+  | { type: 'formula'; tex: string; caption?: string }
+  | {
+      type: 'image';
+      src: string;
+      alt: string;
+      caption?: string;
+      invertOnDark?: boolean;
+      maxWidth?: 'sm' | 'md' | 'lg' | 'full';
+    };
 
 export interface ExamQuestion {
   id: string;

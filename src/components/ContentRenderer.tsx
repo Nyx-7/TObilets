@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Maximize2, Minus, Plus, X } from 'lucide-react';
+import { ImageOff, Maximize2, Minus, Plus, X } from 'lucide-react';
 import type { ContentBlock, FontSizeOption } from '../types/exam';
 import {
   getFontSizeClass,
@@ -9,10 +9,37 @@ import {
   splitParagraphPrefix,
 } from '../utils/examHelpers';
 import { splitByHighlight } from '../utils/search';
+import { parseInlineMath } from '../utils/mathParser';
 import { useModalHistoryBack } from '../hooks/useModalHistoryBack';
 import { useSwipeSheet } from '../hooks/useSwipeSheet';
+import { MathFormula } from './MathFormula';
+import { ImageLightbox, type LightboxImage } from './ImageLightbox';
 
 type TableBlock = Extract<ContentBlock, { type: 'table' }>;
+type ImageBlock = Extract<ContentBlock, { type: 'image' }>;
+
+const IMAGE_MAX_WIDTH_CLASS: Record<NonNullable<ImageBlock['maxWidth']>, string> = {
+  sm: 'max-w-sm',
+  md: 'max-w-lg',
+  lg: 'max-w-3xl',
+  full: 'max-w-full',
+};
+
+export function isSafeImageSrc(rawSrc: string): boolean {
+  if (typeof rawSrc !== 'string') return false;
+  const src = rawSrc.trim();
+  if (!src || /[\u0000-\u001f\u007f\\]/.test(src)) return false;
+  if (src.startsWith('//')) return false;
+  if (src.startsWith('/images/') || src.startsWith('./images/')) {
+    return !src.split('/').includes('..');
+  }
+  try {
+    const parsed = new URL(src);
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
 
 interface TableScalePreset {
   label: string;
@@ -85,6 +112,127 @@ export const HighlightedText: React.FC<{ text: string; query?: string }> = ({ te
   );
 };
 
+const RichText: React.FC<{ text: string; query?: string }> = ({ text, query }) => {
+  if (!text.includes('$')) {
+    return <HighlightedText text={text} query={query} />;
+  }
+  const segments = parseInlineMath(text);
+  return (
+    <>
+      {segments.map((seg, idx) =>
+        seg.type === 'math' ? (
+          <MathFormula key={idx} tex={seg.tex} displayMode={false} />
+        ) : (
+          <HighlightedText key={idx} text={seg.value} query={query} />
+        ),
+      )}
+    </>
+  );
+};
+
+interface ContentImageBlockProps {
+  block: ImageBlock;
+  onOpen: (image: LightboxImage) => void;
+}
+
+const ContentImageBlock: React.FC<ContentImageBlockProps> = ({ block, onOpen }) => {
+  const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
+  const safe = isSafeImageSrc(block.src);
+  const widthClass = IMAGE_MAX_WIDTH_CLASS[block.maxWidth ?? 'lg'];
+
+  if (!safe) {
+    return (
+      <figure className={`my-6 mx-auto w-full ${widthClass}`}>
+        <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-[#0B0B10] px-4 py-8 text-center">
+          <ImageOff className="h-5 w-5 text-[#71717A]" aria-hidden="true" />
+          <p className="text-xs text-[#A1A1AA]">Недопустимый адрес изображения</p>
+        </div>
+        {block.caption && (
+          <figcaption className="mt-2 text-center text-xs leading-relaxed text-[#A1A1AA]">
+            {block.caption}
+          </figcaption>
+        )}
+      </figure>
+    );
+  }
+
+  const handleOpen = () => {
+    if (status !== 'loaded') return;
+    onOpen({
+      src: block.src,
+      alt: block.alt,
+      caption: block.caption,
+      invertOnDark: block.invertOnDark,
+    });
+  };
+
+  return (
+    <figure className={`my-6 mx-auto w-full ${widthClass}`}>
+      <div
+        className={`group relative overflow-hidden rounded-xl border border-white/[0.08] ${
+          block.invertOnDark ? 'bg-[#0B0B10]' : 'bg-[#FAFAFA]'
+        }`}
+      >
+        {status === 'loading' && (
+          <div
+            aria-hidden="true"
+            className="h-48 w-full animate-pulse bg-[#0B0B10] sm:h-60"
+          />
+        )}
+
+        {status === 'error' ? (
+          <div className="flex flex-col items-center justify-center gap-2 bg-[#0B0B10] px-4 py-10 text-center">
+            <ImageOff className="h-5 w-5 text-[#71717A]" aria-hidden="true" />
+            <p className="text-xs font-medium text-[#D4D4D8]">
+              Изображение недоступно офлайн
+            </p>
+            {block.alt && (
+              <p className="max-w-md text-[11px] leading-relaxed text-[#71717A]">
+                {block.alt}
+              </p>
+            )}
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={handleOpen}
+            aria-label={`Открыть изображение на весь экран: ${block.caption || block.alt}`}
+            className={`block w-full cursor-zoom-in p-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/40 sm:p-3 ${
+              status === 'loading' ? 'sr-only' : ''
+            }`}
+          >
+            <img
+              src={block.src}
+              alt={block.alt}
+              loading="lazy"
+              decoding="async"
+              onLoad={() => setStatus('loaded')}
+              onError={() => setStatus('error')}
+              className={`mx-auto block h-auto max-h-[540px] w-full object-contain transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.01] ${
+                block.invertOnDark ? 'diagram-invert-dark' : 'rounded-lg'
+              }`}
+            />
+            {status === 'loaded' && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-2.5 right-2.5 inline-flex h-7 w-7 items-center justify-center rounded-md border border-white/[0.16] bg-[#09090D]/75 text-[#E4E4E7] opacity-85 backdrop-blur-md transition-opacity group-hover:opacity-100"
+              >
+                <Maximize2 className="h-3.5 w-3.5" />
+              </span>
+            )}
+          </button>
+        )}
+      </div>
+
+      {block.caption && (
+        <figcaption className="mt-2.5 text-center text-xs leading-relaxed text-[#A1A1AA]">
+          {block.caption}
+        </figcaption>
+      )}
+    </figure>
+  );
+};
+
 interface ContentRendererProps {
   blocks: ContentBlock[];
   idPrefix?: string;
@@ -100,6 +248,7 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
 }) => {
   const sizeClass = getFontSizeClass(fontSize);
   const [expandedTable, setExpandedTable] = useState<TableBlock | null>(null);
+  const [lightboxImage, setLightboxImage] = useState<LightboxImage | null>(null);
   const [tableScales, setTableScales] = useState<Record<number, number>>({});
   const tableTriggerRef = React.useRef<HTMLButtonElement | null>(null);
 
@@ -199,9 +348,9 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
             return (
               <p key={index} className="mb-3 max-w-[74ch] text-[#D4D4D8]">
                 <strong className="font-semibold text-[#FAFAFA]">
-                  <HighlightedText text={prefixed.prefix} query={highlightQuery} />
+                  <RichText text={prefixed.prefix} query={highlightQuery} />
                 </strong>
-                <HighlightedText text={prefixed.rest} query={highlightQuery} />
+                <RichText text={prefixed.rest} query={highlightQuery} />
               </p>
             );
           }
@@ -213,14 +362,14 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
                 <span className="mr-1.5 font-mono text-[0.9em] font-medium text-[#A1A1AA] tabular-nums">
                   {numbered.marker}
                 </span>{' '}
-                <HighlightedText text={numbered.rest} query={highlightQuery} />
+                <RichText text={numbered.rest} query={highlightQuery} />
               </p>
             );
           }
 
           return (
             <p key={index} className="mb-3 max-w-[74ch] text-[#D4D4D8]">
-              <HighlightedText text={block.text} query={highlightQuery} />
+              <RichText text={block.text} query={highlightQuery} />
             </p>
           );
         }
@@ -233,10 +382,31 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
             >
               {block.items.map((item, itemIdx) => (
                 <li key={itemIdx} className="text-[#D4D4D8]">
-                  <HighlightedText text={item} query={highlightQuery} />
+                  <RichText text={item} query={highlightQuery} />
                 </li>
               ))}
             </ul>
+          );
+        }
+
+        if (block.type === 'formula') {
+          return (
+            <MathFormula
+              key={index}
+              tex={block.tex}
+              displayMode={true}
+              caption={block.caption}
+            />
+          );
+        }
+
+        if (block.type === 'image') {
+          return (
+            <ContentImageBlock
+              key={index}
+              block={block}
+              onOpen={setLightboxImage}
+            />
           );
         }
 
@@ -330,7 +500,7 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
                           scope="col"
                           className={preset.thClass}
                         >
-                          <HighlightedText text={header} query={highlightQuery} />
+                          <RichText text={header} query={highlightQuery} />
                         </th>
                       ))}
                     </tr>
@@ -346,7 +516,7 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
                             key={cIdx}
                             className={preset.tdClass}
                           >
-                            <HighlightedText text={cell} query={highlightQuery} />
+                            <RichText text={cell} query={highlightQuery} />
                           </td>
                         ))}
                       </tr>
@@ -440,11 +610,11 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
                       <div className="border-b border-white/[0.07] bg-white/[0.035] px-3.5 py-2.5">
                         {primaryHeader && (
                           <p className="font-mono text-[10px] font-medium tracking-wider text-[#71717A] uppercase">
-                            <HighlightedText text={primaryHeader} query={highlightQuery} />
+                            <RichText text={primaryHeader} query={highlightQuery} />
                           </p>
                         )}
                         <p className="mt-0.5 text-[13.5px] leading-snug font-semibold text-[#FAFAFA] whitespace-pre-line break-words">
-                          <HighlightedText text={primaryCell} query={highlightQuery} />
+                          <RichText text={primaryCell} query={highlightQuery} />
                         </p>
                       </div>
 
@@ -455,10 +625,10 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
                             return (
                               <div key={hIdx} className="px-3.5 py-2.5">
                                 <dt className="font-mono text-[10px] font-medium tracking-wider text-[#71717A] uppercase">
-                                  <HighlightedText text={header} query={highlightQuery} />
+                                  <RichText text={header} query={highlightQuery} />
                                 </dt>
                                 <dd className="mt-1 text-[13px] leading-relaxed text-[#D4D4D8] whitespace-pre-line break-words">
-                                  <HighlightedText text={cellValue} query={highlightQuery} />
+                                  <RichText text={cellValue} query={highlightQuery} />
                                 </dd>
                               </div>
                             );
@@ -473,6 +643,11 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
           </div>,
           document.body,
         )}
+
+      <ImageLightbox
+        image={lightboxImage}
+        onClose={() => setLightboxImage(null)}
+      />
     </div>
   );
 };

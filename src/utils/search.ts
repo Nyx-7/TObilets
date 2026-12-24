@@ -142,6 +142,23 @@ function findMatchInBlocks(
           }
         }
       }
+    } else if (block.type === 'formula') {
+      if (block.caption && normalizeForSearch(block.caption).includes(queryNorm)) {
+        return { text: block.caption, isHeading: false };
+      }
+      if (normalizeForSearch(block.tex).includes(queryNorm)) {
+        return {
+          text: block.caption ? `${block.caption}: ${block.tex}` : block.tex,
+          isHeading: false,
+        };
+      }
+    } else if (block.type === 'image') {
+      if (block.caption && normalizeForSearch(block.caption).includes(queryNorm)) {
+        return { text: block.caption, isHeading: false };
+      }
+      if (normalizeForSearch(block.alt).includes(queryNorm)) {
+        return { text: block.alt, isHeading: false };
+      }
     }
   }
   return null;

@@ -5,7 +5,8 @@
 ## Ключевые возможности
 
 - **Drop-in дисциплины:** автоматический подхват JSON-файлов из `src/data/disciplines/*.json` без правки кода и ленивая загрузка чанков.
-- **Теория:** режимы `Темы`, `Лекции`, `Практики`, `ЛР`, свёрнутые по умолчанию категории с плавным CSS Grid аккордеоном, фильтрами, содержанием и обратными ссылками на билеты.
+- **Теория:** режимы `Темы`, `Лекции`, `Практикум` (единый раздел с аккордеонами «Практические работы» и «Лабораторные работы»), свёрнутые по умолчанию категории, фильтры, содержание и обратные ссылки на билеты.
+- **Формулы и схемы:** ленивый KaTeX (отдельный чанк, полная офлайн-работа, `trust: false`) для блочных формул и встроенного `$...$`, схемы из `/images/` с тёмной адаптацией чертежей и полноэкранным просмотрщиком `ImageLightbox` (pinch-to-zoom, двойной тап, свайп вниз).
 - **Билеты и самопроверка:** 3-статусный прогресс (`Не учил` / `Повторить` / `Знаю`), подвкладки `Доп. вопросы` (с шпаргалкой) и `Карточки` (`FlashcardsTrainer`), случайный билет (`RandomQuizModal`).
 - **Глобальный поиск (`Ctrl+K` / `Cmd+K`):** работает и на русской раскладке, ищет по темам, терминам и номерам билетов с учётом `ё/е`.
 - **Облачная синхронизация и офлайн-перенос:** синхронизация v2 по Sync ID через `/api/sync`, QR-код и встроенный сканер камеры, компактный офлайн-кодек прогресса.
@@ -26,7 +27,8 @@
 │   ├── sync.ts                  # Serverless API облачной синхронизации v2 (Redis, PoW, Turnstile)
 │   └── tsconfig.json            # TypeScript-конфигурация для API
 ├── public/
-│   ├── sw.js                    # Service Worker (офлайн-кэш и авто-обновления)
+│   ├── images/                  # Учебные схемы и изображения (ленивый Cache-First кэш SW)
+│   ├── sw.js                    # Service Worker (офлайн-кэш, кэш /images/ и авто-обновления)
 │   ├── manifest.webmanifest     # Манифест PWA
 │   ├── icon.svg                 # Векторная иконка приложения
 │   └── pwa-*.png                # Иконки PWA и apple-touch-icon.png
@@ -57,11 +59,14 @@
 │   │   ├── scrollMemory.ts      # Модульный кэш скролла списков по дисциплинам
 │   │   ├── search.ts            # Мульти-дисциплинарный поиск и подсветка совпадений
 │   │   ├── swUpdater.ts         # Проверка новых билдов и обновление SW
+│   │   ├── mathParser.ts        # Безопасный парсер встроенного LaTeX ($...$)
+│   │   ├── katexLoader.ts       # Ленивая загрузка KaTeX и его CSS/шрифтов
 │   │   └── *.test.ts            # Unit-тесты (node:test через tsx)
 │   └── components/
 │       ├── Header.tsx, Navigation.tsx, Footer.tsx, DisciplinesMenu.tsx
 │       ├── HomeView.tsx, DisciplinesView.tsx
 │       ├── TopicsView.tsx, QuestionsView.tsx, ContentRenderer.tsx
+│       ├── MathFormula.tsx, ImageLightbox.tsx
 │       ├── FlashcardsTrainer.tsx, RandomQuizModal.tsx
 │       ├── SearchOverlay.tsx, SyncModal.tsx, QrScannerView.tsx
 │       ├── WelcomeModal.tsx, AboutModal.tsx, SettingsPopover.tsx

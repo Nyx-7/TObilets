@@ -15,7 +15,8 @@
 | Роутинг, история Back, смена экранов | `src/App.tsx`, `src/utils/router.ts`, `src/utils/scrollMemory.ts`, `src/hooks/useModalHistoryBack.ts` |
 | Навигация, нижний морфинг-док и шапка | `src/components/Header.tsx`, `src/components/Navigation.tsx`, `src/components/DisciplinesMenu.tsx` |
 | Главная и каталог дисциплин | `src/components/HomeView.tsx`, `src/components/DisciplinesView.tsx`, `src/components/Footer.tsx` |
-| Теория (Темы/Лекции/Практики/ЛР, аккордеон) | `src/components/TopicsView.tsx`, `src/components/ContentRenderer.tsx` |
+| Теория (Темы/Лекции/Практикум, аккордеон) | `src/components/TopicsView.tsx`, `src/components/ContentRenderer.tsx` |
+| Формулы KaTeX и схемы/изображения (lightbox) | `src/components/MathFormula.tsx`, `src/utils/katexLoader.ts`, `src/utils/mathParser.ts`, `src/components/ImageLightbox.tsx` |
 | Билеты, доп. вопросы, карточки | `src/components/QuestionsView.tsx`, `src/components/FlashcardsTrainer.tsx`, `src/components/RandomQuizModal.tsx` |
 | Глобальный поиск (`Ctrl+K`) | `src/utils/search.ts`, `src/components/SearchOverlay.tsx` |
 | Свайпы и жесты | `src/hooks/useSwipeSheet.ts`, `src/hooks/useInteractiveSwipeBack.ts` |
@@ -28,7 +29,7 @@
 
 - Строгий тёмный монохром (`#040406`, `#09090B`, `#FAFAFA`, `#A1A1AA`); в UI и документации использовать только обычный дефис `-` (без U+2014 и U+2013).
 - Сохранять требования `SECURITY.md` и заголовки `vercel.json` (CSP, `camera=(self)` для QR, PoW + Turnstile на `action: 'create'`).
-- Основной JS-чанк должен быть `< 500 kB` (дисциплины, `qrcode` и `jsqr` строго lazy-loaded).
+- Основной JS-чанк должен быть `< 500 kB` (дисциплины, `katex`, `qrcode` и `jsqr` строго lazy-loaded; `/images/` не попадает в SW `PRECACHE_URLS`).
 - Использовать `min-h-dvh` (не `min-h-screen`), `history.scrollRestoration = 'manual'`, не вешать `scroll-behavior: smooth` на `html`.
 - После любых правок кода запускать: `npx tsc --noEmit`, `npx tsc -p api/tsconfig.json --noEmit`, `npm run build` и unit-тесты (`npx tsx --test src/utils/*.test.ts`).
 - **Актуальность:** при добавлении, переименовании или удалении файлов/фич обновляй 1-2 строки в `AGENTS.md` и `README.md`.

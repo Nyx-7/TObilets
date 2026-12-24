@@ -852,4 +852,22 @@ body,
   animation: flashcard-pop-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Monochrome dark blueprint inversion for light schematics/diagrams */
+.diagram-invert-dark {
+  filter: invert(1) hue-rotate(180deg) contrast(1.06);
+  mix-blend-mode: lighten;
+}
 
+/* KaTeX typography harmony on dark graphite surfaces */
+.katex {
+  color: inherit;
+  font-size: 1.04em;
+}
+
+.katex-display {
+  margin: 0 !important;
+}
+
+.studium-inline-math .katex {
+  font-size: 1em;
+}

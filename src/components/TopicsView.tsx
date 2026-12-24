@@ -38,7 +38,7 @@ import { FontSizeControl } from './FontSizeControl';
 import { useInteractiveSwipeBack } from '../hooks/useInteractiveSwipeBack';
 import { getListScroll, saveListScroll } from '../utils/scrollMemory';
 
-type TheoryMode = Exclude<TopicKind, 'cheatsheet'>;
+type TheoryMode = 'theme' | 'lecture' | 'practicum';
 
 interface TopicsViewProps {
   data: ExamData;
@@ -73,11 +73,13 @@ interface TopicsViewProps {
   onReturnToList?: (section: 'topics' | 'tickets', options?: { fromSwipe?: boolean }) => void;
 }
 
+const PRACTICUM_PRACTICE_GROUP = 'Практические работы';
+const PRACTICUM_LAB_GROUP = 'Лабораторные работы';
+
 const MODE_META: Array<{ id: TheoryMode; label: string; itemLabel: string }> = [
   { id: 'theme', label: 'Темы', itemLabel: 'ТЕМА' },
   { id: 'lecture', label: 'Лекции', itemLabel: 'ЛЕКЦИЯ' },
-  { id: 'practice', label: 'Практики', itemLabel: 'ПР' },
-  { id: 'lab', label: 'ЛР', itemLabel: 'ЛР' },
+  { id: 'practicum', label: 'Практикум', itemLabel: 'ПРАКТИКУМ' },
 ];
 
 const BASE_TYPE_FILTERS: Array<{ id: TopicTypeFilter; label: string }> = [
@@ -88,8 +90,43 @@ const BASE_TYPE_FILTERS: Array<{ id: TopicTypeFilter; label: string }> = [
   { id: 'notes', label: 'Шпаргалки' },
 ];
 
-function isTheoryKind(kind: TopicKind | undefined): kind is TheoryMode {
-  return kind === 'theme' || kind === 'lecture' || kind === 'practice' || kind === 'lab';
+function getTheoryModeForKind(kind: TopicKind | undefined): TheoryMode | null {
+  if (kind === 'theme') return 'theme';
+  if (kind === 'lecture') return 'lecture';
+  if (kind === 'practice' || kind === 'lab') return 'practicum';
+  return null;
+}
+
+function getTopicItemPrefix(
+  topic: ExamTopic | null,
+  hasKindModes: boolean,
+  fallbackLabel: string,
+): string {
+  if (!hasKindModes) return 'ТЕМА';
+  if (topic?.kind === 'lab') return 'ЛР';
+  if (topic?.kind === 'practice') return 'ПР';
+  if (topic?.kind === 'lecture') return 'ЛЕКЦИЯ';
+  if (topic?.kind === 'theme') return 'ТЕМА';
+  return fallbackLabel;
+}
+
+function groupPracticumTopics(
+  topics: ExamTopic[],
+): Array<{ category: string; topics: ExamTopic[] }> {
+  const practices = topics
+    .filter((t) => t.kind === 'practice')
+    .sort((a, b) => a.order - b.order);
+  const labs = topics
+    .filter((t) => t.kind === 'lab')
+    .sort((a, b) => a.order - b.order);
+  const groups: Array<{ category: string; topics: ExamTopic[] }> = [];
+  if (practices.length > 0) {
+    groups.push({ category: PRACTICUM_PRACTICE_GROUP, topics: practices });
+  }
+  if (labs.length > 0) {
+    groups.push({ category: PRACTICUM_LAB_GROUP, topics: labs });
+  }
+  return groups;
 }
 
 const expandedCatsCache = new Map<string, Record<string, boolean>>();
@@ -138,12 +175,12 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
     const counts: Record<TheoryMode, number> = {
       theme: 0,
       lecture: 0,
-      practice: 0,
-      lab: 0,
+      practicum: 0,
     };
     for (const t of data.topics) {
-      if (isTheoryKind(t.kind)) {
-        counts[t.kind] += 1;
+      const mode = getTheoryModeForKind(t.kind);
+      if (mode) {
+        counts[mode] += 1;
       }
     }
     return counts;
@@ -160,8 +197,9 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
   const [activeMode, setActiveMode] = useState<TheoryMode>(() => {
     if (selectedTopicId) {
       const matched = data.topics.find((t) => t.id === selectedTopicId);
-      if (matched && isTheoryKind(matched.kind)) {
-        return matched.kind;
+      const matchedMode = matched ? getTheoryModeForKind(matched.kind) : null;
+      if (matchedMode) {
+        return matchedMode;
       }
     }
     return defaultMode;
@@ -187,8 +225,9 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
     setLocalQuery('');
     setTypeFilter('all');
     const target = selectedTopicId ? data.topics.find((t) => t.id === selectedTopicId) : null;
-    if (target && isTheoryKind(target.kind)) {
-      setActiveMode(target.kind);
+    const targetMode = target ? getTheoryModeForKind(target.kind) : null;
+    if (targetMode) {
+      setActiveMode(targetMode);
     } else {
       setActiveMode(defaultMode);
     }
@@ -199,8 +238,9 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
   useEffect(() => {
     if (!hasKindModes || !selectedTopicId) return;
     const matched = data.topics.find((t) => t.id === selectedTopicId);
-    if (matched && isTheoryKind(matched.kind) && matched.kind !== activeMode) {
-      setActiveMode(matched.kind);
+    const matchedMode = matched ? getTheoryModeForKind(matched.kind) : null;
+    if (matchedMode && matchedMode !== activeMode) {
+      setActiveMode(matchedMode);
     }
   }, [hasKindModes, selectedTopicId, data.topics, activeMode]);
 
@@ -219,19 +259,30 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
     if (!hasKindModes) {
       return visible;
     }
-    return visible.filter((t) => t.kind === activeMode);
+    return visible.filter((t) => getTheoryModeForKind(t.kind) === activeMode);
   }, [data.topics, hasKindModes, activeMode]);
 
-  // Gapless sequential numbering strictly following category display order for current mode
+  // Gapless sequential numbering strictly following display order (independent 01..N / 01..M in practicum)
   const allGroupedTopics = useMemo(
-    () => groupTopicsByCategory(modeTopics, data.categories),
-    [modeTopics, data.categories],
+    () =>
+      hasKindModes && activeMode === 'practicum'
+        ? groupPracticumTopics(modeTopics)
+        : groupTopicsByCategory(modeTopics, data.categories),
+    [hasKindModes, activeMode, modeTopics, data.categories],
   );
 
-  const sequentialNumbers = useMemo(
-    () => buildSequentialTopicNumbers(allGroupedTopics),
-    [allGroupedTopics],
-  );
+  const sequentialNumbers = useMemo(() => {
+    if (hasKindModes && activeMode === 'practicum') {
+      const map = new Map<string, number>();
+      for (const group of allGroupedTopics) {
+        group.topics.forEach((topic, idx) => {
+          map.set(topic.id, idx + 1);
+        });
+      }
+      return map;
+    }
+    return buildSequentialTopicNumbers(allGroupedTopics);
+  }, [hasKindModes, activeMode, allGroupedTopics]);
 
   const hasIndependentTopics = useMemo(
     () => !hasKindModes && modeTopics.some((t) => matchesTopicType(t, 'independent')),
@@ -266,8 +317,11 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
   }, [hasKindModes, modeTopics, typeFilter, localQuery]);
 
   const groupedTopics = useMemo(
-    () => groupTopicsByCategory(filteredTopics, data.categories),
-    [filteredTopics, data.categories],
+    () =>
+      hasKindModes && activeMode === 'practicum'
+        ? groupPracticumTopics(filteredTopics)
+        : groupTopicsByCategory(filteredTopics, data.categories),
+    [hasKindModes, activeMode, filteredTopics, data.categories],
   );
 
   // Ordered flat list matching visual category tree for Prev/Next pagination
@@ -532,8 +586,11 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
     }
     setActiveMode(nextMode);
     setLocalQuery('');
-    const nextTopics = data.topics.filter((t) => t.kind === nextMode);
-    const nextGrouped = groupTopicsByCategory(nextTopics, data.categories);
+    const nextTopics = data.topics.filter((t) => getTheoryModeForKind(t.kind) === nextMode);
+    const nextGrouped =
+      nextMode === 'practicum'
+        ? groupPracticumTopics(nextTopics)
+        : groupTopicsByCategory(nextTopics, data.categories);
     const firstTopic = nextGrouped[0]?.topics[0] ?? nextTopics[0] ?? null;
 
     if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
@@ -557,7 +614,11 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
   const backlinks = activeTopic ? backlinksMap.get(activeTopic.id) ?? [] : [];
   const activeSeqNum = activeTopic ? sequentialNumbers.get(activeTopic.id) ?? activeTopic.order : 1;
   const cleanedSubtitle = activeTopic ? cleanTopicSubtitle(activeTopic.subtitle) : '';
-  const itemBadgePrefix = hasKindModes ? currentModeMeta.itemLabel : 'ТЕМА';
+  const itemBadgePrefix = getTopicItemPrefix(activeTopic, hasKindModes, currentModeMeta.itemLabel);
+  const breadcrumbNumPrefix =
+    hasKindModes && (activeTopic?.kind === 'practice' || activeTopic?.kind === 'lab')
+      ? `${itemBadgePrefix} `
+      : '';
   const modeDisplayLabel = hasKindModes ? currentModeMeta.label : 'Темы';
 
   return (
@@ -612,7 +673,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
             <span className="shrink-0 text-[#E4E4E7]">Теория</span>
           </nav>
 
-          {/* Mode switcher: Темы | Лекции | Практики | ЛР */}
+          {/* Mode switcher: Темы | Лекции | Практикум */}
           {hasKindModes && availableModes.length > 1 && (
             <div
               role="tablist"
@@ -936,7 +997,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                   <span className="hidden shrink-0 lg:inline">{modeDisplayLabel}</span>
                   <span className="shrink-0 text-white/20">/</span>
                   <span className="shrink-0 font-mono text-[#E4E4E7] tabular-nums">
-                    №{String(activeSeqNum).padStart(2, '0')}
+                    {breadcrumbNumPrefix}№{String(activeSeqNum).padStart(2, '0')}
                   </span>
                 </nav>
 

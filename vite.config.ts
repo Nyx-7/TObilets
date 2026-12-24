@@ -226,7 +226,12 @@ function collectDistAssets(distDir: string, currentDir = distDir): string[] {
       results.push(...collectDistAssets(distDir, fullPath));
     } else {
       const rel = '/' + path.relative(distDir, fullPath).replace(/\\/g, '/');
-      if (rel === '/sw.js' || rel.endsWith('.map') || rel.startsWith('/assets/aistudio/')) {
+      if (
+        rel === '/sw.js' ||
+        rel.endsWith('.map') ||
+        rel.startsWith('/assets/aistudio/') ||
+        rel.startsWith('/images/')
+      ) {
         continue;
       }
       results.push(rel);
@@ -368,6 +373,10 @@ export default defineConfig(() => {
               {
                 name: 'qrcode-vendor',
                 test: /[\\/]node_modules[\\/](qrcode|dijkstrajs|pngjs)[\\/]/,
+              },
+              {
+                name: 'katex-vendor',
+                test: /[\\/]node_modules[\\/]katex[\\/]/,
               },
             ],
           },
