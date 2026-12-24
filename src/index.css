@@ -948,6 +948,112 @@ body,
   animation: studio-check-pop 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes tour-col-pulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(1);
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+  20%, 35% {
+    opacity: 1;
+    transform: scale(1.03);
+    border-color: rgba(255, 255, 255, 0.42);
+  }
+}
+
+@keyframes tour-float-pill {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes tour-slide-up-loop {
+  0%, 10% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.96);
+  }
+  25%, 75% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  90%, 100% {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.98);
+  }
+}
+
+@keyframes tour-drag-card {
+  0%, 20% {
+    transform: translate3d(0, 0, 0);
+  }
+  50%, 75% {
+    transform: translate3d(0, -24px, 0) scale(1.03);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes tour-append-block {
+  0%, 18% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.95);
+  }
+  38%, 82% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.97);
+  }
+}
+
+@keyframes tour-replace-old {
+  0%, 22% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  38%, 82% {
+    opacity: 0.14;
+    transform: scale(0.93);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.tour-col-1 {
+  animation: tour-col-pulse 3.6s ease-in-out infinite;
+}
+.tour-col-2 {
+  animation: tour-col-pulse 3.6s ease-in-out 1.2s infinite;
+}
+.tour-col-3 {
+  animation: tour-col-pulse 3.6s ease-in-out 2.4s infinite;
+}
+.tour-float-pill {
+  animation: tour-float-pill 2.8s ease-in-out infinite;
+}
+.tour-slide-up-loop {
+  animation: tour-slide-up-loop 3.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.tour-drag-card {
+  animation: tour-drag-card 3.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.tour-append-block {
+  animation: tour-append-block 3.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.tour-replace-old {
+  animation: tour-replace-old 3.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-studio-fade-in,
   .animate-studio-block-in,
@@ -956,7 +1062,15 @@ body,
   }
 
   .animate-studio-toast-progress,
-  .animate-studio-check-pop {
+  .animate-studio-check-pop,
+  .tour-col-1,
+  .tour-col-2,
+  .tour-col-3,
+  .tour-float-pill,
+  .tour-slide-up-loop,
+  .tour-drag-card,
+  .tour-append-block,
+  .tour-replace-old {
     animation: none;
   }
 }

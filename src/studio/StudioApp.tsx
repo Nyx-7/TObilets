@@ -7,6 +7,7 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  CircleHelp,
   Eye,
   EyeOff,
   GitBranch,
@@ -34,6 +35,7 @@ import { QuickImportModal } from './QuickImportModal';
 import { StudioQuickJump } from './StudioQuickJump';
 import { StudioSelect } from './StudioSelect';
 import { StudioSidebar, type StudioSectionTab } from './StudioSidebar';
+import { StudioTourModal } from './StudioTourModal';
 import type { ImportResult } from './contentImporter';
 import {
   studioApi,
@@ -47,6 +49,7 @@ import {
 const MAX_UNDO_STEPS = 30;
 const NAV_STORAGE_KEY = 'studium_studio_nav_v1';
 const PREVIEW_WIDTH_KEY = 'studium_studio_preview_width_v1';
+const TOUR_SEEN_KEY = 'studium_studio_tour_seen_v1';
 const DEFAULT_PREVIEW_WIDTH = 44;
 
 const TOPIC_KIND_LABELS: Record<TopicKind, string> = {
@@ -279,6 +282,7 @@ export default function StudioApp() {
   const [importOpen, setImportOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   const [gitOpen, setGitOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
   const [gitStatus, setGitStatus] = useState<StudioGitStatus | null>(null);
   const [pullingBanner, setPullingBanner] = useState(false);
 
@@ -403,6 +407,18 @@ export default function StudioApp() {
       cancelled = true;
     };
   }, [loadDisciplinesList]);
+
+  // Auto-open interactive Studio guide once on the very first authorized entry
+  useEffect(() => {
+    if (!session?.authorized) return;
+    try {
+      if (window.localStorage.getItem(TOUR_SEEN_KEY) !== '1') {
+        setTourOpen(true);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [session?.authorized]);
 
   useEffect(() => {
     if (!session?.authorized || !activeDisciplineId) return;
@@ -1199,6 +1215,16 @@ export default function StudioApp() {
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Импорт</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTourOpen(true)}
+            title="Интерактивный гайд по Студии"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/[0.10] bg-white/[0.03] px-3 text-xs font-medium text-[#E4E4E7] transition-all duration-150 hover:bg-white/[0.09] active:scale-[0.97]"
+          >
+            <CircleHelp className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden md:inline">Гайд</span>
           </button>
 
           <button
@@ -2262,6 +2288,18 @@ export default function StudioApp() {
           setActiveDisciplineId(discId);
         }}
         onAddTopic={handleAddTopic}
+      />
+
+      <StudioTourModal
+        isOpen={tourOpen}
+        onClose={() => {
+          setTourOpen(false);
+          try {
+            window.localStorage.setItem(TOUR_SEEN_KEY, '1');
+          } catch {
+            // ignore storage errors
+          }
+        }}
       />
 
       {deleteTopicModalOpen && topicDraft && (

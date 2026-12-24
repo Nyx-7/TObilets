@@ -24,7 +24,7 @@
 | Космический фон и стили | `src/components/SpaceBackground.tsx`, `src/index.css` |
 | PWA, установка, офлайн и автоподхват дисциплин | `vite.config.ts`, `public/sw.js`, `src/hooks/usePwaInstall.ts`, `src/components/InstallPwaButton.tsx`, `src/utils/swUpdater.ts`, `src/data/disciplines/index.ts`, `src/data/disciplines/mdk-01-01/` |
 | Приветствие, о платформе, настройки | `src/components/WelcomeModal.tsx`, `src/components/AboutModal.tsx`, `src/components/SettingsPopover.tsx` |
-| Локальный конструктор `/studio` (только dev) | `vite/studioPlugin.ts`, `src/studio/StudioApp.tsx`, `src/studio/StudioSelect.tsx`, `src/studio/StudioQuickJump.tsx`, `src/studio/studioApi.ts`, `src/studio/contentImporter.ts`, `src/studio/VisualFormulaModal.tsx` |
+| Локальный конструктор `/studio` (только dev) | `vite/studioPlugin.ts`, `src/studio/StudioApp.tsx`, `src/studio/StudioSelect.tsx`, `src/studio/StudioQuickJump.tsx`, `src/studio/StudioTourModal.tsx`, `src/studio/studioApi.ts`, `src/studio/contentImporter.ts`, `src/studio/mathTree.ts`, `src/studio/VisualFormulaModal.tsx` |
 
 ## Ключевые инварианты (не нарушать)
 

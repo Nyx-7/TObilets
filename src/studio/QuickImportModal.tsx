@@ -14,6 +14,25 @@ const FORMAT_LABELS: Record<ImportResult['format'], string> = {
   markdown: 'Markdown',
 };
 
+const SAMPLE_MARKDOWN_TEMPLATE = `# Закон Ома для участка цепи
+
+Сила тока $I = \\frac{U}{R}$ прямо пропорциональна напряжению на участке и обратно пропорциональна его сопротивлению.
+
+$$
+P = U \\cdot I = I^2 \\cdot R
+$$
+
+## Основные величины
+- Напряжение $U$ измеряется в вольтах (В)
+- Сила тока $I$ измеряется в амперах (А)
+- Сопротивление $R$ измеряется в омах (Ом)
+
+| Величина | Обозначение | Единица |
+| --- | --- | --- |
+| Напряжение | U | В |
+| Сила тока | I | А |
+| Сопротивление | R | Ом |`;
+
 export const QuickImportModal: React.FC<QuickImportModalProps> = ({
   isOpen,
   onClose,
@@ -83,6 +102,20 @@ export const QuickImportModal: React.FC<QuickImportModalProps> = ({
         </div>
 
         <div className="space-scroll flex-1 space-y-4 overflow-y-auto p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[10px] tracking-wider text-[#71717A] uppercase">
+              Вставьте текст, Markdown или JSON
+            </span>
+            <button
+              type="button"
+              onClick={() => setRawText(SAMPLE_MARKDOWN_TEMPLATE)}
+              className="inline-flex min-h-[30px] items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.04] px-2.5 text-[11px] font-medium text-[#E4E4E7] transition-all duration-150 hover:border-white/[0.24] hover:bg-white/[0.09] hover:text-[#FAFAFA] active:scale-[0.97]"
+            >
+              <FileCode2 className="h-3.5 w-3.5 text-[#A1A1AA]" aria-hidden="true" />
+              <span>Вставить пример шаблона</span>
+            </button>
+          </div>
+
           <textarea
             value={rawText}
             onChange={(e) => setRawText(e.target.value)}
@@ -92,7 +125,8 @@ export const QuickImportModal: React.FC<QuickImportModalProps> = ({
             className="w-full resize-y rounded-xl border border-white/[0.10] bg-[#07070B]/55 p-3.5 font-mono text-xs leading-relaxed text-[#FAFAFA] outline-none placeholder:text-[#52525B] focus:border-white/[0.30]"
           />
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="inline-flex rounded-lg border border-white/[0.10] bg-[#07070B]/55 p-0.5">
               <button
                 type="button"
@@ -126,6 +160,12 @@ export const QuickImportModal: React.FC<QuickImportModalProps> = ({
                 <span className="text-[#FAFAFA]">блоков: {preview.blocks.length}</span>
               </div>
             )}
+            </div>
+            <p className="text-[11px] leading-relaxed text-[#A1A1AA]">
+              {mode === 'append'
+                ? 'Новые блоки добавятся снизу, текущий текст останется нетронутым.'
+                : 'Текущие блоки материала будут полностью заменены новыми (и обновятся метаданные из JSON).'}
+            </p>
           </div>
 
           {preview && preview.warnings.length > 0 && (

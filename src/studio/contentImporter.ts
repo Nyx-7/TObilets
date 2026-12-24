@@ -1,4 +1,4 @@
-import type { ContentBlock, ExamTopic, TopicKind } from '../types/exam';
+import type { ContentBlock, ExamTopic, ListStyle, TopicKind } from '../types/exam';
 
 export interface ImportResult {
   format: 'json-topic' | 'json-blocks' | 'markdown';
@@ -9,6 +9,18 @@ export interface ImportResult {
 
 const VALID_KINDS: TopicKind[] = ['theme', 'lecture', 'practice', 'lab', 'cheatsheet'];
 const VALID_WIDTHS = ['sm', 'md', 'lg', 'full'] as const;
+const VALID_LIST_STYLES: ListStyle[] = [
+  'disc',
+  'dash',
+  'decimal',
+  'decimal-paren',
+  'roman',
+  'alpha-ru',
+  'alpha-en',
+  'check',
+];
+const VALID_IMAGE_ALIGNS = ['left', 'center', 'right'] as const;
+const VALID_IMAGE_LAYOUTS = ['block', 'float-left', 'float-right'] as const;
 
 function sanitizeBlock(raw: unknown): ContentBlock | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
@@ -24,6 +36,12 @@ function sanitizeBlock(raw: unknown): ContentBlock | null {
       return {
         type: 'ul',
         items: obj.items.filter((i): i is string => typeof i === 'string').map((s) => s.trim()).filter(Boolean),
+        ...(typeof obj.listStyle === 'string' && (VALID_LIST_STYLES as string[]).includes(obj.listStyle)
+          ? { listStyle: obj.listStyle as ListStyle }
+          : {}),
+        ...(typeof obj.start === 'number' && Number.isFinite(obj.start) && obj.start >= 1
+          ? { start: Math.floor(obj.start) }
+          : {}),
       };
     case 'table':
       if (!Array.isArray(obj.headers) || !Array.isArray(obj.rows)) return null;
@@ -51,6 +69,15 @@ function sanitizeBlock(raw: unknown): ContentBlock | null {
         ...(typeof obj.invertOnDark === 'boolean' ? { invertOnDark: obj.invertOnDark } : {}),
         ...(typeof obj.maxWidth === 'string' && (VALID_WIDTHS as readonly string[]).includes(obj.maxWidth)
           ? { maxWidth: obj.maxWidth as (typeof VALID_WIDTHS)[number] }
+          : {}),
+        ...(typeof obj.widthPercent === 'number' && Number.isFinite(obj.widthPercent)
+          ? { widthPercent: Math.max(20, Math.min(100, Math.round(obj.widthPercent))) }
+          : {}),
+        ...(typeof obj.align === 'string' && (VALID_IMAGE_ALIGNS as readonly string[]).includes(obj.align)
+          ? { align: obj.align as (typeof VALID_IMAGE_ALIGNS)[number] }
+          : {}),
+        ...(typeof obj.layout === 'string' && (VALID_IMAGE_LAYOUTS as readonly string[]).includes(obj.layout)
+          ? { layout: obj.layout as (typeof VALID_IMAGE_LAYOUTS)[number] }
           : {}),
       };
     default:
@@ -126,6 +153,37 @@ export function parseMarkdownToBlocks(input: string): ContentBlock[] {
       continue;
     }
 
+    // Markdown table (| H1 | H2 | followed by | --- | --- |)
+    if (
+      trimmed.includes('|') &&
+      i + 1 < lines.length &&
+      /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/.test(lines[i + 1].trim())
+    ) {
+      const splitRow = (line: string): string[] =>
+        line
+          .trim()
+          .replace(/^\|/, '')
+          .replace(/\|$/, '')
+          .split('|')
+          .map((cell) => cell.trim());
+
+      const headers = splitRow(trimmed);
+      i += 2;
+      const rows: string[][] = [];
+      while (i < lines.length) {
+        const rowLine = lines[i].trim();
+        if (!rowLine || !rowLine.includes('|')) break;
+        const cells = splitRow(rowLine);
+        while (cells.length < headers.length) cells.push('');
+        rows.push(cells.slice(0, Math.max(headers.length, cells.length)));
+        i += 1;
+      }
+      if (headers.length > 0) {
+        blocks.push({ type: 'table', headers, rows });
+      }
+      continue;
+    }
+
     // Unordered list (- or *)
     if (/^[-*]\s+/.test(trimmed)) {
       const items: string[] = [];
@@ -147,7 +205,10 @@ export function parseMarkdownToBlocks(input: string): ContentBlock[] {
         !l ||
         l.startsWith('$$') ||
         /^##?\s+/.test(l) ||
-        /^[-*]\s+/.test(l)
+        /^[-*]\s+/.test(l) ||
+        (l.includes('|') &&
+          i + 1 < lines.length &&
+          /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/.test(lines[i + 1].trim()))
       ) {
         break;
       }
