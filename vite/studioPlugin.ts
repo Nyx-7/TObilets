@@ -1266,6 +1266,114 @@ export function createStudioPlugin(options: StudioPluginOptions): Plugin {
             return sendJson(res, 200, {ok: true});
           }
 
+          // 8c. DELETE /__studio_api/disciplines/:id/topics/:topicId?source=active|archived|any
+          if (method === 'DELETE' && topicMatch) {
+            const disciplineId = decodeURIComponent(topicMatch[1]);
+            const topicId = decodeURIComponent(topicMatch[2]);
+            if (!STUDIO_ITEM_ID_RE.test(topicId)) {
+              throw new HttpError(400, 'Некорректный ID материала.');
+            }
+            const sourceParam = urlObj.searchParams.get('source');
+            const source = sourceParam === 'active' || sourceParam === 'archived' ? sourceParam : 'any';
+            const loc = getDisciplineLocation(disciplineId);
+            let deletedActive = false;
+            let deletedArchived = false;
+
+            if (loc.format === 'folder') {
+              if (source !== 'archived') {
+                const existing = findTopicFileInFolder(loc.targetPath, topicId);
+                if (existing) {
+                  if (fs.lstatSync(existing.filePath).isSymbolicLink()) {
+                    throw new HttpError(403, 'Удаление символических ссылок запрещено.');
+                  }
+                  fs.unlinkSync(existing.filePath);
+                  deletedActive = true;
+                  syncFolderMetaStats(loc.targetPath, disciplineId);
+                }
+              }
+              if (source !== 'active') {
+                const archivePath = resolveSafeChild(loc.targetPath, '_archive', `${topicId}.json`);
+                if (fs.existsSync(archivePath)) {
+                  if (fs.lstatSync(archivePath).isSymbolicLink()) {
+                    throw new HttpError(403, 'Удаление символических ссылок запрещено.');
+                  }
+                  fs.unlinkSync(archivePath);
+                  deletedArchived = true;
+                }
+              }
+            } else {
+              if (source !== 'archived') {
+                const parsed = JSON.parse(fs.readFileSync(loc.targetPath, 'utf8')) as Record<string, unknown>;
+                const topics = Array.isArray(parsed.topics) ? ([...parsed.topics] as Array<Record<string, unknown>>) : [];
+                const idx = topics.findIndex((t) => asCleanString(t.id) === topicId);
+                if (idx >= 0) {
+                  topics.splice(idx, 1);
+                  parsed.topics = topics;
+                  if (parsed.meta && typeof parsed.meta === 'object' && !Array.isArray(parsed.meta)) {
+                    const counts = countTopicsSummary(topics);
+                    (parsed.meta as Record<string, unknown>).totalTopics =
+                      counts.themes > 0 ? counts.themes : topics.filter((t) => asCleanString(t.kind) !== 'cheatsheet').length;
+                  }
+                  writeFileAtomic(loc.targetPath, JSON.stringify(parsed, null, 2) + '\n');
+                  deletedActive = true;
+                }
+              }
+              if (source !== 'active' && fs.existsSync(backupsDir)) {
+                const suffix = `_archived_${disciplineId}_${topicId}.json`;
+                for (const entry of fs.readdirSync(backupsDir, {withFileTypes: true})) {
+                  if (!entry.isFile() || !entry.name.endsWith(suffix)) continue;
+                  const target = resolveSafeChild(backupsDir, entry.name);
+                  if (!fs.lstatSync(target).isSymbolicLink()) {
+                    fs.unlinkSync(target);
+                    deletedArchived = true;
+                  }
+                }
+              }
+            }
+
+            if (!deletedActive && !deletedArchived) {
+              throw new HttpError(404, 'Материал не найден.');
+            }
+
+            invalidateDisciplineModules(server, disciplineId);
+            return sendJson(res, 200, {ok: true, deletedActive, deletedArchived});
+          }
+
+          // 8d. DELETE /__studio_api/disciplines/:id/archive
+          const clearArchiveMatch = /^\/__studio_api\/disciplines\/([^/]+)\/archive$/.exec(pathname);
+          if (method === 'DELETE' && clearArchiveMatch) {
+            const disciplineId = decodeURIComponent(clearArchiveMatch[1]);
+            const loc = getDisciplineLocation(disciplineId);
+            let deletedCount = 0;
+
+            if (loc.format === 'folder') {
+              const archiveDir = resolveSafeChild(loc.targetPath, '_archive');
+              if (fs.existsSync(archiveDir) && !fs.lstatSync(archiveDir).isSymbolicLink()) {
+                for (const entry of fs.readdirSync(archiveDir, {withFileTypes: true})) {
+                  if (!entry.isFile() || !entry.name.endsWith('.json')) continue;
+                  const target = resolveSafeChild(archiveDir, entry.name);
+                  if (!fs.lstatSync(target).isSymbolicLink()) {
+                    fs.unlinkSync(target);
+                    deletedCount += 1;
+                  }
+                }
+              }
+            } else if (fs.existsSync(backupsDir)) {
+              const marker = `_archived_${disciplineId}_`;
+              for (const entry of fs.readdirSync(backupsDir, {withFileTypes: true})) {
+                if (!entry.isFile() || !entry.name.endsWith('.json') || !entry.name.includes(marker)) continue;
+                const target = resolveSafeChild(backupsDir, entry.name);
+                if (!fs.lstatSync(target).isSymbolicLink()) {
+                  fs.unlinkSync(target);
+                  deletedCount += 1;
+                }
+              }
+            }
+
+            invalidateDisciplineModules(server, disciplineId);
+            return sendJson(res, 200, {ok: true, deletedCount});
+          }
+
           // 9. PUT /__studio_api/disciplines/:id/tickets
           const ticketsMatch = /^\/__studio_api\/disciplines\/([^/]+)\/tickets$/.exec(pathname);
           if (method === 'PUT' && ticketsMatch) {

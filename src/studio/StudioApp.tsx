@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import type { ContentBlock, ExamQuestion, ExamTopic, TopicKind } from '../types/exam';
 import { ContentRenderer } from '../components/ContentRenderer';
+import { ArchiveModal } from './ArchiveModal';
 import { BlockEditor } from './BlockEditor';
 import { GitSyncModal } from './GitSyncModal';
 import { PhoneConnectModal } from './PhoneConnectModal';
@@ -205,6 +206,10 @@ export default function StudioApp() {
   const [deleteRemoveImages, setDeleteRemoveImages] = useState(true);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deletingDiscipline, setDeletingDiscipline] = useState(false);
+
+  const [archiveModalOpen, setArchiveModalOpen] = useState(false);
+  const [deleteTopicModalOpen, setDeleteTopicModalOpen] = useState(false);
+  const [deletingTopic, setDeletingTopic] = useState(false);
 
   const toastTimerRef = useRef<number | null>(null);
   const showToast = useCallback((type: 'ok' | 'error', text: string) => {
@@ -655,6 +660,81 @@ export default function StudioApp() {
       showToast('ok', 'Материал восстановлен из архива.');
     } catch (err) {
       showToast('error', err instanceof Error ? err.message : 'Не удалось восстановить.');
+      throw err;
+    }
+  };
+
+  const handleDeleteArchivedTopic = async (topicId: string) => {
+    if (!activeDisciplineId) return;
+    try {
+      await studioApi.deleteTopic(activeDisciplineId, topicId, 'archived');
+      clearDraft(activeDisciplineId, topicId);
+      await loadDisciplinesList(activeDisciplineId);
+      await openDiscipline(activeDisciplineId, {
+        topicId: selectedTopicId,
+        questionId: selectedQuestionId,
+      });
+      showToast('ok', 'Материал удалён из архива навсегда.');
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Не удалось удалить материал.');
+      throw err;
+    }
+  };
+
+  const handleClearArchive = async () => {
+    if (!activeDisciplineId) return;
+    try {
+      const res = await studioApi.clearArchive(activeDisciplineId);
+      await loadDisciplinesList(activeDisciplineId);
+      await openDiscipline(activeDisciplineId, {
+        topicId: selectedTopicId,
+        questionId: selectedQuestionId,
+      });
+      showToast('ok', `Архив очищен (удалено: ${res.deletedCount}).`);
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Не удалось очистить архив.');
+      throw err;
+    }
+  };
+
+  const handleConfirmDeleteActiveTopic = async () => {
+    if (!activeDisciplineId || !topicDraft) return;
+    const targetId = topicDraft.id;
+    const targetTitle = topicDraft.title || targetId;
+    setDeletingTopic(true);
+    try {
+      if (isNewUnsavedTopic) {
+        clearDraft(activeDisciplineId, targetId);
+        setDeleteTopicModalOpen(false);
+        const fallback =
+          disciplineFull?.data.topics.find((t) => (t.kind ?? 'theme') === 'theme') ??
+          disciplineFull?.data.topics[0] ??
+          null;
+        if (fallback) {
+          setSelectedTopicId(fallback.id);
+          setTopicDraft(deepClone(fallback));
+        } else {
+          setSelectedTopicId(null);
+          setTopicDraft(null);
+        }
+        setTopicDirty(false);
+        setRestoredDraftBanner(false);
+        setTopicUndo([]);
+        setTopicRedo([]);
+        showToast('ok', 'Черновик материала удалён.');
+        return;
+      }
+
+      await studioApi.deleteTopic(activeDisciplineId, targetId, 'active');
+      clearDraft(activeDisciplineId, targetId);
+      setDeleteTopicModalOpen(false);
+      await loadDisciplinesList(activeDisciplineId);
+      await openDiscipline(activeDisciplineId);
+      showToast('ok', `Материал «${targetTitle}» удалён навсегда.`);
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Не удалось удалить материал.');
+    } finally {
+      setDeletingTopic(false);
     }
   };
 
@@ -1095,7 +1175,7 @@ export default function StudioApp() {
             }}
             onAddTopic={handleAddTopic}
             onAddQuestion={handleAddQuestion}
-            onRestoreArchived={handleRestoreArchived}
+            onOpenArchive={() => setArchiveModalOpen(true)}
           />
         </div>
 
@@ -1457,14 +1537,26 @@ export default function StudioApp() {
                     <span className="font-mono text-[10px] tracking-wider text-[#71717A] uppercase">
                       ID: {topicDraft.id}
                     </span>
-                    <button
-                      type="button"
-                      onClick={handleArchiveTopic}
-                      className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-white/[0.10] bg-white/[0.03] px-2.5 text-[11px] text-[#A1A1AA] transition-colors hover:border-[#F87171]/35 hover:text-[#FCA5A5]"
-                    >
-                      <Archive className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>В архив</span>
-                    </button>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {!isNewUnsavedTopic && (
+                        <button
+                          type="button"
+                          onClick={handleArchiveTopic}
+                          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-white/[0.10] bg-white/[0.03] px-2.5 text-[11px] text-[#A1A1AA] transition-colors hover:border-white/[0.25] hover:bg-white/[0.08] hover:text-[#FAFAFA]"
+                        >
+                          <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>В архив</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTopicModalOpen(true)}
+                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#F87171]/25 bg-[#F87171]/[0.05] px-2.5 text-[11px] text-[#FCA5A5] transition-colors hover:border-[#F87171]/45 hover:bg-[#F87171]/15"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{isNewUnsavedTopic ? 'Удалить черновик' : 'Удалить'}</span>
+                      </button>
+                    </div>
                   </div>
 
                   <input
@@ -1752,6 +1844,110 @@ export default function StudioApp() {
           }
         }}
       />
+
+      <ArchiveModal
+        isOpen={archiveModalOpen}
+        onClose={() => setArchiveModalOpen(false)}
+        disciplineLabel={
+          activeDisciplineSummary
+            ? `${activeDisciplineSummary.code} - ${activeDisciplineSummary.title}`
+            : ''
+        }
+        items={archivedList}
+        onRestore={handleRestoreArchived}
+        onDeletePermanent={handleDeleteArchivedTopic}
+        onClearAll={handleClearArchive}
+      />
+
+      {deleteTopicModalOpen && topicDraft && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="studio-delete-topic-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !deletingTopic) {
+              setDeleteTopicModalOpen(false);
+            }
+          }}
+        >
+          <div className="w-full max-w-md space-y-4 rounded-2xl border border-white/[0.14] bg-[#0B0B10] p-5 shadow-2xl">
+            <div className="space-y-1">
+              <h3
+                id="studio-delete-topic-title"
+                className="font-display text-base font-semibold text-[#FAFAFA]"
+              >
+                {isNewUnsavedTopic ? 'Удалить черновик материала?' : 'Удалить материал навсегда?'}
+              </h3>
+              <p className="text-xs leading-relaxed text-[#A1A1AA]">
+                <span className="font-medium text-[#FAFAFA]">
+                  {topicDraft.title || topicDraft.id}
+                </span>{' '}
+                (<span className="font-mono">{topicDraft.id}</span>).{' '}
+                {isNewUnsavedTopic
+                  ? 'Материал ещё не сохранён на диск - несохранённый черновик будет удалён.'
+                  : 'Файл будет удалён окончательно минуя архив. Если хотите сохранить возможность восстановления, нажмите «В архив».'}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={deletingTopic}
+                onClick={() => setDeleteTopicModalOpen(false)}
+                className="min-h-[38px] rounded-xl border border-white/[0.12] bg-white/[0.04] px-3.5 text-xs font-medium text-[#E4E4E7] transition-colors hover:bg-white/[0.09] disabled:opacity-45"
+              >
+                Отмена
+              </button>
+              {!isNewUnsavedTopic && (
+                <button
+                  type="button"
+                  disabled={deletingTopic}
+                  onClick={async () => {
+                    setDeleteTopicModalOpen(false);
+                    if (!activeDisciplineId) return;
+                    try {
+                      await studioApi.archiveTopic(activeDisciplineId, topicDraft.id);
+                      clearDraft(activeDisciplineId, topicDraft.id);
+                      await loadDisciplinesList(activeDisciplineId);
+                      await openDiscipline(activeDisciplineId);
+                      showToast('ok', 'Материал перемещён в архив.');
+                    } catch (err) {
+                      showToast(
+                        'error',
+                        err instanceof Error ? err.message : 'Не удалось архивировать.',
+                      );
+                    }
+                  }}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/[0.14] bg-white/[0.06] px-3.5 text-xs font-medium text-[#FAFAFA] transition-colors hover:bg-white/[0.12] disabled:opacity-45"
+                >
+                  <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>В архив</span>
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={deletingTopic}
+                onClick={() => void handleConfirmDeleteActiveTopic()}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#F87171]/45 bg-[#EF4444]/85 px-4 text-xs font-semibold text-white transition-colors hover:bg-[#DC2626] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {deletingTopic ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>
+                  {deletingTopic
+                    ? 'Удаление...'
+                    : isNewUnsavedTopic
+                      ? 'Удалить черновик'
+                      : 'Удалить навсегда'}
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {deleteModalOpen && activeDisciplineSummary && (
         <div

@@ -7,7 +7,6 @@ import {
   FolderPlus,
   HelpCircle,
   Plus,
-  RotateCcw,
   Search,
   Settings,
   Trash2,
@@ -43,7 +42,7 @@ interface StudioSidebarProps {
   onSelectQuestion: (questionId: string) => void;
   onAddTopic: () => void;
   onAddQuestion: () => void;
-  onRestoreArchived: (topicId: string) => void;
+  onOpenArchive: () => void;
 }
 
 const SECTION_TABS: Array<{
@@ -85,10 +84,9 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
   onSelectQuestion,
   onAddTopic,
   onAddQuestion,
-  onRestoreArchived,
+  onOpenArchive,
 }) => {
   const [search, setSearch] = useState('');
-  const [showArchive, setShowArchive] = useState(false);
   const [creatingDisc, setCreatingDisc] = useState(false);
   const [newId, setNewId] = useState('');
   const [idManuallyEdited, setIdManuallyEdited] = useState(false);
@@ -401,37 +399,23 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
       <div className="border-t border-white/[0.08] p-2.5">
         <button
           type="button"
-          onClick={() => setShowArchive((v) => !v)}
-          className="flex min-h-[38px] w-full items-center justify-between rounded-lg px-2.5 text-xs text-[#A1A1AA] transition-colors hover:bg-white/[0.05] hover:text-[#FAFAFA]"
+          onClick={onOpenArchive}
+          className="flex min-h-[40px] w-full items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 text-xs font-medium text-[#D4D4D8] transition-colors hover:border-white/[0.18] hover:bg-white/[0.07] hover:text-[#FAFAFA]"
         >
           <span className="inline-flex items-center gap-2">
-            <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+            <Archive className="h-3.5 w-3.5 text-[#A1A1AA]" aria-hidden="true" />
             <span>Архив</span>
           </span>
-          <span className="font-mono text-[11px] tabular-nums">{archived.length}</span>
+          <span
+            className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+              archived.length > 0
+                ? 'bg-white/[0.10] text-[#FAFAFA]'
+                : 'text-[#71717A]'
+            }`}
+          >
+            {archived.length}
+          </span>
         </button>
-
-        {showArchive && archived.length > 0 && (
-          <div className="space-scroll mt-2 max-h-40 space-y-1 overflow-y-auto rounded-lg border border-white/[0.08] bg-[#07070A] p-2">
-            {archived.map((item) => (
-              <div
-                key={item.id}
-                className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-xs text-[#D4D4D8]"
-              >
-                <span className="truncate">{item.title}</span>
-                <button
-                  type="button"
-                  onClick={() => onRestoreArchived(item.id)}
-                  title="Восстановить из архива"
-                  className="inline-flex min-h-[28px] shrink-0 items-center gap-1 rounded border border-white/[0.12] bg-white/[0.05] px-2 text-[10px] text-[#FAFAFA] hover:bg-white/[0.12]"
-                >
-                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                  <span>Вернуть</span>
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
     </aside>
   );

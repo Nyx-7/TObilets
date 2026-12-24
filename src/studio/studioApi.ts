@@ -224,6 +224,24 @@ export const studioApi = {
     );
   },
 
+  deleteTopic(
+    disciplineId: string,
+    topicId: string,
+    source: 'active' | 'archived' | 'any' = 'any',
+  ): Promise<{ ok: boolean; deletedActive: boolean; deletedArchived: boolean }> {
+    return requestJson<{ ok: boolean; deletedActive: boolean; deletedArchived: boolean }>(
+      `/__studio_api/disciplines/${encodeURIComponent(disciplineId)}/topics/${encodeURIComponent(topicId)}?source=${source}`,
+      { method: 'DELETE' },
+    );
+  },
+
+  clearArchive(disciplineId: string): Promise<{ ok: boolean; deletedCount: number }> {
+    return requestJson<{ ok: boolean; deletedCount: number }>(
+      `/__studio_api/disciplines/${encodeURIComponent(disciplineId)}/archive`,
+      { method: 'DELETE' },
+    );
+  },
+
   saveTickets(
     disciplineId: string,
     questions: ExamQuestion[],
