@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "discipline": {
+    "id": "test1",
+    "code": "ТЕСТ1",
+    "title": "тест",
+    "shortTitle": "тест",
+    "direction": "музыка",
+    "description": "нафинг",
+    "teacher": "",
+    "semester": "",
+    "order": 100,
+    "defaultTab": "topics",
+    "stats": {
+      "topics": 1,
+      "lectures": 0,
+      "practices": 0,
+      "labs": 0,
+      "independent": 0,
+      "questions": 0
+    }
+  },
+  "meta": {
+    "title": "ТЕСТ1 - тест",
+    "subtitle": "нафинг",
+    "teacher": "",
+    "totalQuestions": 0,
+    "totalTopics": 1,
+    "priorityTopicIds": []
+  },
+  "categories": [],
+  "sections": []
+}
