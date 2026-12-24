@@ -1,8 +1,18 @@
+export type ListStyle =
+  | 'disc'
+  | 'dash'
+  | 'decimal'
+  | 'decimal-paren'
+  | 'roman'
+  | 'alpha-ru'
+  | 'alpha-en'
+  | 'check';
+
 export type ContentBlock =
   | { type: 'h1'; text: string }
   | { type: 'h2'; text: string }
   | { type: 'p'; text: string }
-  | { type: 'ul'; items: string[] }
+  | { type: 'ul'; items: string[]; listStyle?: ListStyle; start?: number }
   | { type: 'table'; headers: string[]; rows: string[][] }
   | { type: 'formula'; tex: string; caption?: string }
   | {
@@ -12,6 +22,9 @@ export type ContentBlock =
       caption?: string;
       invertOnDark?: boolean;
       maxWidth?: 'sm' | 'md' | 'lg' | 'full';
+      widthPercent?: number;
+      align?: 'left' | 'center' | 'right';
+      layout?: 'block' | 'float-left' | 'float-right';
     };
 
 export interface ExamQuestion {

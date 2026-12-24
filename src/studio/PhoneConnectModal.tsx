@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Copy, Smartphone, X } from 'lucide-react';
+import { Check, Copy, Network, Smartphone, X } from 'lucide-react';
+import type { StudioLanInterface } from './studioApi';
 
 interface PhoneConnectModalProps {
   isOpen: boolean;
   onClose: () => void;
   qrUrl: string | null;
   lanUrls: string[];
+  lanInterfaces?: StudioLanInterface[];
 }
 
 export const PhoneConnectModal: React.FC<PhoneConnectModalProps> = ({
@@ -13,9 +15,22 @@ export const PhoneConnectModal: React.FC<PhoneConnectModalProps> = ({
   onClose,
   qrUrl,
   lanUrls,
+  lanInterfaces = [],
 }) => {
+  const [selectedAddress, setSelectedAddress] = useState<string>('');
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (lanInterfaces.length > 0) {
+      setSelectedAddress((prev) =>
+        lanInterfaces.some((i) => i.address === prev) ? prev : lanInterfaces[0].address,
+      );
+    } else {
+      setSelectedAddress('');
+    }
+  }, [isOpen, lanInterfaces]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -29,15 +44,20 @@ export const PhoneConnectModal: React.FC<PhoneConnectModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, onClose]);
 
+  const activeInterface =
+    lanInterfaces.find((i) => i.address === selectedAddress) ?? lanInterfaces[0] ?? null;
+  const activeQrUrl = activeInterface?.qrUrl ?? qrUrl;
+  const displayAddress = activeInterface?.url ?? lanUrls[0] ?? qrUrl ?? '';
+
   useEffect(() => {
-    if (!isOpen || !qrUrl) {
+    if (!isOpen || !activeQrUrl) {
       setQrDataUrl(null);
       return;
     }
     let cancelled = false;
     import('qrcode')
       .then((QRCode) =>
-        QRCode.toDataURL(qrUrl, {
+        QRCode.toDataURL(activeQrUrl, {
           width: 240,
           margin: 2,
           color: {
@@ -56,16 +76,14 @@ export const PhoneConnectModal: React.FC<PhoneConnectModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, qrUrl]);
+  }, [isOpen, activeQrUrl]);
 
   if (!isOpen) return null;
 
-  const displayAddress = lanUrls[0] ?? qrUrl ?? '';
-
   const handleCopy = async () => {
-    if (!qrUrl) return;
+    if (!activeQrUrl) return;
     try {
-      await navigator.clipboard.writeText(qrUrl);
+      await navigator.clipboard.writeText(activeQrUrl);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -103,6 +121,45 @@ export const PhoneConnectModal: React.FC<PhoneConnectModalProps> = ({
         </div>
 
         <div className="space-y-4 p-5 text-center">
+          {lanInterfaces.length > 1 && (
+            <div className="space-y-1.5 text-left">
+              <div className="flex items-center gap-1.5 font-mono text-[10px] tracking-wider text-[#71717A] uppercase">
+                <Network className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Сетевой интерфейс</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {lanInterfaces.map((iface) => {
+                  const active = activeInterface?.address === iface.address;
+                  return (
+                    <button
+                      key={iface.address}
+                      type="button"
+                      onClick={() => setSelectedAddress(iface.address)}
+                      className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 font-mono text-[11px] transition-colors ${
+                        active
+                          ? 'border-[#FAFAFA] bg-[#FAFAFA] text-[#09090B]'
+                          : 'border-white/[0.12] bg-white/[0.04] text-[#D4D4D8] hover:border-white/[0.24] hover:text-[#FAFAFA]'
+                      }`}
+                    >
+                      <span>
+                        {iface.name} · {iface.address}
+                      </span>
+                      {iface.isVirtual && (
+                        <span
+                          className={`rounded px-1 text-[9px] uppercase ${
+                            active ? 'bg-black/15 text-[#09090B]' : 'bg-white/[0.08] text-[#A1A1AA]'
+                          }`}
+                        >
+                          вирт.
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {qrDataUrl ? (
             <div className="mx-auto inline-flex rounded-2xl border border-white/[0.14] bg-[#FAFAFA] p-3">
               <img
@@ -113,7 +170,7 @@ export const PhoneConnectModal: React.FC<PhoneConnectModalProps> = ({
             </div>
           ) : (
             <div className="mx-auto flex h-56 w-56 items-center justify-center rounded-2xl border border-white/[0.10] bg-white/[0.03] px-4 text-xs text-[#A1A1AA]">
-              {qrUrl ? 'Генерация QR-кода...' : 'Локальный адрес сети недоступен'}
+              {activeQrUrl ? 'Генерация QR-кода...' : 'Локальный адрес сети недоступен'}
             </div>
           )}
 
@@ -122,7 +179,7 @@ export const PhoneConnectModal: React.FC<PhoneConnectModalProps> = ({
               <code className="min-w-0 flex-1 truncate font-mono text-[11px] text-[#D4D4D8]">
                 {displayAddress}
               </code>
-              {qrUrl && (
+              {activeQrUrl && (
                 <button
                   type="button"
                   onClick={handleCopy}

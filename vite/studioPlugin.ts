@@ -153,29 +153,49 @@ function isLocalhostRequest(req: IncomingMessage): boolean {
   return hostName === 'localhost' || hostName === '127.0.0.1' || hostName === '::1';
 }
 
-function getLanIpv4Addresses(): string[] {
-  const nets = os.networkInterfaces();
-  const preferred: string[] = [];
-  const other: string[] = [];
+interface LanInterfaceInfo {
+  name: string;
+  address: string;
+  isVirtual: boolean;
+}
 
-  for (const entries of Object.values(nets)) {
+const VIRTUAL_IFACE_RE =
+  /vgate|vethernet|virtual|vmware|vbox|docker|wsl|hyper-v|tun|tap|wg|utun|hamachi|radmin|zerotier|loopback|tailscale/i;
+const PHYSICAL_PREFERRED_RE = /^(ethernet|wi-?fi|wlan|en0|eth0|enp)/i;
+
+function getLanInterfaces(): LanInterfaceInfo[] {
+  const nets = os.networkInterfaces();
+  const collected: LanInterfaceInfo[] = [];
+  const seenAddr = new Set<string>();
+
+  for (const [name, entries] of Object.entries(nets)) {
     if (!entries) continue;
+    const isVirtual = VIRTUAL_IFACE_RE.test(name);
     for (const net of entries) {
       if (net.internal || net.family !== 'IPv4') continue;
       if (net.address.startsWith('169.254.')) continue;
-      if (
-        net.address.startsWith('192.168.') ||
-        net.address.startsWith('10.') ||
-        /^172\.(1[6-9]|2\d|3[0-1])\./.test(net.address) ||
-        /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(net.address)
-      ) {
-        preferred.push(net.address);
-      } else {
-        other.push(net.address);
-      }
+      if (seenAddr.has(net.address)) continue;
+      seenAddr.add(net.address);
+      collected.push({ name, address: net.address, isVirtual });
     }
   }
-  return Array.from(new Set([...preferred, ...other]));
+
+  const rank = (info: LanInterfaceInfo): number => {
+    if (info.isVirtual) return 4;
+    if (info.address.startsWith('192.168.')) {
+      return PHYSICAL_PREFERRED_RE.test(info.name) ? 0 : 1;
+    }
+    if (info.address.startsWith('10.') || /^172\.(1[6-9]|2\d|3[0-1])\./.test(info.address)) {
+      return 2;
+    }
+    return 3;
+  };
+
+  return collected.sort((a, b) => {
+    const rDiff = rank(a) - rank(b);
+    if (rDiff !== 0) return rDiff;
+    return a.name.localeCompare(b.name);
+  });
 }
 
 function sendJson(res: ServerResponse, status: number, payload: unknown): void {
@@ -582,7 +602,11 @@ export function createStudioPlugin(options: StudioPluginOptions): Plugin {
     }
 
     if (invalidated && process.env.DISABLE_HMR !== 'true') {
-      server.ws.send({type: 'full-reload'});
+      server.ws.send({
+        type: 'custom',
+        event: 'studium:content-updated',
+        data: {disciplineId: invalidateAllData ? null : (disciplineId ?? null)},
+      });
     }
   }
 
@@ -859,10 +883,14 @@ export function createStudioPlugin(options: StudioPluginOptions): Plugin {
         if (addr && typeof addr === 'object' && addr.port) {
           activePort = addr.port;
         }
-        const lanIps = getLanIpv4Addresses();
+        const lanIfaces = getLanInterfaces();
         console.log(`\n  [Studium Studio] PC: http://localhost:${activePort}/studio`);
-        if (lanIps.length > 0) {
-          console.log(`  [Studium Studio] Phone (LAN): http://${lanIps[0]}:${activePort}/studio?token=${studioToken}\n`);
+        if (lanIfaces.length > 0) {
+          const primary = lanIfaces[0];
+          const label = primary.isVirtual ? `${primary.name} (virtual)` : primary.name;
+          console.log(
+            `  [Studium Studio] Phone (${label}): http://${primary.address}:${activePort}/studio?token=${studioToken}\n`,
+          );
         } else {
           console.log(`  [Studium Studio] Token: ${studioToken}\n`);
         }
@@ -890,11 +918,18 @@ export function createStudioPlugin(options: StudioPluginOptions): Plugin {
           // 1. GET /__studio_api/session
           if (method === 'GET' && pathname === '/__studio_api/session') {
             const auth = isAuthorized(req);
-            const lanIps = auth.authorized ? getLanIpv4Addresses() : [];
-            const lanUrls = lanIps.map((ip) => `http://${ip}:${activePort}/studio`);
+            const rawIfaces = auth.authorized ? getLanInterfaces() : [];
+            const lanInterfaces = rawIfaces.map((iface) => ({
+              name: iface.name,
+              address: iface.address,
+              isVirtual: iface.isVirtual,
+              url: `http://${iface.address}:${activePort}/studio`,
+              qrUrl: `http://${iface.address}:${activePort}/studio?token=${encodeURIComponent(studioToken)}`,
+            }));
+            const lanUrls = lanInterfaces.map((i) => i.url);
             const qrUrl =
-              auth.authorized && lanIps.length > 0
-                ? `http://${lanIps[0]}:${activePort}/studio?token=${encodeURIComponent(studioToken)}`
+              auth.authorized && lanInterfaces.length > 0
+                ? lanInterfaces[0].qrUrl
                 : auth.authorized
                   ? `http://localhost:${activePort}/studio?token=${encodeURIComponent(studioToken)}`
                   : null;
@@ -903,6 +938,7 @@ export function createStudioPlugin(options: StudioPluginOptions): Plugin {
               isLocalhost: auth.isLocalhost,
               gitAvailable: hasGitRepo(),
               lanUrls,
+              lanInterfaces,
               qrUrl,
             });
           }

@@ -62,6 +62,8 @@
 │   │   ├── search.ts            # Мульти-дисциплинарный поиск и подсветка совпадений
 │   │   ├── swUpdater.ts         # Проверка новых билдов и обновление SW
 │   │   ├── mathParser.ts        # Безопасный парсер встроенного LaTeX ($...$)
+│   │   ├── mathFormulaHelper.ts # Нормализация LaTeX и транслитерация ID
+│   │   ├── listMarkers.ts       # Маркеры и нумерация списков в стиле Word
 │   │   ├── katexLoader.ts       # Ленивая загрузка KaTeX и его CSS/шрифтов
 │   │   └── *.test.ts            # Unit-тесты (node:test через tsx)
 │   └── components/
@@ -119,8 +121,8 @@ npm run start
 В режиме разработки (`npm run dev`) доступен визуальный редактор материалов `http://localhost:3000/studio` (также тихая ссылка в настройках):
 
 - **Изоляция production:** маршрут подключён строго под `import.meta.env.DEV`, а dev-API плагин `vite/studioPlugin.ts` (`/__studio_api/*`) работает только с `apply: 'serve'`. В production-сборку `dist/` попадает 0 байт кода конструктора и API.
-- **Подключение телефона по QR/Wi-Fi:** на localhost Студия открывается напрямую; для телефона в той же сети dev-сервер генерирует одноразовый 32-байтный токен в памяти, обмениваемый на `HttpOnly; SameSite=Strict` cookie (`timingSafeEqual` + CSRF-заголовок `X-Studio-Request: 1`).
-- **Контент и бэкапы:** блочный редактор (H1, H2, абзацы, списки, таблицы, формулы KaTeX, картинки с автосжатием в WebP), быстрый импорт из Markdown/JSON, Undo/Redo, черновики в `localStorage`, автобэкапы в `.studio-backups/` (40 снимков) и мягкий архив `_archive/`.
+- **Подключение телефона по QR/Wi-Fi:** на localhost Студия открывается напрямую; для телефона в той же сети dev-сервер выбирает физический адаптер `Ethernet`/`Wi-Fi` (с переключателем интерфейсов в модалке, виртуальные адаптеры уходят в конец) и генерирует одноразовый 32-байтный токен в памяти, обмениваемый на `HttpOnly; SameSite=Strict` cookie (`timingSafeEqual` + CSRF-заголовок `X-Studio-Request: 1`).
+- **Контент и бэкапы:** блочный редактор с перетаскиванием блоков (drag-and-drop за ручку), визуальный конструктор формул (в т.ч. встроенных `$...$`), нумерация списков в стиле Word, изменение размера и обтекание картинок (drag-resize 30-100%, `left/center/right`, `float`), быстрый импорт из Markdown/JSON, сохранение без full-reload (`studium:content-updated`), Undo/Redo, черновики в `localStorage`, автобэкапы в `.studio-backups/` (40 снимков) и мягкий архив `_archive/`.
 - **Безопасная синхронизация с GitHub:** если есть `.git`, Студия проверяет обновления через `git fetch`, подтягивает их через `git pull --rebase --autostash` (с автоматическим `git rebase --abort` при конфликте) и коммитит только `src/data/disciplines` и `public/images` без `--force`.
 
 ## Переменные окружения

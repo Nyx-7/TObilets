@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import type { ExamQuestion, ExamTopic } from '../types/exam';
+import { transliterateTitleToId } from '../utils/mathFormulaHelper';
 import type { StudioArchivedItem, StudioDisciplineSummary } from './studioApi';
 
 export type StudioSectionTab = 'themes' | 'lectures' | 'practicum' | 'tickets' | 'settings';
@@ -31,6 +32,7 @@ interface StudioSidebarProps {
   activeTab: StudioSectionTab;
   onTabChange: (tab: StudioSectionTab) => void;
   topics: ExamTopic[];
+  unsavedTopic?: ExamTopic | null;
   questions: ExamQuestion[];
   archived: StudioArchivedItem[];
   selectedTopicId: string | null;
@@ -42,13 +44,26 @@ interface StudioSidebarProps {
   onRestoreArchived: (topicId: string) => void;
 }
 
-const SECTION_TABS: Array<{ id: StudioSectionTab; label: string; icon: React.ReactNode }> = [
-  { id: 'themes', label: 'Темы', icon: <BookOpen className="h-3.5 w-3.5" aria-hidden="true" /> },
-  { id: 'lectures', label: 'Лекции', icon: <FileText className="h-3.5 w-3.5" aria-hidden="true" /> },
-  { id: 'practicum', label: 'Практикум', icon: <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" /> },
-  { id: 'tickets', label: 'Билеты', icon: <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" /> },
-  { id: 'settings', label: 'Настройки', icon: <Settings className="h-3.5 w-3.5" aria-hidden="true" /> },
+const SECTION_TABS: Array<{
+  id: StudioSectionTab;
+  shortLabel: string;
+  fullLabel: string;
+  icon: React.ReactNode;
+}> = [
+  { id: 'themes', shortLabel: 'Темы', fullLabel: 'Темы', icon: <BookOpen className="h-3.5 w-3.5" aria-hidden="true" /> },
+  { id: 'lectures', shortLabel: 'Лекц.', fullLabel: 'Лекции', icon: <FileText className="h-3.5 w-3.5" aria-hidden="true" /> },
+  { id: 'practicum', shortLabel: 'Практ.', fullLabel: 'Практикум', icon: <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" /> },
+  { id: 'tickets', shortLabel: 'Билеты', fullLabel: 'Билеты', icon: <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" /> },
+  { id: 'settings', shortLabel: 'Опции', fullLabel: 'Настройки дисциплины', icon: <Settings className="h-3.5 w-3.5" aria-hidden="true" /> },
 ];
+
+function topicMatchesTab(topic: ExamTopic, tab: StudioSectionTab): boolean {
+  const k = topic.kind ?? 'theme';
+  if (tab === 'themes') return k === 'theme' || k === 'cheatsheet';
+  if (tab === 'lectures') return k === 'lecture';
+  if (tab === 'practicum') return k === 'practice' || k === 'lab';
+  return false;
+}
 
 export const StudioSidebar: React.FC<StudioSidebarProps> = ({
   disciplines,
@@ -58,6 +73,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
   activeTab,
   onTabChange,
   topics,
+  unsavedTopic = null,
   questions,
   archived,
   selectedTopicId,
@@ -72,6 +88,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
   const [showArchive, setShowArchive] = useState(false);
   const [creatingDisc, setCreatingDisc] = useState(false);
   const [newId, setNewId] = useState('');
+  const [idManuallyEdited, setIdManuallyEdited] = useState(false);
   const [newCode, setNewCode] = useState('');
   const [newTitle, setNewTitle] = useState('');
   const [newDirection, setNewDirection] = useState('');
@@ -82,21 +99,26 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
   const query = search.trim().toLowerCase().replace(/ё/g, 'е');
 
   const filteredTopics = useMemo(() => {
-    const byTab = topics.filter((t) => {
-      const k = t.kind ?? 'theme';
-      if (activeTab === 'themes') return k === 'theme' || k === 'cheatsheet';
-      if (activeTab === 'lectures') return k === 'lecture';
-      if (activeTab === 'practicum') return k === 'practice' || k === 'lab';
-      return false;
-    });
-    if (!query) return byTab;
-    return byTab.filter((t) =>
+    const merged: Array<{ topic: ExamTopic; isNew: boolean }> = topics
+      .filter((t) => topicMatchesTab(t, activeTab))
+      .map((t) => ({ topic: t, isNew: false }));
+
+    if (
+      unsavedTopic &&
+      topicMatchesTab(unsavedTopic, activeTab) &&
+      !topics.some((t) => t.id === unsavedTopic.id)
+    ) {
+      merged.unshift({ topic: unsavedTopic, isNew: true });
+    }
+
+    if (!query) return merged;
+    return merged.filter(({ topic: t }) =>
       `${t.id} ${t.title} ${t.subtitle} ${t.section ?? ''}`
         .toLowerCase()
         .replace(/ё/g, 'е')
         .includes(query),
     );
-  }, [topics, activeTab, query]);
+  }, [topics, unsavedTopic, activeTab, query]);
 
   const filteredQuestions = useMemo(() => {
     if (!query) return questions;
@@ -105,19 +127,28 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
     );
   }, [questions, query]);
 
+  const handleTitleChange = (val: string) => {
+    setNewTitle(val);
+    if (!idManuallyEdited) {
+      setNewId(transliterateTitleToId(val));
+    }
+  };
+
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setCreateErr(null);
     setSubmitting(true);
     try {
+      const resolvedId = (newId.trim() || transliterateTitleToId(newTitle)).toLowerCase();
       await onCreateDiscipline({
-        id: newId.trim().toLowerCase(),
+        id: resolvedId,
         code: newCode.trim(),
         title: newTitle.trim(),
         direction: newDirection.trim() || 'Общие',
         description: newDesc.trim(),
       });
       setNewId('');
+      setIdManuallyEdited(false);
       setNewCode('');
       setNewTitle('');
       setNewDirection('');
@@ -166,10 +197,10 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
             <input
               type="text"
               required
-              value={newId}
-              onChange={(e) => setNewId(e.target.value)}
-              placeholder="id (напр. op-05-energetika)"
-              className="min-h-[36px] w-full rounded-lg border border-white/[0.10] bg-[#0B0B0F] px-2.5 font-mono text-xs text-[#FAFAFA] outline-none focus:border-white/[0.28]"
+              value={newTitle}
+              onChange={(e) => handleTitleChange(e.target.value)}
+              placeholder="Название (напр. Физика)"
+              className="min-h-[36px] w-full rounded-lg border border-white/[0.10] bg-[#0B0B0F] px-2.5 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.28]"
             />
             <input
               type="text"
@@ -182,10 +213,13 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
             <input
               type="text"
               required
-              value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)}
-              placeholder="Название дисциплины"
-              className="min-h-[36px] w-full rounded-lg border border-white/[0.10] bg-[#0B0B0F] px-2.5 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.28]"
+              value={newId}
+              onChange={(e) => {
+                setIdManuallyEdited(true);
+                setNewId(e.target.value);
+              }}
+              placeholder="id (авто из названия)"
+              className="min-h-[36px] w-full rounded-lg border border-white/[0.10] bg-[#0B0B0F] px-2.5 font-mono text-xs text-[#FAFAFA] outline-none focus:border-white/[0.28]"
             />
             <input
               type="text"
@@ -221,16 +255,16 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
             <button
               key={tab.id}
               type="button"
-              title={tab.label}
+              title={tab.fullLabel}
               onClick={() => onTabChange(tab.id)}
-              className={`flex min-h-[40px] flex-col items-center justify-center gap-0.5 rounded-lg text-[10px] font-medium transition-colors ${
+              className={`flex min-h-[42px] flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 text-[10px] font-medium transition-colors ${
                 active
                   ? 'bg-[#FAFAFA] text-[#09090B]'
                   : 'text-[#A1A1AA] hover:bg-white/[0.06] hover:text-[#FAFAFA]'
               }`}
             >
               {tab.icon}
-              <span className="truncate">{tab.label.slice(0, 5)}</span>
+              <span className="leading-none">{tab.shortLabel}</span>
             </button>
           );
         })}
@@ -308,7 +342,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
         ) : filteredTopics.length === 0 ? (
           <p className="px-2 py-6 text-center text-xs text-[#71717A]">Материалы не найдены</p>
         ) : (
-          filteredTopics.map((topic, idx) => {
+          filteredTopics.map(({ topic, isNew }, idx) => {
             const active = selectedTopicId === topic.id;
             return (
               <button
@@ -322,11 +356,18 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
                 }`}
               >
                 <div className="flex w-full items-center justify-between gap-2">
-                  <span className="font-mono text-[10px] text-[#A1A1AA]">
-                    {String(idx + 1).padStart(2, '0')} · {topic.kind ?? 'theme'}
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-[#A1A1AA]">
+                    <span>
+                      {isNew ? '••' : String(idx + 1).padStart(2, '0')} · {topic.kind ?? 'theme'}
+                    </span>
+                    {isNew && (
+                      <span className="rounded bg-[#34D399]/20 px-1.5 py-0.5 text-[9px] font-semibold text-[#34D399] uppercase">
+                        Новый
+                      </span>
+                    )}
                   </span>
                   {topic.section && (
-                    <span className="max-w-[110px] truncate text-[10px] text-[#71717A]">
+                    <span className="max-w-[96px] truncate text-[10px] text-[#71717A]">
                       {topic.section}
                     </span>
                   )}

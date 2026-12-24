@@ -10,6 +10,7 @@ import {
 } from '../utils/examHelpers';
 import { splitByHighlight } from '../utils/search';
 import { parseInlineMath } from '../utils/mathParser';
+import { formatListMarker, isOrderedListStyle } from '../utils/listMarkers';
 import { useModalHistoryBack } from '../hooks/useModalHistoryBack';
 import { useSwipeSheet } from '../hooks/useSwipeSheet';
 import { MathFormula } from './MathFormula';
@@ -51,39 +52,39 @@ interface TableScalePreset {
 const TABLE_SCALES: TableScalePreset[] = [
   {
     label: '70%',
-    tableClass: 'min-w-0 text-[0.38em]',
-    thClass: 'px-1 py-1 font-mono text-[6.5px] leading-tight font-medium tracking-normal text-[#F4F4F5] uppercase',
-    tdClass: 'px-1 py-1 align-top leading-tight text-[#D4D4D8] whitespace-pre-line break-words',
+    tableClass: 'min-w-0 text-[0.38em] md:text-[0.72em]',
+    thClass: 'px-1 py-1 font-mono text-[6.5px] leading-tight font-medium tracking-normal text-[#F4F4F5] uppercase md:px-2.5 md:py-2 md:text-[10px] md:tracking-wide',
+    tdClass: 'px-1 py-1 align-top leading-tight text-[#D4D4D8] whitespace-pre-line break-words md:px-2.5 md:py-2 md:leading-snug',
   },
   {
     label: '85%',
-    tableClass: 'min-w-0 text-[0.45em]',
-    thClass: 'px-1.5 py-1 font-mono text-[7.5px] leading-tight font-medium tracking-normal text-[#F4F4F5] uppercase',
-    tdClass: 'px-1.5 py-1 align-top leading-snug text-[#D4D4D8] whitespace-pre-line break-words',
+    tableClass: 'min-w-0 text-[0.45em] md:text-[0.82em]',
+    thClass: 'px-1.5 py-1 font-mono text-[7.5px] leading-tight font-medium tracking-normal text-[#F4F4F5] uppercase md:px-3 md:py-2 md:text-[10.5px] md:tracking-wide',
+    tdClass: 'px-1.5 py-1 align-top leading-snug text-[#D4D4D8] whitespace-pre-line break-words md:px-3 md:py-2 md:leading-normal',
   },
   {
     label: '100%',
-    tableClass: 'min-w-0 text-[0.52em]',
-    thClass: 'px-1.5 py-1.5 font-mono text-[8px] leading-tight font-medium tracking-normal text-[#F4F4F5] uppercase',
-    tdClass: 'px-1.5 py-1.5 align-top leading-snug text-[#D4D4D8] whitespace-pre-line break-words',
+    tableClass: 'min-w-0 text-[0.52em] md:text-[0.94em]',
+    thClass: 'px-1.5 py-1.5 font-mono text-[8px] leading-tight font-medium tracking-normal text-[#F4F4F5] uppercase md:px-3.5 md:py-2.5 md:text-[11px] md:tracking-wider',
+    tdClass: 'px-1.5 py-1.5 align-top leading-snug text-[#D4D4D8] whitespace-pre-line break-words md:px-3.5 md:py-2.5 md:leading-relaxed',
   },
   {
     label: '125%',
-    tableClass: 'min-w-0 text-[0.64em]',
-    thClass: 'px-2 py-2 font-mono text-[9px] leading-tight font-medium tracking-wide text-[#F4F4F5] uppercase',
-    tdClass: 'px-2 py-2 align-top leading-snug text-[#D4D4D8] whitespace-pre-line break-words',
+    tableClass: 'min-w-0 text-[0.64em] md:text-[1.06em]',
+    thClass: 'px-2 py-2 font-mono text-[9px] leading-tight font-medium tracking-wide text-[#F4F4F5] uppercase md:px-4 md:py-3 md:text-[12px] md:tracking-wider',
+    tdClass: 'px-2 py-2 align-top leading-snug text-[#D4D4D8] whitespace-pre-line break-words md:px-4 md:py-3 md:leading-relaxed',
   },
   {
     label: '150%',
-    tableClass: 'min-w-[340px] text-[0.76em]',
-    thClass: 'px-2.5 py-2 font-mono text-[10px] leading-snug font-medium tracking-wide text-[#F4F4F5] uppercase',
-    tdClass: 'px-2.5 py-2 align-top leading-normal text-[#D4D4D8] whitespace-pre-line',
+    tableClass: 'min-w-[340px] text-[0.76em] md:min-w-[600px] md:text-[1.18em]',
+    thClass: 'px-2.5 py-2 font-mono text-[10px] leading-snug font-medium tracking-wide text-[#F4F4F5] uppercase md:px-4 md:py-3 md:text-[13px] md:tracking-wider',
+    tdClass: 'px-2.5 py-2 align-top leading-normal text-[#D4D4D8] whitespace-pre-line md:px-4 md:py-3.5 md:leading-relaxed',
   },
   {
     label: '180%',
-    tableClass: 'min-w-[480px] text-[0.875em]',
-    thClass: 'px-4 py-3 font-mono text-[11px] font-medium tracking-wider text-[#F4F4F5] uppercase',
-    tdClass: 'px-4 py-3 align-top leading-relaxed text-[#D4D4D8] whitespace-pre-line',
+    tableClass: 'min-w-[480px] text-[0.875em] md:min-w-[740px] md:text-[1.3em]',
+    thClass: 'px-4 py-3 font-mono text-[11px] font-medium tracking-wider text-[#F4F4F5] uppercase md:px-5 md:py-3.5 md:text-[14px]',
+    tdClass: 'px-4 py-3 align-top leading-relaxed text-[#D4D4D8] whitespace-pre-line md:px-5 md:py-4',
   },
 ];
 
@@ -139,7 +140,36 @@ const ContentImageBlock: React.FC<ContentImageBlockProps> = ({ block, onOpen }) 
   const imgRef = useRef<HTMLImageElement | null>(null);
   const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
   const safe = isSafeImageSrc(block.src);
-  const widthClass = IMAGE_MAX_WIDTH_CLASS[block.maxWidth ?? 'lg'];
+
+  const layout = block.layout ?? 'block';
+  const align = block.align ?? 'center';
+  const hasWidthPercent =
+    typeof block.widthPercent === 'number' && Number.isFinite(block.widthPercent);
+  const clampedPercent = hasWidthPercent
+    ? Math.max(30, Math.min(100, Math.round(block.widthPercent!)))
+    : layout !== 'block'
+      ? 45
+      : null;
+
+  const widthClass = clampedPercent !== null
+    ? 'w-full sm:w-[var(--img-w)]'
+    : `w-full ${IMAGE_MAX_WIDTH_CLASS[block.maxWidth ?? 'lg']}`;
+
+  const placementClass =
+    layout === 'float-left'
+      ? 'my-6 mx-auto md:float-left md:mt-1 md:mr-6 md:mb-3 md:ml-0'
+      : layout === 'float-right'
+        ? 'my-6 mx-auto md:float-right md:mt-1 md:mr-0 md:mb-3 md:ml-6'
+        : align === 'left'
+          ? 'my-6 mr-auto ml-0'
+          : align === 'right'
+            ? 'my-6 ml-auto mr-0'
+            : 'my-6 mx-auto';
+
+  const figureStyle =
+    clampedPercent !== null
+      ? ({ '--img-w': `${clampedPercent}%` } as React.CSSProperties)
+      : undefined;
 
   useEffect(() => {
     if (!safe) return;
@@ -153,7 +183,7 @@ const ContentImageBlock: React.FC<ContentImageBlockProps> = ({ block, onOpen }) 
 
   if (!safe) {
     return (
-      <figure className={`my-6 mx-auto w-full ${widthClass}`}>
+      <figure style={figureStyle} className={`${placementClass} ${widthClass}`}>
         <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-[#0B0B10] px-4 py-8 text-center">
           <ImageOff className="h-5 w-5 text-[#71717A]" aria-hidden="true" />
           <p className="text-xs text-[#A1A1AA]">Недопустимый адрес изображения</p>
@@ -178,7 +208,7 @@ const ContentImageBlock: React.FC<ContentImageBlockProps> = ({ block, onOpen }) 
   };
 
   return (
-    <figure className={`my-6 mx-auto w-full ${widthClass}`}>
+    <figure style={figureStyle} className={`${placementClass} ${widthClass}`}>
       <div
         className={`group relative overflow-hidden rounded-xl border border-white/[0.08] ${
           block.invertOnDark ? 'bg-[#0B0B10]' : 'bg-[#FAFAFA]'
@@ -335,7 +365,7 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
             <h1
               key={index}
               id={makeHeadingId(idPrefix, index)}
-              className="font-display mt-9 mb-4 scroll-mt-28 border-b border-white/[0.08] pb-2.5 text-[1.26em] font-semibold tracking-[-0.02em] text-[#FAFAFA] first:mt-1 lg:scroll-mt-24 text-balance"
+              className="font-display clear-both mt-9 mb-4 scroll-mt-28 border-b border-white/[0.08] pb-2.5 text-[1.26em] font-semibold tracking-[-0.02em] text-[#FAFAFA] first:mt-1 lg:scroll-mt-24 text-balance"
             >
               <HighlightedText text={block.text} query={highlightQuery} />
             </h1>
@@ -347,7 +377,7 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
             <h2
               key={index}
               id={makeHeadingId(idPrefix, index)}
-              className="font-display mt-7 mb-2.5 scroll-mt-28 text-[1.06em] font-semibold tracking-[-0.015em] text-[#F4F4F5] lg:scroll-mt-24"
+              className="font-display clear-both mt-7 mb-2.5 scroll-mt-28 text-[1.06em] font-semibold tracking-[-0.015em] text-[#F4F4F5] lg:scroll-mt-24"
             >
               <HighlightedText text={block.text} query={highlightQuery} />
             </h2>
@@ -387,33 +417,72 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
         }
 
         if (block.type === 'ul') {
+          const style = block.listStyle ?? 'disc';
+          if (style === 'disc') {
+            return (
+              <ul
+                key={index}
+                className="my-3.5 max-w-[74ch] list-disc space-y-1.5 pl-5 marker:text-[#71717A]"
+              >
+                {block.items.map((item, itemIdx) => (
+                  <li key={itemIdx} className="text-[#D4D4D8]">
+                    <RichText text={item} query={highlightQuery} />
+                  </li>
+                ))}
+              </ul>
+            );
+          }
+
+          const ListTag = isOrderedListStyle(style) ? 'ol' : 'ul';
+          const startNum =
+            typeof block.start === 'number' && Number.isFinite(block.start) && block.start >= 1
+              ? Math.floor(block.start)
+              : 1;
+
           return (
-            <ul
+            <ListTag
               key={index}
-              className="my-3.5 max-w-[74ch] list-disc space-y-1.5 pl-5 marker:text-[#71717A]"
+              className="my-3.5 max-w-[74ch] list-none space-y-1.5 pl-0"
             >
-              {block.items.map((item, itemIdx) => (
-                <li key={itemIdx} className="text-[#D4D4D8]">
-                  <RichText text={item} query={highlightQuery} />
-                </li>
-              ))}
-            </ul>
+              {block.items.map((item, itemIdx) => {
+                const marker = formatListMarker(style, itemIdx, startNum);
+                return (
+                  <li
+                    key={itemIdx}
+                    className="grid grid-cols-[auto_1fr] items-baseline gap-2.5 text-[#D4D4D8]"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`font-mono text-[0.9em] select-none tabular-nums ${
+                        style === 'check' ? 'font-semibold text-[#34D399]' : 'text-[#A1A1AA]'
+                      }`}
+                    >
+                      {marker}
+                    </span>
+                    <span className="min-w-0">
+                      <RichText text={item} query={highlightQuery} />
+                    </span>
+                  </li>
+                );
+              })}
+            </ListTag>
           );
         }
 
         if (block.type === 'formula') {
           return (
-            <MathFormula
-              key={index}
-              tex={block.tex}
-              displayMode={true}
-              caption={block.caption}
-              captionNode={
-                block.caption ? (
-                  <RichText text={block.caption} query={highlightQuery} />
-                ) : undefined
-              }
-            />
+            <div key={index} className="clear-both">
+              <MathFormula
+                tex={block.tex}
+                displayMode={true}
+                caption={block.caption}
+                captionNode={
+                  block.caption ? (
+                    <RichText text={block.caption} query={highlightQuery} />
+                  ) : undefined
+                }
+              />
+            </div>
           );
         }
 
@@ -437,11 +506,11 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
           return (
             <div
               key={index}
-              className="my-6 w-full max-w-full overflow-hidden rounded-lg border border-white/[0.08] bg-[#0C0C0F]/80"
+              className="clear-both my-6 w-full max-w-full overflow-hidden rounded-lg border border-white/[0.08] bg-[#0C0C0F]/80"
             >
               {/* Compact table toolbar with per-table - / + scale controls and mobile-only Развернуть button */}
-              <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] bg-white/[0.025] px-2.5 py-1.5 sm:px-3">
-                <span className="truncate font-mono text-[10px] tracking-wider text-[#A1A1AA] uppercase">
+              <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] bg-white/[0.025] px-2.5 py-1.5 sm:px-3 md:px-4 md:py-2">
+                <span className="truncate font-mono text-[10px] tracking-wider text-[#A1A1AA] uppercase md:text-[11px] md:font-medium md:text-[#D4D4D8]">
                   Таблица · {block.rows.length}
                 </span>
 
@@ -449,7 +518,7 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
                   <div
                     role="group"
                     aria-label="Масштаб таблицы"
-                    className="inline-flex items-center overflow-hidden rounded-md border border-white/[0.10] bg-white/[0.04]"
+                    className="inline-flex items-center overflow-hidden rounded-md border border-white/[0.10] bg-white/[0.04] md:border-white/[0.14]"
                   >
                     <button
                       type="button"
@@ -457,9 +526,9 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
                       disabled={isMinScale}
                       aria-label="Уменьшить масштаб таблицы"
                       title="Уменьшить таблицу"
-                      className="inline-flex h-7 w-7 items-center justify-center text-[#D4D4D8] transition-colors hover:bg-white/[0.08] hover:text-[#FAFAFA] disabled:opacity-35 disabled:hover:bg-transparent"
+                      className="inline-flex h-7 w-7 items-center justify-center text-[#D4D4D8] transition-colors hover:bg-white/[0.08] hover:text-[#FAFAFA] disabled:opacity-35 disabled:hover:bg-transparent md:h-8 md:w-8 md:text-[#FAFAFA]"
                     >
-                      <Minus className="h-3 w-3" aria-hidden="true" />
+                      <Minus className="h-3 w-3 md:h-3.5 md:w-3.5" aria-hidden="true" />
                     </button>
 
                     <button
@@ -468,9 +537,9 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
                       disabled={isDefaultScale}
                       aria-label={isDefaultScale ? 'Масштаб 100%' : 'Сбросить масштаб таблицы к 100%'}
                       title={isDefaultScale ? 'Масштаб 100%' : 'Нажмите для сброса к 100%'}
-                      className={`inline-flex h-7 min-w-[42px] items-center justify-center border-x border-white/[0.08] px-1 font-mono text-[10px] tabular-nums transition-colors ${
+                      className={`inline-flex h-7 min-w-[42px] items-center justify-center border-x border-white/[0.08] px-1 font-mono text-[10px] tabular-nums transition-colors md:h-8 md:min-w-[52px] md:px-2 md:text-[11px] md:font-medium ${
                         isDefaultScale
-                          ? 'cursor-default text-[#71717A]'
+                          ? 'cursor-default text-[#71717A] md:text-[#D4D4D8]'
                           : 'text-[#FAFAFA] hover:bg-white/[0.08]'
                       }`}
                     >
@@ -483,9 +552,9 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
                       disabled={isMaxScale}
                       aria-label="Увеличить масштаб таблицы"
                       title="Увеличить таблицу"
-                      className="inline-flex h-7 w-7 items-center justify-center text-[#D4D4D8] transition-colors hover:bg-white/[0.08] hover:text-[#FAFAFA] disabled:opacity-35 disabled:hover:bg-transparent"
+                      className="inline-flex h-7 w-7 items-center justify-center text-[#D4D4D8] transition-colors hover:bg-white/[0.08] hover:text-[#FAFAFA] disabled:opacity-35 disabled:hover:bg-transparent md:h-8 md:w-8 md:text-[#FAFAFA]"
                     >
-                      <Plus className="h-3 w-3" aria-hidden="true" />
+                      <Plus className="h-3 w-3 md:h-3.5 md:w-3.5" aria-hidden="true" />
                     </button>
                   </div>
 
@@ -547,6 +616,8 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
 
         return null;
       })}
+
+      <div className="clear-both" aria-hidden="true" />
 
       {/* Mobile-only slide-up drawer: displays full table without horizontal scrolling */}
       {expandedTable &&

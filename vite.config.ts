@@ -493,10 +493,12 @@ export default defineConfig(({command}) => {
               server.moduleGraph.invalidateModule(manifestMod);
               invalidated = true;
             }
+            let updatedDisciplineId: string | null = null;
             const slashIdx = rel.indexOf('/');
             if (slashIdx > 0) {
               const folderId = rel.slice(0, slashIdx);
               if (DISCIPLINE_ID_RE.test(folderId)) {
+                updatedDisciplineId = folderId;
                 const dataMod = server.moduleGraph.getModuleById(
                   RESOLVED_VIRTUAL_DISCIPLINE_DATA_PREFIX + folderId,
                 );
@@ -507,7 +509,11 @@ export default defineConfig(({command}) => {
               }
             }
             if (invalidated) {
-              server.ws.send({type: 'full-reload'});
+              server.ws.send({
+                type: 'custom',
+                event: 'studium:content-updated',
+                data: {disciplineId: updatedDisciplineId},
+              });
             }
           };
           server.watcher.on('add', reloadManifest);

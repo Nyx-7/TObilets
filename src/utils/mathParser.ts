@@ -20,10 +20,15 @@ function isDigit(ch: string | undefined): boolean {
   return ch !== undefined && ch >= '0' && ch <= '9';
 }
 
+function hasExplicitMathSign(tex: string): boolean {
+  return /[\\=^_{}]/.test(tex);
+}
+
 /**
  * Safely splits a text string into plain text and inline LaTeX ($...$) segments.
  * Preserves escaped \$ as literal $, avoids false matches on currency ($100),
- * empty $$, whitespace-bounded dollars, newlines, and unclosed delimiters.
+ * empty $$, whitespace-bounded dollars without math signs, newlines, and unclosed delimiters.
+ * Allows accidental edge whitespace inside $ ... $ when explicit math tokens are present.
  */
 export function parseInlineMath(input: string): MathSegment[] {
   if (!input.includes('$')) {
@@ -57,13 +62,14 @@ export function parseInlineMath(input: string): MathSegment[] {
       continue;
     }
 
-    // Opening $ cannot be followed by whitespace or end of string
     const next = input[i + 1];
-    if (!next || isWhitespace(next)) {
+    if (!next) {
       pushText(segments, '$');
       i += 1;
       continue;
     }
+
+    const startsWithSpace = isWhitespace(next);
 
     // Scan forward for a valid closing $ on the same line
     let j = i + 1;
@@ -80,18 +86,30 @@ export function parseInlineMath(input: string): MathSegment[] {
       if (inner === '$') {
         const prev = input[j - 1];
         const after = input[j + 1];
-        if (!isWhitespace(prev) && !isDigit(after) && after !== '$') {
-          foundClose = j;
-          break;
+        const endsWithSpace = isWhitespace(prev);
+        const rawInner = input.slice(i + 1, j);
+        const trimmedInner = rawInner.trim();
+
+        if (!isDigit(after) && after !== '$' && trimmedInner.length > 0) {
+          if (!startsWithSpace && !endsWithSpace) {
+            foundClose = j;
+            break;
+          }
+          // Allow padded whitespace only when explicit math signs are present (so "$ 50 $" stays text)
+          if (hasExplicitMathSign(trimmedInner)) {
+            foundClose = j;
+            break;
+          }
         }
-        // Invalid closing candidate (e.g. "100 $" or "$10+$20")
+        // Invalid closing candidate (e.g. "100 $" or "$10+$20" or "$ 50 $")
         break;
       }
       j += 1;
     }
 
     if (foundClose > i + 1) {
-      const tex = input.slice(i + 1, foundClose);
+      const rawTex = input.slice(i + 1, foundClose);
+      const tex = startsWithSpace || isWhitespace(input[foundClose - 1]) ? rawTex.trim() : rawTex;
       segments.push({ type: 'math', tex });
       i = foundClose + 1;
     } else {

@@ -72,3 +72,23 @@ test('adjacent closing dollar followed by digit stays plain text', () => {
     { type: 'text', value: '$10+$20' },
   ]);
 });
+
+test('padded inline math with explicit math signs trims whitespace and renders', () => {
+  assert.deepEqual(parseInlineMath('Формула $ I = \\frac{U}{R} $ для цепи'), [
+    { type: 'text', value: 'Формула ' },
+    { type: 'math', tex: 'I = \\frac{U}{R}' },
+    { type: 'text', value: ' для цепи' },
+  ]);
+  assert.deepEqual(parseInlineMath('Здесь $ a_{1} $ и $ x^2 $'), [
+    { type: 'text', value: 'Здесь ' },
+    { type: 'math', tex: 'a_{1}' },
+    { type: 'text', value: ' и ' },
+    { type: 'math', tex: 'x^2' },
+  ]);
+});
+
+test('padded inline dollar without math signs remains plain text', () => {
+  assert.deepEqual(parseInlineMath('Оплата $ 100 $ или $ привет $'), [
+    { type: 'text', value: 'Оплата $ 100 $ или $ привет $' },
+  ]);
+});

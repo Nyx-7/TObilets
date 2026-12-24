@@ -15,8 +15,8 @@
 | Роутинг, история Back, смена экранов | `src/App.tsx`, `src/utils/router.ts`, `src/utils/scrollMemory.ts`, `src/hooks/useModalHistoryBack.ts` |
 | Навигация, нижний морфинг-док и шапка | `src/components/Header.tsx`, `src/components/Navigation.tsx`, `src/components/DisciplinesMenu.tsx` |
 | Главная и каталог дисциплин (закрепление) | `src/components/HomeView.tsx`, `src/components/DisciplinesView.tsx`, `src/components/Footer.tsx`, `src/hooks/usePinnedDisciplines.ts`, `src/utils/pinnedDisciplines.ts` |
-| Теория (Темы/Лекции/Практикум, разделы, аккордеон) | `src/components/TopicsView.tsx`, `src/components/ContentRenderer.tsx` |
-| Формулы KaTeX и схемы/изображения (lightbox) | `src/components/MathFormula.tsx`, `src/utils/katexLoader.ts`, `src/utils/mathParser.ts`, `src/components/ImageLightbox.tsx` |
+| Теория (Темы/Лекции/Практикум, разделы, аккордеон) | `src/components/TopicsView.tsx`, `src/components/ContentRenderer.tsx`, `src/utils/listMarkers.ts` |
+| Формулы KaTeX и схемы/изображения (lightbox) | `src/components/MathFormula.tsx`, `src/utils/katexLoader.ts`, `src/utils/mathParser.ts`, `src/utils/mathFormulaHelper.ts`, `src/components/ImageLightbox.tsx` |
 | Билеты, доп. вопросы, карточки | `src/components/QuestionsView.tsx`, `src/components/FlashcardsTrainer.tsx`, `src/components/RandomQuizModal.tsx` |
 | Глобальный поиск (`Ctrl+K`) | `src/utils/search.ts`, `src/components/SearchOverlay.tsx` |
 | Свайпы и жесты | `src/hooks/useSwipeSheet.ts`, `src/hooks/useInteractiveSwipeBack.ts` |
@@ -24,7 +24,7 @@
 | Космический фон и стили | `src/components/SpaceBackground.tsx`, `src/index.css` |
 | PWA, установка, офлайн и автоподхват дисциплин | `vite.config.ts`, `public/sw.js`, `src/hooks/usePwaInstall.ts`, `src/components/InstallPwaButton.tsx`, `src/utils/swUpdater.ts`, `src/data/disciplines/index.ts`, `src/data/disciplines/mdk-01-01/` |
 | Приветствие, о платформе, настройки | `src/components/WelcomeModal.tsx`, `src/components/AboutModal.tsx`, `src/components/SettingsPopover.tsx` |
-| Локальный конструктор `/studio` (только dev) | `vite/studioPlugin.ts`, `src/studio/StudioApp.tsx`, `src/studio/studioApi.ts`, `src/studio/contentImporter.ts` |
+| Локальный конструктор `/studio` (только dev) | `vite/studioPlugin.ts`, `src/studio/StudioApp.tsx`, `src/studio/studioApi.ts`, `src/studio/contentImporter.ts`, `src/studio/VisualFormulaModal.tsx` |
 
 ## Ключевые инварианты (не нарушать)
 

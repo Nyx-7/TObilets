@@ -258,6 +258,23 @@ function MainApp() {
     }
   }, [activeDisciplineId, datasets, loadDisciplineData]);
 
+  // Soft-reload public Studium tabs when local /studio saves content (never reload /studio itself)
+  useEffect(() => {
+    if (!import.meta.env.DEV || !import.meta.hot) {
+      return;
+    }
+    const onContentUpdated = () => {
+      if (typeof window !== 'undefined' && window.location.pathname.startsWith('/studio')) {
+        return;
+      }
+      window.location.reload();
+    };
+    import.meta.hot.on('studium:content-updated', onContentUpdated);
+    return () => {
+      import.meta.hot?.off('studium:content-updated', onContentUpdated);
+    };
+  }, []);
+
   const questionIds = useMemo(
     () => (activeData ? activeData.questions.map((q) => q.id) : []),
     [activeData],

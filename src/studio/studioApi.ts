@@ -1,10 +1,19 @@
 import type { ExamData, ExamQuestion, ExamTopic, Flashcard } from '../types/exam';
 
+export interface StudioLanInterface {
+  name: string;
+  address: string;
+  isVirtual: boolean;
+  url: string;
+  qrUrl: string;
+}
+
 export interface StudioSession {
   authorized: boolean;
   isLocalhost: boolean;
   gitAvailable: boolean;
   lanUrls: string[];
+  lanInterfaces?: StudioLanInterface[];
   qrUrl: string | null;
 }
 

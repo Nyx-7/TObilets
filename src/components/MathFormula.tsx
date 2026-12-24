@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { getLoadedKatex, loadKatex } from '../utils/katexLoader';
+import { normalizeUserTex } from '../utils/mathFormulaHelper';
 
 interface MathFormulaProps {
   tex: string;
@@ -17,7 +18,8 @@ function renderSafe(
   displayMode: boolean,
 ): string | null {
   try {
-    return katex.renderToString(tex, {
+    const cleanTex = normalizeUserTex(tex);
+    return katex.renderToString(cleanTex, {
       displayMode,
       throwOnError: false,
       strict: 'ignore',

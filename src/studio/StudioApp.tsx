@@ -3,11 +3,13 @@ import {
   Archive,
   ArrowDownToLine,
   ArrowLeft,
+  Check,
   Eye,
   EyeOff,
   GitBranch,
   KeyRound,
   Loader2,
+  Plus,
   Redo2,
   Save,
   Smartphone,
@@ -33,6 +35,39 @@ import {
 } from './studioApi';
 
 const MAX_UNDO_STEPS = 30;
+const NAV_STORAGE_KEY = 'studium_studio_nav_v1';
+
+interface SavedStudioNav {
+  activeDisciplineId: string | null;
+  activeTab: StudioSectionTab;
+  selectedTopicId: string | null;
+  selectedQuestionId: string | null;
+}
+
+function readSavedNav(): SavedStudioNav | null {
+  try {
+    const raw = window.sessionStorage.getItem(NAV_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SavedStudioNav>;
+    const validTabs: StudioSectionTab[] = ['themes', 'lectures', 'practicum', 'tickets', 'settings'];
+    return {
+      activeDisciplineId: typeof parsed.activeDisciplineId === 'string' ? parsed.activeDisciplineId : null,
+      activeTab: parsed.activeTab && validTabs.includes(parsed.activeTab) ? parsed.activeTab : 'themes',
+      selectedTopicId: typeof parsed.selectedTopicId === 'string' ? parsed.selectedTopicId : null,
+      selectedQuestionId: typeof parsed.selectedQuestionId === 'string' ? parsed.selectedQuestionId : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeSavedNav(nav: SavedStudioNav): void {
+  try {
+    window.sessionStorage.setItem(NAV_STORAGE_KEY, JSON.stringify(nav));
+  } catch {
+    // ignore sessionStorage restrictions
+  }
+}
 
 function draftKey(discId: string, itemId: string): string {
   return `studium_studio_draft_${discId}_${itemId}`;
@@ -105,17 +140,28 @@ export default function StudioApp() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [authenticating, setAuthenticating] = useState(false);
 
+  const initialNavRef = useRef<SavedStudioNav | null>(
+    typeof window !== 'undefined' ? readSavedNav() : null,
+  );
   const [disciplines, setDisciplines] = useState<StudioDisciplineSummary[]>([]);
-  const [activeDisciplineId, setActiveDisciplineId] = useState<string | null>(null);
+  const [activeDisciplineId, setActiveDisciplineId] = useState<string | null>(
+    () => initialNavRef.current?.activeDisciplineId ?? null,
+  );
   const [disciplineFull, setDisciplineFull] = useState<StudioDisciplineFull | null>(null);
   const [loadingDiscipline, setLoadingDiscipline] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<StudioSectionTab>('themes');
+  const [activeTab, setActiveTab] = useState<StudioSectionTab>(
+    () => initialNavRef.current?.activeTab ?? 'themes',
+  );
   const [mobilePane, setMobilePane] = useState<MobilePane>('list');
   const [showPreviewDesktop, setShowPreviewDesktop] = useState(true);
 
-  const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null);
-  const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
+  const [selectedTopicId, setSelectedTopicId] = useState<string | null>(
+    () => initialNavRef.current?.selectedTopicId ?? null,
+  );
+  const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(
+    () => initialNavRef.current?.selectedQuestionId ?? null,
+  );
 
   const [topicDraft, setTopicDraft] = useState<ExamTopic | null>(null);
   const [topicUndo, setTopicUndo] = useState<ExamTopic[]>([]);
@@ -130,6 +176,9 @@ export default function StudioApp() {
   const [metaDirty, setMetaDirty] = useState(false);
 
   const [saving, setSaving] = useState(false);
+  const [saveFeedback, setSaveFeedback] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [lastSaveKind, setLastSaveKind] = useState<'added' | 'saved'>('saved');
+  const saveFeedbackTimerRef = useRef<number | null>(null);
   const [toast, setToast] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
 
   const [importOpen, setImportOpen] = useState(false);
@@ -253,9 +302,32 @@ export default function StudioApp() {
 
   useEffect(() => {
     if (!session?.authorized || !activeDisciplineId) return;
-    void openDiscipline(activeDisciplineId);
+    const saved = initialNavRef.current;
+    const preserve =
+      saved && saved.activeDisciplineId === activeDisciplineId
+        ? { topicId: saved.selectedTopicId, questionId: saved.selectedQuestionId }
+        : undefined;
+    initialNavRef.current = null;
+    void openDiscipline(activeDisciplineId, preserve);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.authorized, activeDisciplineId]);
+
+  useEffect(() => {
+    if (!session?.authorized) return;
+    writeSavedNav({
+      activeDisciplineId,
+      activeTab,
+      selectedTopicId,
+      selectedQuestionId,
+    });
+  }, [session?.authorized, activeDisciplineId, activeTab, selectedTopicId, selectedQuestionId]);
+
+  useEffect(() => {
+    return () => {
+      if (saveFeedbackTimerRef.current) window.clearTimeout(saveFeedbackTimerRef.current);
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   const handleManualAuth = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -402,9 +474,26 @@ export default function StudioApp() {
     setMobilePane('editor');
   };
 
+  const isNewUnsavedTopic = Boolean(
+    activeTab !== 'tickets' &&
+      activeTab !== 'settings' &&
+      topicDraft &&
+      !(disciplineFull?.data.topics ?? []).some((t) => t.id === topicDraft.id),
+  );
+
+  const triggerSavedFeedback = useCallback((kind: 'added' | 'saved') => {
+    setLastSaveKind(kind);
+    setSaveFeedback('saved');
+    if (saveFeedbackTimerRef.current) window.clearTimeout(saveFeedbackTimerRef.current);
+    saveFeedbackTimerRef.current = window.setTimeout(() => {
+      setSaveFeedback('idle');
+    }, 1800);
+  }, []);
+
   const handleSaveCurrent = useCallback(async () => {
     if (!activeDisciplineId || saving) return;
     setSaving(true);
+    setSaveFeedback('saving');
     try {
       if (activeTab === 'settings') {
         if (!metaForm) return;
@@ -432,6 +521,7 @@ export default function StudioApp() {
           topicId: selectedTopicId,
           questionId: selectedQuestionId,
         });
+        triggerSavedFeedback('saved');
         showToast('ok', 'Настройки дисциплины сохранены.');
       } else if (activeTab === 'tickets') {
         await studioApi.saveTickets(
@@ -441,8 +531,10 @@ export default function StudioApp() {
         );
         setQuestionsDirty(false);
         await loadDisciplinesList(activeDisciplineId);
+        triggerSavedFeedback('saved');
         showToast('ok', 'Билеты сохранены на диск.');
       } else if (topicDraft) {
+        const wasNew = !(disciplineFull?.data.topics ?? []).some((t) => t.id === topicDraft.id);
         const res = await studioApi.saveTopic(activeDisciplineId, topicDraft);
         clearDraft(activeDisciplineId, topicDraft.id);
         setRestoredDraftBanner(false);
@@ -456,12 +548,19 @@ export default function StudioApp() {
           return { ...prev, data: { ...prev.data, topics: nextTopics } };
         });
         await loadDisciplinesList(activeDisciplineId);
-        showToast('ok', 'Материал сохранён на диск (бэкап создан).');
+        triggerSavedFeedback(wasNew ? 'added' : 'saved');
+        showToast(
+          'ok',
+          wasNew
+            ? 'Материал добавлен на диск (бэкап создан).'
+            : 'Материал сохранён на диск (бэкап создан).',
+        );
       }
       if (session?.gitAvailable) {
         void studioApi.getGitStatus().then(setGitStatus).catch(() => {});
       }
     } catch (err) {
+      setSaveFeedback('idle');
       showToast('error', err instanceof Error ? err.message : 'Ошибка сохранения.');
     } finally {
       setSaving(false);
@@ -470,6 +569,7 @@ export default function StudioApp() {
     activeDisciplineId,
     activeTab,
     disciplineFull?.data.flashcards,
+    disciplineFull?.data.topics,
     loadDisciplinesList,
     metaForm,
     openDiscipline,
@@ -480,6 +580,7 @@ export default function StudioApp() {
     session?.gitAvailable,
     showToast,
     topicDraft,
+    triggerSavedFeedback,
   ]);
 
   // Global keyboard shortcuts: Ctrl+S, Ctrl+Z, Ctrl+Shift+Z
@@ -816,14 +917,30 @@ export default function StudioApp() {
             type="button"
             disabled={saving}
             onClick={handleSaveCurrent}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#FAFAFA] px-3.5 text-xs font-semibold text-[#09090B] transition-colors hover:bg-[#E4E4E7] disabled:opacity-50"
+            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-all duration-200 disabled:opacity-70 ${
+              saveFeedback === 'saved'
+                ? 'scale-[1.03] bg-[#34D399] text-[#052E16]'
+                : 'bg-[#FAFAFA] text-[#09090B] hover:bg-[#E4E4E7]'
+            }`}
           >
-            {saving ? (
+            {saveFeedback === 'saving' || saving ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : saveFeedback === 'saved' ? (
+              <Check className="h-4 w-4" aria-hidden="true" />
+            ) : isNewUnsavedTopic ? (
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             ) : (
               <Save className="h-3.5 w-3.5" aria-hidden="true" />
             )}
-            <span>Сохранить</span>
+            <span>
+              {saveFeedback === 'saved'
+                ? lastSaveKind === 'added'
+                  ? 'Добавлено!'
+                  : 'Сохранено!'
+                : isNewUnsavedTopic
+                  ? 'Добавить материал'
+                  : 'Сохранить'}
+            </span>
           </button>
         </div>
       </header>
@@ -893,6 +1010,7 @@ export default function StudioApp() {
               if (tab === 'settings') setMobilePane('editor');
             }}
             topics={disciplineFull?.data.topics ?? []}
+            unsavedTopic={isNewUnsavedTopic ? topicDraft : null}
             questions={questionsDraft}
             archived={archivedList}
             selectedTopicId={selectedTopicId}
@@ -1298,6 +1416,7 @@ export default function StudioApp() {
                     />
                     <input
                       type="text"
+                      list="studio-categories-list"
                       value={topicDraft.category}
                       onChange={(e) =>
                         applyTopicChange((prev) => ({ ...prev, category: e.target.value }))
@@ -1307,6 +1426,7 @@ export default function StudioApp() {
                     />
                     <input
                       type="text"
+                      list="studio-sections-list"
                       value={topicDraft.section ?? ''}
                       onChange={(e) =>
                         applyTopicChange((prev) => ({
@@ -1319,6 +1439,16 @@ export default function StudioApp() {
                       placeholder="Раздел (section)"
                       className="min-h-[38px] rounded-lg border border-white/[0.10] bg-[#07070A] px-3 text-xs text-[#E4E4E7] outline-none"
                     />
+                    <datalist id="studio-categories-list">
+                      {(disciplineFull?.data.categories ?? []).map((cat) => (
+                        <option key={cat} value={cat} />
+                      ))}
+                    </datalist>
+                    <datalist id="studio-sections-list">
+                      {(disciplineFull?.data.sections ?? []).map((sec) => (
+                        <option key={sec} value={sec} />
+                      ))}
+                    </datalist>
                     <input
                       type="text"
                       value={topicDraft.tags.join(', ')}
@@ -1344,11 +1474,64 @@ export default function StudioApp() {
                     applyTopicChange((prev) => ({ ...prev, blocks: nextBlocks }))
                   }
                 />
+
+                {/* Bottom compact save/add bar */}
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-white/[0.02] px-4 py-3">
+                  <span className="text-xs text-[#A1A1AA]">
+                    {isNewUnsavedTopic
+                      ? 'Новый материал ещё не записан на диск.'
+                      : topicDirty
+                        ? 'Есть несохранённые изменения.'
+                        : 'Все изменения сохранены на диске.'}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={handleSaveCurrent}
+                    className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-4 text-xs font-semibold transition-all duration-200 disabled:opacity-70 ${
+                      saveFeedback === 'saved'
+                        ? 'scale-[1.03] bg-[#34D399] text-[#052E16]'
+                        : 'bg-[#FAFAFA] text-[#09090B] hover:bg-[#E4E4E7]'
+                    }`}
+                  >
+                    {saveFeedback === 'saving' || saving ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : saveFeedback === 'saved' ? (
+                      <Check className="h-4 w-4" aria-hidden="true" />
+                    ) : isNewUnsavedTopic ? (
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>
+                      {saveFeedback === 'saved'
+                        ? lastSaveKind === 'added'
+                          ? 'Добавлено!'
+                          : 'Сохранено!'
+                        : isNewUnsavedTopic
+                          ? 'Добавить материал'
+                          : 'Сохранить'}
+                    </span>
+                  </button>
+                </div>
               </div>
             ) : (
-              <p className="py-16 text-center text-xs text-[#71717A]">
-                Выберите материал слева или создайте новый.
-              </p>
+              <div className="flex flex-col items-center justify-center gap-3 py-20 text-center">
+                <p className="text-sm font-medium text-[#D4D4D8]">
+                  В этой папке пока нет выбранного материала
+                </p>
+                <p className="max-w-xs text-xs text-[#71717A]">
+                  Выберите существующий материал слева или создайте новый.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleAddTopic}
+                  className="mt-2 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#FAFAFA] px-5 text-xs font-semibold text-[#09090B] transition-colors hover:bg-[#E4E4E7]"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  <span>Создать первый материал</span>
+                </button>
+              </div>
             )}
           </div>
         </section>
@@ -1450,6 +1633,7 @@ export default function StudioApp() {
         onClose={() => setQrOpen(false)}
         qrUrl={session.qrUrl}
         lanUrls={session.lanUrls}
+        lanInterfaces={session.lanInterfaces}
       />
       <GitSyncModal
         isOpen={gitOpen}

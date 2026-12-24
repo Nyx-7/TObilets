@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
   Copy,
+  GripVertical,
   Heading1,
   Heading2,
   Image as ImageIcon,
@@ -13,10 +14,14 @@ import {
   Table2,
   Trash2,
 } from 'lucide-react';
-import type { ContentBlock } from '../types/exam';
+import type { ContentBlock, ListStyle } from '../types/exam';
+import { parseInlineMath } from '../utils/mathParser';
+import { isOrderedListStyle } from '../utils/listMarkers';
+import { MathFormula } from '../components/MathFormula';
 import { FormulaBlockEditor } from './FormulaBlockEditor';
 import { ImageBlockEditor } from './ImageBlockEditor';
 import { TableBlockEditor } from './TableBlockEditor';
+import { VisualFormulaModal } from './VisualFormulaModal';
 
 interface BlockEditorProps {
   disciplineId: string;
@@ -34,6 +39,17 @@ const BLOCK_META: Record<ContentBlock['type'], { label: string; icon: React.Reac
   image: { label: 'Картинка', icon: <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" /> },
 };
 
+const LIST_STYLE_OPTIONS: Array<{ id: ListStyle; label: string }> = [
+  { id: 'disc', label: '• Точки' },
+  { id: 'dash', label: '- Тире' },
+  { id: 'decimal', label: '1. Числа' },
+  { id: 'decimal-paren', label: '1) Скобки' },
+  { id: 'roman', label: 'I. Римские' },
+  { id: 'alpha-ru', label: 'а) Буквы' },
+  { id: 'alpha-en', label: 'a) Lat' },
+  { id: 'check', label: '✓ Галочки' },
+];
+
 function createEmptyBlock(type: ContentBlock['type']): ContentBlock {
   switch (type) {
     case 'h1':
@@ -49,14 +65,54 @@ function createEmptyBlock(type: ContentBlock['type']): ContentBlock {
     case 'formula':
       return { type: 'formula', tex: '' };
     case 'image':
-      return { type: 'image', src: '', alt: '', invertOnDark: true, maxWidth: 'lg' };
+      return { type: 'image', src: '', alt: '', invertOnDark: true, widthPercent: 80, align: 'center', layout: 'block' };
   }
 }
 
 const BLOCK_TYPES: ContentBlock['type'][] = ['h1', 'h2', 'p', 'ul', 'table', 'formula', 'image'];
 
+interface FormulaChipRef {
+  tex: string;
+  start: number;
+  end: number;
+}
+
+function findInlineFormulaChips(text: string): FormulaChipRef[] {
+  if (!text.includes('$')) return [];
+  const chips: FormulaChipRef[] = [];
+  const segs = parseInlineMath(text);
+  let cursor = 0;
+  for (const seg of segs) {
+    if (seg.type === 'text') {
+      cursor += seg.value.length;
+    } else {
+      const idx = text.indexOf('$', cursor);
+      if (idx < 0) break;
+      const closeIdx = text.indexOf('$', idx + 1 + seg.tex.length);
+      if (closeIdx < 0) break;
+      chips.push({ tex: seg.tex, start: idx, end: closeIdx + 1 });
+      cursor = closeIdx + 1;
+    }
+  }
+  return chips;
+}
+
+interface FormulaModalTarget {
+  blockIndex: number;
+  initialTex: string;
+  replaceStart?: number;
+  replaceEnd?: number;
+}
+
 export const BlockEditor: React.FC<BlockEditorProps> = ({ disciplineId, blocks, onChange }) => {
   const [openAddAfter, setOpenAddAfter] = useState<number | null>(null);
+  const [armedDragIndex, setArmedDragIndex] = useState<number | null>(null);
+  const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
+  const [dropTargetIndex, setDropTargetIndex] = useState<number | null>(null);
+
+  const textareaRefs = useRef<Record<number, HTMLTextAreaElement | null>>({});
+  const lastSelectionRef = useRef<Record<number, { start: number; end: number }>>({});
+  const [formulaModal, setFormulaModal] = useState<FormulaModalTarget | null>(null);
 
   const updateBlock = (idx: number, next: ContentBlock) => {
     const copy = [...blocks];
@@ -70,6 +126,15 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ disciplineId, blocks, 
     const copy = [...blocks];
     const [item] = copy.splice(idx, 1);
     copy.splice(target, 0, item);
+    onChange(copy);
+  };
+
+  const reorderBlock = (fromIdx: number, toIdx: number) => {
+    if (fromIdx === toIdx || fromIdx < 0 || fromIdx >= blocks.length) return;
+    const copy = [...blocks];
+    const [moved] = copy.splice(fromIdx, 1);
+    const adjusted = toIdx > fromIdx ? toIdx - 1 : toIdx;
+    copy.splice(Math.max(0, Math.min(copy.length, adjusted)), 0, moved);
     onChange(copy);
   };
 
@@ -89,6 +154,85 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ disciplineId, blocks, 
     copy.splice(idx + 1, 0, createEmptyBlock(type));
     onChange(copy);
     setOpenAddAfter(null);
+  };
+
+  const rememberSelection = (idx: number, el: HTMLTextAreaElement) => {
+    lastSelectionRef.current[idx] = {
+      start: el.selectionStart ?? el.value.length,
+      end: el.selectionEnd ?? el.value.length,
+    };
+  };
+
+  const openInsertFormula = (idx: number) => {
+    const el = textareaRefs.current[idx];
+    if (el) {
+      rememberSelection(idx, el);
+    }
+    setFormulaModal({ blockIndex: idx, initialTex: '' });
+  };
+
+  const openEditFormulaChip = (idx: number, chip: FormulaChipRef) => {
+    setFormulaModal({
+      blockIndex: idx,
+      initialTex: chip.tex,
+      replaceStart: chip.start,
+      replaceEnd: chip.end,
+    });
+  };
+
+  const handleConfirmFormulaModal = (normalizedTex: string) => {
+    if (!formulaModal) return;
+    const idx = formulaModal.blockIndex;
+    const targetBlock = blocks[idx];
+    if (!targetBlock || (targetBlock.type !== 'p' && targetBlock.type !== 'ul')) return;
+
+    const currentText =
+      targetBlock.type === 'p' ? targetBlock.text : targetBlock.items.join('\n');
+    const inlineToken = `$${normalizedTex.trim()}$`;
+
+    let nextText: string;
+    if (
+      formulaModal.replaceStart !== undefined &&
+      formulaModal.replaceEnd !== undefined
+    ) {
+      nextText =
+        currentText.slice(0, formulaModal.replaceStart) +
+        inlineToken +
+        currentText.slice(formulaModal.replaceEnd);
+    } else {
+      const sel = lastSelectionRef.current[idx];
+      const start = sel ? sel.start : currentText.length;
+      const end = sel ? sel.end : currentText.length;
+      nextText = currentText.slice(0, start) + inlineToken + currentText.slice(end);
+    }
+
+    if (targetBlock.type === 'p') {
+      updateBlock(idx, { ...targetBlock, text: nextText });
+    } else {
+      updateBlock(idx, { ...targetBlock, items: nextText.split('\n') });
+    }
+    setFormulaModal(null);
+  };
+
+  const renderFormulaChips = (idx: number, text: string) => {
+    const chips = findInlineFormulaChips(text);
+    if (chips.length === 0) return null;
+    return (
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        <span className="font-mono text-[10px] text-[#71717A] uppercase">Формулы:</span>
+        {chips.map((chip, cIdx) => (
+          <button
+            key={`${chip.start}-${cIdx}`}
+            type="button"
+            onClick={() => openEditFormulaChip(idx, chip)}
+            title="Нажмите для визуального редактирования формулы"
+            className="inline-flex min-h-[28px] max-w-full items-center rounded-md border border-white/[0.12] bg-[#07070A] px-2 py-0.5 text-xs transition-colors hover:border-white/[0.32] hover:bg-white/[0.08]"
+          >
+            <MathFormula tex={chip.tex} displayMode={false} />
+          </button>
+        ))}
+      </div>
+    );
   };
 
   return (
@@ -117,12 +261,73 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ disciplineId, blocks, 
 
       {blocks.map((block, idx) => {
         const meta = BLOCK_META[block.type];
+        const isBeingDragged = draggingIndex === idx;
+        const showDropBefore = dropTargetIndex === idx && draggingIndex !== null && draggingIndex !== idx;
+
         return (
-          <div key={idx} className="space-y-1.5">
-            <div className="rounded-xl border border-white/[0.09] bg-[#0A0A0E]/82 p-3 transition-colors hover:border-white/[0.16]">
+          <div
+            key={idx}
+            onDragOver={(e) => {
+              if (draggingIndex === null) return;
+              e.preventDefault();
+              const rect = e.currentTarget.getBoundingClientRect();
+              const isLower = e.clientY > rect.top + rect.height / 2;
+              setDropTargetIndex(isLower ? idx + 1 : idx);
+            }}
+            onDrop={(e) => {
+              if (draggingIndex === null) return;
+              e.preventDefault();
+              const target = dropTargetIndex ?? idx;
+              reorderBlock(draggingIndex, target);
+              setDraggingIndex(null);
+              setDropTargetIndex(null);
+              setArmedDragIndex(null);
+            }}
+            className="space-y-1.5"
+          >
+            {showDropBefore && (
+              <div className="h-0.5 w-full rounded-full bg-[#FAFAFA]" aria-hidden="true" />
+            )}
+
+            <div
+              draggable={armedDragIndex === idx}
+              onDragStart={(e) => {
+                if (armedDragIndex !== idx) {
+                  e.preventDefault();
+                  return;
+                }
+                setDraggingIndex(idx);
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', String(idx));
+              }}
+              onDragEnd={() => {
+                setDraggingIndex(null);
+                setDropTargetIndex(null);
+                setArmedDragIndex(null);
+              }}
+              className={`rounded-xl border bg-[#0A0A0E]/82 p-3 transition-[border-color,opacity] ${
+                isBeingDragged
+                  ? 'border-white/[0.35] opacity-45'
+                  : 'border-white/[0.09] hover:border-white/[0.16]'
+              }`}
+            >
               {/* Block toolbar */}
               <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    aria-label="Перетащить блок"
+                    title="Зажмите и перетащите блок"
+                    onPointerDown={() => setArmedDragIndex(idx)}
+                    onPointerUp={() => setArmedDragIndex(null)}
+                    onPointerLeave={() => {
+                      if (draggingIndex === null) setArmedDragIndex(null);
+                    }}
+                    className="inline-flex h-7 w-6 cursor-grab items-center justify-center rounded text-[#71717A] transition-colors hover:bg-white/[0.07] hover:text-[#FAFAFA] active:cursor-grabbing"
+                  >
+                    <GripVertical className="h-4 w-4" aria-hidden="true" />
+                  </button>
+
                   <span className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-white/[0.10] bg-white/[0.04] text-[#D4D4D8]">
                     {meta.icon}
                   </span>
@@ -132,6 +337,17 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ disciplineId, blocks, 
                 </div>
 
                 <div className="flex items-center gap-1">
+                  {(block.type === 'p' || block.type === 'ul') && (
+                    <button
+                      type="button"
+                      onClick={() => openInsertFormula(idx)}
+                      className="mr-1 inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-white/[0.14] bg-white/[0.05] px-2.5 text-[11px] font-medium text-[#FAFAFA] transition-colors hover:border-white/[0.28] hover:bg-white/[0.11]"
+                    >
+                      <Sigma className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>+ Формула</span>
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     disabled={idx === 0}
@@ -195,31 +411,97 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ disciplineId, blocks, 
               )}
 
               {block.type === 'p' && (
-                <textarea
-                  value={block.text}
-                  rows={Math.min(10, Math.max(2, Math.ceil(block.text.length / 80)))}
-                  onChange={(e) => updateBlock(idx, { type: 'p', text: e.target.value })}
-                  placeholder="Текст абзаца. Поддерживаются встроенные формулы $U = I \cdot R$"
-                  className="w-full resize-y rounded-lg border border-white/[0.08] bg-[#07070A] px-3 py-2 text-sm leading-relaxed text-[#D4D4D8] outline-none focus:border-white/[0.28]"
-                />
+                <div>
+                  <textarea
+                    ref={(el) => {
+                      textareaRefs.current[idx] = el;
+                    }}
+                    value={block.text}
+                    rows={Math.min(10, Math.max(2, Math.ceil(block.text.length / 80)))}
+                    onSelect={(e) => rememberSelection(idx, e.currentTarget)}
+                    onBlur={(e) => rememberSelection(idx, e.currentTarget)}
+                    onChange={(e) => {
+                      rememberSelection(idx, e.currentTarget);
+                      updateBlock(idx, { type: 'p', text: e.target.value });
+                    }}
+                    placeholder="Текст абзаца. Нажмите «+ Формула» выше для вставки формулы без знания LaTeX."
+                    className="w-full resize-y rounded-lg border border-white/[0.08] bg-[#07070A] px-3 py-2 text-sm leading-relaxed text-[#D4D4D8] outline-none focus:border-white/[0.28]"
+                  />
+                  {renderFormulaChips(idx, block.text)}
+                </div>
               )}
 
               {block.type === 'ul' && (
                 <div className="space-y-2">
+                  {/* Word-style list marker bar */}
+                  <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.02] p-2">
+                    {LIST_STYLE_OPTIONS.map((opt) => {
+                      const active = (block.listStyle ?? 'disc') === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            updateBlock(idx, {
+                              ...block,
+                              listStyle: opt.id === 'disc' ? undefined : opt.id,
+                              ...(isOrderedListStyle(opt.id) ? {} : { start: undefined }),
+                            })
+                          }
+                          className={`min-h-[30px] rounded-md border px-2 text-[11px] font-medium transition-colors ${
+                            active
+                              ? 'border-[#FAFAFA] bg-[#FAFAFA] text-[#09090B]'
+                              : 'border-white/[0.10] bg-[#07070A] text-[#A1A1AA] hover:border-white/[0.24] hover:text-[#FAFAFA]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+
+                    {isOrderedListStyle(block.listStyle) && (
+                      <label className="ml-auto inline-flex items-center gap-1.5 text-[11px] text-[#A1A1AA]">
+                        <span>Начать с:</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={999}
+                          value={block.start ?? 1}
+                          onChange={(e) => {
+                            const next = Math.max(1, Number.parseInt(e.target.value, 10) || 1);
+                            updateBlock(idx, {
+                              ...block,
+                              start: next === 1 ? undefined : next,
+                            });
+                          }}
+                          className="min-h-[30px] w-16 rounded-md border border-white/[0.12] bg-[#07070A] px-2 font-mono text-xs text-[#FAFAFA] outline-none"
+                        />
+                      </label>
+                    )}
+                  </div>
+
                   <textarea
+                    ref={(el) => {
+                      textareaRefs.current[idx] = el;
+                    }}
                     value={block.items.join('\n')}
                     rows={Math.min(12, Math.max(3, block.items.length + 1))}
-                    onChange={(e) =>
+                    onSelect={(e) => rememberSelection(idx, e.currentTarget)}
+                    onBlur={(e) => rememberSelection(idx, e.currentTarget)}
+                    onChange={(e) => {
+                      rememberSelection(idx, e.currentTarget);
                       updateBlock(idx, {
+                        ...block,
                         type: 'ul',
                         items: e.target.value.split('\n'),
-                      })
-                    }
+                      });
+                    }}
                     placeholder="Каждый пункт с новой строки"
                     className="w-full resize-y rounded-lg border border-white/[0.08] bg-[#07070A] px-3 py-2 text-sm leading-relaxed text-[#D4D4D8] outline-none focus:border-white/[0.28]"
                   />
+                  {renderFormulaChips(idx, block.items.join('\n'))}
                   <p className="text-[11px] text-[#71717A]">
-                    Каждый пункт списка пишите с новой строки. Поддерживаются формулы $...$.
+                    Каждый пункт списка пишите с новой строки. Для формул нажмите «+ Формула».
                   </p>
                 </div>
               )}
@@ -277,6 +559,36 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ disciplineId, blocks, 
           </div>
         );
       })}
+
+      {/* Drop zone after last block */}
+      {draggingIndex !== null && (
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDropTargetIndex(blocks.length);
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            reorderBlock(draggingIndex, blocks.length);
+            setDraggingIndex(null);
+            setDropTargetIndex(null);
+            setArmedDragIndex(null);
+          }}
+          className={`h-4 rounded-full transition-colors ${
+            dropTargetIndex === blocks.length ? 'bg-[#FAFAFA]/70' : 'bg-white/[0.06]'
+          }`}
+        />
+      )}
+
+      <VisualFormulaModal
+        isOpen={formulaModal !== null}
+        initialTex={formulaModal?.initialTex ?? ''}
+        confirmLabel={
+          formulaModal?.replaceStart !== undefined ? 'Обновить формулу' : 'Вставить в текст'
+        }
+        onClose={() => setFormulaModal(null)}
+        onConfirm={handleConfirmFormulaModal}
+      />
     </div>
   );
 };

@@ -140,10 +140,10 @@
    - `{ "type": "h1", "text": "..." }`
    - `{ "type": "h2", "text": "..." }`
    - `{ "type": "p", "text": "..." }` (поддерживает встроенные формулы `$...$`)
-   - `{ "type": "ul", "items": ["...", "..."] }` (поддерживает встроенные формулы `$...$`)
+   - `{ "type": "ul", "items": ["...", "..."], "listStyle": "disc", "start": 1 }` (поддерживает встроенные формулы `$...$`; необязательные поля: `listStyle` - `"disc" | "dash" | "decimal" | "decimal-paren" | "roman" | "alpha-ru" | "alpha-en" | "check"`, `start` - стартовый номер >= 1 для нумерованных и буквенных списков)
    - `{ "type": "table", "headers": ["..."], "rows": [["..."]] }` (количество ячеек в каждой строке `rows` должно строго совпадать с `headers.length`!; поддерживает `$...$`)
-   - `{ "type": "formula", "tex": "I = \\frac{U}{R}", "caption": "Закон Ома (необязательно)" }` (рендерится через KaTeX с `trust: false`)
-   - `{ "type": "image", "src": "/images/<discipline-id>/<file>.svg", "alt": "Описание схемы", "caption": "Рис. 1. Подпись", "invertOnDark": true, "maxWidth": "lg" }` (разрешены только пути `/images/...`, `./images/...` или `https://`; для светлых чертежей и схем ставь `"invertOnDark": true`, а файлы складывай в `public/images/<discipline-id>/`).
+   - `{ "type": "formula", "tex": "I = \\frac{U}{R}", "caption": "Закон Ома (необязательно)" }` (рендерится через KaTeX с `trust: false`; перед рендером автоматически применяется `normalizeUserTex` - снимаются случайные `$...$` по краям, `×`/`·` и др. приводятся к LaTeX)
+   - `{ "type": "image", "src": "/images/<discipline-id>/<file>.svg", "alt": "Описание схемы", "caption": "Рис. 1. Подпись", "invertOnDark": true, "maxWidth": "lg", "widthPercent": 80, "align": "center", "layout": "block" }` (разрешены только пути `/images/...`, `./images/...` или `https://`; для светлых чертежей и схем ставь `"invertOnDark": true`, а файлы складывай в `public/images/<discipline-id>/`; необязательные поля: `widthPercent` 30-100%, `align` - `"left" | "center" | "right"`, `layout` - `"block" | "float-left" | "float-right"` для обтекания текстом на широких экранах)
    Примечание: в интерфейсе Studium вкладки `practice` и `lab` объединены в один раздел «Практикум» (в JSON поля `kind: "practice" | "lab"` и `stats.practices` / `stats.labs` остаются раздельными).
 5. **Опциональные флеш-карточки (`flashcards`):** если пользователь просит добавить блиц-карточки, формат:
    `{ "id": "fc01", "category": "Название категории", "question": "...", "answer": "..." }` (ID матчит `/^[a-zA-Z0-9_-]{1,40}$/`). Если карточек нет - оставить `[]`.
