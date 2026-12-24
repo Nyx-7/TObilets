@@ -237,7 +237,7 @@ export const ImageBlockEditor: React.FC<ImageBlockEditorProps> = ({
         className={`flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-4 text-center transition-colors outline-none focus:border-white/[0.35] ${
           draggingFile
             ? 'border-[#FAFAFA] bg-white/[0.08]'
-            : 'border-white/[0.16] bg-[#07070A]/70 hover:border-white/[0.28]'
+            : 'border-white/[0.16] bg-[#07070B]/48 hover:border-white/[0.28]'
         }`}
       >
         <input
@@ -290,7 +290,7 @@ export const ImageBlockEditor: React.FC<ImageBlockEditorProps> = ({
       {block.src && (
         <div
           ref={stageRef}
-          className="rounded-xl border border-white/[0.10] bg-[#07070A] p-3"
+          className="rounded-xl border border-white/[0.10] bg-[#07070B]/50 p-3"
         >
           <div className="mb-2 flex items-center justify-between">
             <span className="font-mono text-[10px] tracking-wider text-[#71717A] uppercase">
@@ -398,7 +398,7 @@ export const ImageBlockEditor: React.FC<ImageBlockEditorProps> = ({
                 className={`inline-flex min-h-[34px] items-center justify-center gap-1 rounded-lg border px-1.5 text-[10px] font-medium transition-colors ${
                   layout === val
                     ? 'border-[#FAFAFA] bg-[#FAFAFA] text-[#09090B]'
-                    : 'border-white/[0.10] bg-[#07070A] text-[#A1A1AA] hover:text-[#FAFAFA]'
+                    : 'border-white/[0.10] bg-[#07070B]/55 text-[#A1A1AA] hover:text-[#FAFAFA]'
                 }`}
               >
                 {icon}
@@ -428,7 +428,7 @@ export const ImageBlockEditor: React.FC<ImageBlockEditorProps> = ({
                 className={`inline-flex min-h-[34px] items-center justify-center gap-1 rounded-lg border px-1.5 text-[10px] font-medium transition-colors disabled:opacity-35 ${
                   align === val
                     ? 'border-[#FAFAFA] bg-[#FAFAFA] text-[#09090B]'
-                    : 'border-white/[0.10] bg-[#07070A] text-[#A1A1AA] hover:text-[#FAFAFA]'
+                    : 'border-white/[0.10] bg-[#07070B]/55 text-[#A1A1AA] hover:text-[#FAFAFA]'
                 }`}
               >
                 {icon}
@@ -450,7 +450,7 @@ export const ImageBlockEditor: React.FC<ImageBlockEditorProps> = ({
             value={block.src}
             onChange={(e) => onChange({ ...block, src: e.target.value })}
             placeholder={`/images/${disciplineId}/schema.webp`}
-            className="min-h-[38px] w-full rounded-lg border border-white/[0.10] bg-[#07070A] px-3 font-mono text-xs text-[#FAFAFA] outline-none focus:border-white/[0.28]"
+            className="min-h-[38px] w-full rounded-lg border border-white/[0.10] bg-[#07070B]/55 px-3 font-mono text-xs text-[#FAFAFA] outline-none transition-all focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
           />
         </div>
 
@@ -463,7 +463,7 @@ export const ImageBlockEditor: React.FC<ImageBlockEditorProps> = ({
             value={block.alt}
             onChange={(e) => onChange({ ...block, alt: e.target.value })}
             placeholder="Электрическая схема"
-            className="min-h-[38px] w-full rounded-lg border border-white/[0.10] bg-[#07070A] px-3 text-xs text-[#E4E4E7] outline-none focus:border-white/[0.28]"
+            className="min-h-[38px] w-full rounded-lg border border-white/[0.10] bg-[#07070B]/55 px-3 text-xs text-[#E4E4E7] outline-none transition-all focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
           />
         </div>
 
@@ -481,7 +481,7 @@ export const ImageBlockEditor: React.FC<ImageBlockEditorProps> = ({
               })
             }
             placeholder="Рис. 1 - Схема подключения"
-            className="min-h-[38px] w-full rounded-lg border border-white/[0.10] bg-[#07070A] px-3 text-xs text-[#E4E4E7] outline-none focus:border-white/[0.28]"
+            className="min-h-[38px] w-full rounded-lg border border-white/[0.10] bg-[#07070B]/55 px-3 text-xs text-[#E4E4E7] outline-none transition-all focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
           />
         </div>
       </div>

@@ -97,11 +97,11 @@ export const PhoneConnectModal: React.FC<PhoneConnectModalProps> = ({
       aria-modal="true"
       aria-label="Подключить телефон по QR"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-6"
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3 backdrop-blur-md sm:p-6"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md overflow-hidden rounded-2xl border border-white/[0.12] bg-[#0B0B0F]/96 shadow-[0_24px_80px_rgba(0,0,0,0.8)] backdrop-blur-2xl"
+        className="animate-surface-in w-full max-w-md overflow-hidden rounded-2xl border border-white/[0.14] bg-[#0B0B11]/88 shadow-[0_24px_80px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.09)] backdrop-blur-2xl"
       >
         <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-3.5">
           <div className="flex items-center gap-2.5">
@@ -114,7 +114,7 @@ export const PhoneConnectModal: React.FC<PhoneConnectModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Закрыть окно QR"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#A1A1AA] transition-colors hover:bg-white/[0.08] hover:text-[#FAFAFA]"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#A1A1AA] transition-all duration-150 hover:bg-white/[0.08] hover:text-[#FAFAFA] active:scale-[0.95]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -175,7 +175,7 @@ export const PhoneConnectModal: React.FC<PhoneConnectModalProps> = ({
           )}
 
           {displayAddress && (
-            <div className="flex items-center gap-2 rounded-xl border border-white/[0.09] bg-[#07070A] px-3 py-2 text-left">
+            <div className="flex items-center gap-2 rounded-xl border border-white/[0.09] bg-[#07070B]/55 px-3 py-2 text-left">
               <code className="min-w-0 flex-1 truncate font-mono text-[11px] text-[#D4D4D8]">
                 {displayAddress}
               </code>
@@ -184,7 +184,7 @@ export const PhoneConnectModal: React.FC<PhoneConnectModalProps> = ({
                   type="button"
                   onClick={handleCopy}
                   title="Копировать ссылку с токеном"
-                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.05] px-2.5 text-[11px] font-medium text-[#FAFAFA] transition-colors hover:bg-white/[0.12]"
+                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.05] px-2.5 text-[11px] font-medium text-[#FAFAFA] transition-all duration-150 hover:bg-white/[0.12] active:scale-[0.97]"
                 >
                   {copied ? (
                     <>

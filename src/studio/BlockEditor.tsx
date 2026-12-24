@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -29,14 +29,14 @@ interface BlockEditorProps {
   onChange: (nextBlocks: ContentBlock[]) => void;
 }
 
-const BLOCK_META: Record<ContentBlock['type'], { label: string; icon: React.ReactNode }> = {
-  h1: { label: 'Заголовок H1', icon: <Heading1 className="h-3.5 w-3.5" aria-hidden="true" /> },
-  h2: { label: 'Подзаголовок H2', icon: <Heading2 className="h-3.5 w-3.5" aria-hidden="true" /> },
-  p: { label: 'Абзац', icon: <Pilcrow className="h-3.5 w-3.5" aria-hidden="true" /> },
-  ul: { label: 'Список', icon: <List className="h-3.5 w-3.5" aria-hidden="true" /> },
-  table: { label: 'Таблица', icon: <Table2 className="h-3.5 w-3.5" aria-hidden="true" /> },
-  formula: { label: 'Формула', icon: <Sigma className="h-3.5 w-3.5" aria-hidden="true" /> },
-  image: { label: 'Картинка', icon: <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" /> },
+const BLOCK_META: Record<ContentBlock['type'], { label: string; shortLabel: string; icon: React.ReactNode }> = {
+  h1: { label: 'Заголовок H1', shortLabel: 'H1', icon: <Heading1 className="h-3.5 w-3.5" aria-hidden="true" /> },
+  h2: { label: 'Подзаголовок H2', shortLabel: 'H2', icon: <Heading2 className="h-3.5 w-3.5" aria-hidden="true" /> },
+  p: { label: 'Абзац', shortLabel: 'Абзац', icon: <Pilcrow className="h-3.5 w-3.5" aria-hidden="true" /> },
+  ul: { label: 'Список', shortLabel: 'Список', icon: <List className="h-3.5 w-3.5" aria-hidden="true" /> },
+  table: { label: 'Таблица', shortLabel: 'Таблица', icon: <Table2 className="h-3.5 w-3.5" aria-hidden="true" /> },
+  formula: { label: 'Формула', shortLabel: 'Формула', icon: <Sigma className="h-3.5 w-3.5" aria-hidden="true" /> },
+  image: { label: 'Картинка', shortLabel: 'Фото', icon: <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" /> },
 };
 
 const LIST_STYLE_OPTIONS: Array<{ id: ListStyle; label: string }> = [
@@ -50,12 +50,15 @@ const LIST_STYLE_OPTIONS: Array<{ id: ListStyle; label: string }> = [
   { id: 'check', label: '✓ Галочки' },
 ];
 
+const SLASH_OPTIONS: ContentBlock['type'][] = ['h1', 'h2', 'ul', 'table', 'formula', 'image'];
+const BLOCK_TYPES: ContentBlock['type'][] = ['h1', 'h2', 'p', 'ul', 'table', 'formula', 'image'];
+
 function createEmptyBlock(type: ContentBlock['type']): ContentBlock {
   switch (type) {
     case 'h1':
-      return { type: 'h1', text: 'Новый заголовок' };
+      return { type: 'h1', text: '' };
     case 'h2':
-      return { type: 'h2', text: 'Новый подзаголовок' };
+      return { type: 'h2', text: '' };
     case 'p':
       return { type: 'p', text: '' };
     case 'ul':
@@ -69,7 +72,11 @@ function createEmptyBlock(type: ContentBlock['type']): ContentBlock {
   }
 }
 
-const BLOCK_TYPES: ContentBlock['type'][] = ['h1', 'h2', 'p', 'ul', 'table', 'formula', 'image'];
+function autoResizeTextarea(el: HTMLTextAreaElement | null): void {
+  if (!el) return;
+  el.style.height = 'auto';
+  el.style.height = `${Math.max(44, el.scrollHeight)}px`;
+}
 
 interface FormulaChipRef {
   tex: string;
@@ -110,9 +117,56 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ disciplineId, blocks, 
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
   const [dropTargetIndex, setDropTargetIndex] = useState<number | null>(null);
 
+  const [flashBlock, setFlashBlock] = useState<{ idx: number; token: number } | null>(null);
+  const [pendingFocusIdx, setPendingFocusIdx] = useState<number | null>(null);
+  const [slashMenu, setSlashMenu] = useState<{ idx: number; activeOption: number } | null>(null);
+
   const textareaRefs = useRef<Record<number, HTMLTextAreaElement | null>>({});
+  const headingInputRefs = useRef<Record<number, HTMLInputElement | null>>({});
   const lastSelectionRef = useRef<Record<number, { start: number; end: number }>>({});
+  const flashTimerRef = useRef<number | null>(null);
   const [formulaModal, setFormulaModal] = useState<FormulaModalTarget | null>(null);
+
+  const triggerFlash = (idx: number) => {
+    setFlashBlock({ idx, token: Date.now() });
+    if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current);
+    flashTimerRef.current = window.setTimeout(() => setFlashBlock(null), 650);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current);
+    };
+  }, []);
+
+  // Auto-resize all visible textareas when blocks change
+  useLayoutEffect(() => {
+    blocks.forEach((b, idx) => {
+      if (b.type === 'p' || b.type === 'ul') {
+        autoResizeTextarea(textareaRefs.current[idx] ?? null);
+      }
+    });
+  }, [blocks]);
+
+  // Focus newly inserted/transformed block
+  useEffect(() => {
+    if (pendingFocusIdx === null) return;
+    const idx = pendingFocusIdx;
+    setPendingFocusIdx(null);
+    requestAnimationFrame(() => {
+      const ta = textareaRefs.current[idx];
+      if (ta) {
+        ta.focus();
+        const len = ta.value.length;
+        ta.setSelectionRange(len, len);
+        return;
+      }
+      const inp = headingInputRefs.current[idx];
+      if (inp) {
+        inp.focus();
+      }
+    });
+  }, [pendingFocusIdx, blocks.length]);
 
   const updateBlock = (idx: number, next: ContentBlock) => {
     const copy = [...blocks];
@@ -127,15 +181,19 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ disciplineId, blocks, 
     const [item] = copy.splice(idx, 1);
     copy.splice(target, 0, item);
     onChange(copy);
+    setSlashMenu(null);
+    triggerFlash(target);
   };
 
   const reorderBlock = (fromIdx: number, toIdx: number) => {
     if (fromIdx === toIdx || fromIdx < 0 || fromIdx >= blocks.length) return;
     const copy = [...blocks];
     const [moved] = copy.splice(fromIdx, 1);
-    const adjusted = toIdx > fromIdx ? toIdx - 1 : toIdx;
-    copy.splice(Math.max(0, Math.min(copy.length, adjusted)), 0, moved);
+    const adjusted = Math.max(0, Math.min(copy.length, toIdx > fromIdx ? toIdx - 1 : toIdx));
+    copy.splice(adjusted, 0, moved);
     onChange(copy);
+    setSlashMenu(null);
+    triggerFlash(adjusted);
   };
 
   const duplicateBlock = (idx: number) => {
@@ -143,17 +201,44 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ disciplineId, blocks, 
     const copy = [...blocks];
     copy.splice(idx + 1, 0, clone);
     onChange(copy);
+    setSlashMenu(null);
+    triggerFlash(idx + 1);
   };
 
   const removeBlock = (idx: number) => {
+    if (slashMenu?.idx === idx) setSlashMenu(null);
     onChange(blocks.filter((_, i) => i !== idx));
   };
 
-  const insertAfter = (idx: number, type: ContentBlock['type']) => {
+  const insertAfter = (idx: number, type: ContentBlock['type'], focusNew = false) => {
     const copy = [...blocks];
-    copy.splice(idx + 1, 0, createEmptyBlock(type));
+    const newIdx = idx + 1;
+    copy.splice(newIdx, 0, createEmptyBlock(type));
     onChange(copy);
     setOpenAddAfter(null);
+    setSlashMenu(null);
+    triggerFlash(newIdx);
+    if (focusNew) {
+      setPendingFocusIdx(newIdx);
+    }
+  };
+
+  const appendBlock = (type: ContentBlock['type']) => {
+    const newIdx = blocks.length;
+    onChange([...blocks, createEmptyBlock(type)]);
+    setOpenAddAfter(null);
+    setSlashMenu(null);
+    triggerFlash(newIdx);
+    setPendingFocusIdx(newIdx);
+  };
+
+  const transformSlashBlock = (idx: number, type: ContentBlock['type']) => {
+    const copy = [...blocks];
+    copy[idx] = createEmptyBlock(type);
+    onChange(copy);
+    setSlashMenu(null);
+    triggerFlash(idx);
+    setPendingFocusIdx(idx);
   };
 
   const rememberSelection = (idx: number, el: HTMLTextAreaElement) => {
@@ -226,7 +311,7 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ disciplineId, blocks, 
             type="button"
             onClick={() => openEditFormulaChip(idx, chip)}
             title="Нажмите для визуального редактирования формулы"
-            className="inline-flex min-h-[28px] max-w-full items-center rounded-md border border-white/[0.12] bg-[#07070A] px-2 py-0.5 text-xs transition-colors hover:border-white/[0.32] hover:bg-white/[0.08]"
+            className="inline-flex min-h-[28px] max-w-full items-center rounded-md border border-white/[0.12] bg-[#07070B]/55 px-2 py-0.5 text-xs transition-all duration-150 hover:border-white/[0.32] hover:bg-white/[0.08] active:scale-[0.97]"
           >
             <MathFormula tex={chip.tex} displayMode={false} />
           </button>
@@ -236,26 +321,13 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ disciplineId, blocks, 
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       {blocks.length === 0 && (
-        <div className="rounded-xl border border-dashed border-white/[0.14] bg-white/[0.02] p-6 text-center">
+        <div className="rounded-xl border border-dashed border-white/[0.14] bg-white/[0.02] p-6 text-center backdrop-blur-sm">
           <p className="text-sm text-[#A1A1AA]">Пока нет блоков контента</p>
           <p className="mt-1 text-xs text-[#71717A]">
-            Добавьте первый блок ниже или используйте кнопку «Импорт» сверху.
+            Выберите блок на панели ниже или используйте кнопку «Импорт» сверху.
           </p>
-          <div className="mt-4 flex flex-wrap justify-center gap-2">
-            {BLOCK_TYPES.map((type) => (
-              <button
-                key={type}
-                type="button"
-                onClick={() => onChange([createEmptyBlock(type)])}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.04] px-3 text-xs font-medium text-[#E4E4E7] transition-colors hover:border-white/[0.25] hover:bg-white/[0.09]"
-              >
-                {BLOCK_META[type].icon}
-                <span>{BLOCK_META[type].label}</span>
-              </button>
-            ))}
-          </div>
         </div>
       )}
 
@@ -263,10 +335,12 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ disciplineId, blocks, 
         const meta = BLOCK_META[block.type];
         const isBeingDragged = draggingIndex === idx;
         const showDropBefore = dropTargetIndex === idx && draggingIndex !== null && draggingIndex !== idx;
+        const isFlashing = flashBlock?.idx === idx;
+        const showSlash = slashMenu?.idx === idx && block.type === 'p' && block.text === '/';
 
         return (
           <div
-            key={idx}
+            key={isFlashing ? `${idx}-${flashBlock.token}` : idx}
             onDragOver={(e) => {
               if (draggingIndex === null) return;
               e.preventDefault();
@@ -283,10 +357,10 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ disciplineId, blocks, 
               setDropTargetIndex(null);
               setArmedDragIndex(null);
             }}
-            className="space-y-1.5"
+            className="space-y-1"
           >
             {showDropBefore && (
-              <div className="h-0.5 w-full rounded-full bg-[#FAFAFA]" aria-hidden="true" />
+              <div className="h-0.5 w-full rounded-full bg-[#FAFAFA] shadow-[0_0_8px_rgba(255,255,255,0.6)]" aria-hidden="true" />
             )}
 
             <div
@@ -305,14 +379,16 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ disciplineId, blocks, 
                 setDropTargetIndex(null);
                 setArmedDragIndex(null);
               }}
-              className={`rounded-xl border bg-[#0A0A0E]/82 p-3 transition-[border-color,opacity] ${
+              className={`group/block relative rounded-xl border p-3 transition-all duration-200 ${
+                isFlashing ? 'animate-studio-block-in ring-1 ring-white/30' : ''
+              } ${
                 isBeingDragged
-                  ? 'border-white/[0.35] opacity-45'
-                  : 'border-white/[0.09] hover:border-white/[0.16]'
+                  ? 'border-white/[0.35] bg-[#0B0B11]/64 opacity-45'
+                  : 'border-white/[0.07] bg-[#0B0B11]/38 hover:border-white/[0.15] focus-within:border-white/[0.26] focus-within:bg-[#0B0B11]/64 focus-within:shadow-[0_12px_32px_rgba(0,0,0,0.32),inset_0_1px_0_rgba(255,255,255,0.07)]'
               }`}
             >
-              {/* Block toolbar */}
-              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2">
+              {/* Quiet block toolbar */}
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 pb-1">
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
@@ -323,27 +399,27 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ disciplineId, blocks, 
                     onPointerLeave={() => {
                       if (draggingIndex === null) setArmedDragIndex(null);
                     }}
-                    className="inline-flex h-7 w-6 cursor-grab items-center justify-center rounded text-[#71717A] transition-colors hover:bg-white/[0.07] hover:text-[#FAFAFA] active:cursor-grabbing"
+                    className="inline-flex h-6 w-5 cursor-grab items-center justify-center rounded text-[#71717A] opacity-55 transition-all hover:bg-white/[0.07] hover:text-[#FAFAFA] hover:opacity-100 active:cursor-grabbing sm:opacity-35 sm:group-hover/block:opacity-100 sm:group-focus-within/block:opacity-100"
                   >
-                    <GripVertical className="h-4 w-4" aria-hidden="true" />
+                    <GripVertical className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
 
-                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-white/[0.10] bg-white/[0.04] text-[#D4D4D8]">
+                  <span className="inline-flex h-5 w-5 items-center justify-center rounded border border-white/[0.09] bg-white/[0.03] text-[#A1A1AA]">
                     {meta.icon}
                   </span>
-                  <span className="font-mono text-[11px] font-medium tracking-wider text-[#A1A1AA] uppercase">
+                  <span className="font-mono text-[10px] font-medium tracking-wider text-[#71717A] uppercase">
                     {idx + 1}. {meta.label}
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-0.5 opacity-60 transition-opacity duration-150 group-hover/block:opacity-100 group-focus-within/block:opacity-100 sm:opacity-35">
                   {(block.type === 'p' || block.type === 'ul') && (
                     <button
                       type="button"
                       onClick={() => openInsertFormula(idx)}
-                      className="mr-1 inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-white/[0.14] bg-white/[0.05] px-2.5 text-[11px] font-medium text-[#FAFAFA] transition-colors hover:border-white/[0.28] hover:bg-white/[0.11]"
+                      className="mr-1 inline-flex min-h-[28px] items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.04] px-2 text-[10px] font-medium text-[#FAFAFA] transition-all hover:border-white/[0.28] hover:bg-white/[0.11] active:scale-[0.96]"
                     >
-                      <Sigma className="h-3.5 w-3.5" aria-hidden="true" />
+                      <Sigma className="h-3 w-3" aria-hidden="true" />
                       <span>+ Формула</span>
                     </button>
                   )}
@@ -354,7 +430,7 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ disciplineId, blocks, 
                     onClick={() => moveBlock(idx, -1)}
                     title="Вверх"
                     aria-label="Переместить блок вверх"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-[#A1A1AA] transition-colors hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-[#FAFAFA] disabled:opacity-30"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-transparent text-[#A1A1AA] transition-colors hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-[#FAFAFA] disabled:opacity-25"
                   >
                     <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -364,7 +440,7 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ disciplineId, blocks, 
                     onClick={() => moveBlock(idx, 1)}
                     title="Вниз"
                     aria-label="Переместить блок вниз"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-[#A1A1AA] transition-colors hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-[#FAFAFA] disabled:opacity-30"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-transparent text-[#A1A1AA] transition-colors hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-[#FAFAFA] disabled:opacity-25"
                   >
                     <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -373,7 +449,7 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ disciplineId, blocks, 
                     onClick={() => duplicateBlock(idx)}
                     title="Дублировать"
                     aria-label="Дублировать блок"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-[#A1A1AA] transition-colors hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-[#FAFAFA]"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-transparent text-[#A1A1AA] transition-colors hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-[#FAFAFA]"
                   >
                     <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -382,7 +458,7 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ disciplineId, blocks, 
                     onClick={() => removeBlock(idx)}
                     title="Удалить блок"
                     aria-label="Удалить блок"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-[#A1A1AA] transition-colors hover:border-[#F87171]/30 hover:bg-[#F87171]/10 hover:text-[#F87171]"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-transparent text-[#A1A1AA] transition-colors hover:border-[#F87171]/30 hover:bg-[#F87171]/10 hover:text-[#F87171]"
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -392,41 +468,152 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ disciplineId, blocks, 
               {/* Block body */}
               {block.type === 'h1' && (
                 <input
+                  ref={(el) => {
+                    headingInputRefs.current[idx] = el;
+                  }}
                   type="text"
                   value={block.text}
                   onChange={(e) => updateBlock(idx, { type: 'h1', text: e.target.value })}
-                  placeholder="Заголовок раздела"
-                  className="font-display min-h-[42px] w-full rounded-lg border border-white/[0.08] bg-[#07070A] px-3 text-base font-semibold text-[#FAFAFA] outline-none focus:border-white/[0.28]"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      insertAfter(idx, 'p', true);
+                    }
+                  }}
+                  placeholder="Заголовок раздела (Enter - новый абзац ниже)"
+                  className="font-display min-h-[40px] w-full rounded-lg border border-transparent bg-transparent px-1.5 text-lg font-semibold tracking-[-0.015em] text-[#FAFAFA] outline-none transition-all placeholder:text-[#52525B] focus:border-white/[0.18] focus:bg-[#09090F]/55"
                 />
               )}
 
               {block.type === 'h2' && (
                 <input
+                  ref={(el) => {
+                    headingInputRefs.current[idx] = el;
+                  }}
                   type="text"
                   value={block.text}
                   onChange={(e) => updateBlock(idx, { type: 'h2', text: e.target.value })}
-                  placeholder="Подзаголовок"
-                  className="font-display min-h-[40px] w-full rounded-lg border border-white/[0.08] bg-[#07070A] px-3 text-sm font-semibold text-[#F4F4F5] outline-none focus:border-white/[0.28]"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      insertAfter(idx, 'p', true);
+                    }
+                  }}
+                  placeholder="Подзаголовок (Enter - новый абзац ниже)"
+                  className="font-display min-h-[38px] w-full rounded-lg border border-transparent bg-transparent px-1.5 text-[15px] font-semibold text-[#F4F4F5] outline-none transition-all placeholder:text-[#52525B] focus:border-white/[0.18] focus:bg-[#09090F]/55"
                 />
               )}
 
               {block.type === 'p' && (
-                <div>
+                <div className="relative">
                   <textarea
                     ref={(el) => {
                       textareaRefs.current[idx] = el;
                     }}
                     value={block.text}
-                    rows={Math.min(10, Math.max(2, Math.ceil(block.text.length / 80)))}
+                    rows={1}
                     onSelect={(e) => rememberSelection(idx, e.currentTarget)}
-                    onBlur={(e) => rememberSelection(idx, e.currentTarget)}
-                    onChange={(e) => {
+                    onBlur={(e) => {
                       rememberSelection(idx, e.currentTarget);
-                      updateBlock(idx, { type: 'p', text: e.target.value });
+                      window.setTimeout(() => {
+                        setSlashMenu((prev) => (prev?.idx === idx ? null : prev));
+                      }, 120);
                     }}
-                    placeholder="Текст абзаца. Нажмите «+ Формула» выше для вставки формулы без знания LaTeX."
-                    className="w-full resize-y rounded-lg border border-white/[0.08] bg-[#07070A] px-3 py-2 text-sm leading-relaxed text-[#D4D4D8] outline-none focus:border-white/[0.28]"
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      rememberSelection(idx, e.currentTarget);
+                      autoResizeTextarea(e.currentTarget);
+                      updateBlock(idx, { type: 'p', text: val });
+                      if (val === '/') {
+                        setSlashMenu({ idx, activeOption: 0 });
+                      } else if (slashMenu?.idx === idx) {
+                        setSlashMenu(null);
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (showSlash) {
+                        if (e.key === 'ArrowDown') {
+                          e.preventDefault();
+                          setSlashMenu((prev) =>
+                            prev
+                              ? { ...prev, activeOption: (prev.activeOption + 1) % SLASH_OPTIONS.length }
+                              : null,
+                          );
+                          return;
+                        }
+                        if (e.key === 'ArrowUp') {
+                          e.preventDefault();
+                          setSlashMenu((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  activeOption:
+                                    (prev.activeOption - 1 + SLASH_OPTIONS.length) % SLASH_OPTIONS.length,
+                                }
+                              : null,
+                          );
+                          return;
+                        }
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          const chosen = SLASH_OPTIONS[slashMenu.activeOption] ?? 'h1';
+                          transformSlashBlock(idx, chosen);
+                          return;
+                        }
+                        if (e.key === 'Escape') {
+                          e.preventDefault();
+                          setSlashMenu(null);
+                          return;
+                        }
+                      }
+                      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                        e.preventDefault();
+                        insertAfter(idx, 'p', true);
+                      }
+                    }}
+                    placeholder="Пишите текст, введите «/» для выбора блока или Ctrl+Enter для нового абзаца..."
+                    className="w-full resize-none overflow-hidden rounded-lg border border-transparent bg-transparent px-1.5 py-1.5 text-sm leading-relaxed text-[#E4E4E7] outline-none transition-all placeholder:text-[#52525B] focus:border-white/[0.16] focus:bg-[#09090F]/45"
                   />
+
+                  {/* Notion-style slash command menu */}
+                  {showSlash && (
+                    <div
+                      role="listbox"
+                      aria-label="Преобразовать блок"
+                      className="animate-palette-in absolute top-full left-0 z-30 mt-1.5 w-56 rounded-xl border border-white/[0.14] bg-[#0B0B11]/94 p-1 shadow-[0_18px_48px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl"
+                    >
+                      <p className="px-2.5 pt-1.5 pb-1 font-mono text-[9px] tracking-wider text-[#71717A] uppercase">
+                        Превратить в блок
+                      </p>
+                      {SLASH_OPTIONS.map((type, oIdx) => {
+                        const active = slashMenu.activeOption === oIdx;
+                        return (
+                          <button
+                            key={type}
+                            type="button"
+                            role="option"
+                            aria-selected={active}
+                            onMouseEnter={() => setSlashMenu({ idx, activeOption: oIdx })}
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              transformSlashBlock(idx, type);
+                            }}
+                            className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
+                              active
+                                ? 'bg-white/[0.12] text-[#FAFAFA]'
+                                : 'text-[#D4D4D8] hover:bg-white/[0.07]'
+                            }`}
+                          >
+                            <span className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-white/[0.10] bg-white/[0.04] text-[#FAFAFA]">
+                              {BLOCK_META[type].icon}
+                            </span>
+                            <span className="font-medium">{BLOCK_META[type].label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
                   {renderFormulaChips(idx, block.text)}
                 </div>
               )}
@@ -434,7 +621,7 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ disciplineId, blocks, 
               {block.type === 'ul' && (
                 <div className="space-y-2">
                   {/* Word-style list marker bar */}
-                  <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.02] p-2">
+                  <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.025] p-2">
                     {LIST_STYLE_OPTIONS.map((opt) => {
                       const active = (block.listStyle ?? 'disc') === opt.id;
                       return (
@@ -448,10 +635,10 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ disciplineId, blocks, 
                               ...(isOrderedListStyle(opt.id) ? {} : { start: undefined }),
                             })
                           }
-                          className={`min-h-[30px] rounded-md border px-2 text-[11px] font-medium transition-colors ${
+                          className={`min-h-[28px] rounded-md border px-2 text-[11px] font-medium transition-all active:scale-[0.96] ${
                             active
                               ? 'border-[#FAFAFA] bg-[#FAFAFA] text-[#09090B]'
-                              : 'border-white/[0.10] bg-[#07070A] text-[#A1A1AA] hover:border-white/[0.24] hover:text-[#FAFAFA]'
+                              : 'border-white/[0.10] bg-[#07070B]/55 text-[#A1A1AA] hover:border-white/[0.24] hover:text-[#FAFAFA]'
                           }`}
                         >
                           {opt.label}
@@ -474,7 +661,7 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ disciplineId, blocks, 
                               start: next === 1 ? undefined : next,
                             });
                           }}
-                          className="min-h-[30px] w-16 rounded-md border border-white/[0.12] bg-[#07070A] px-2 font-mono text-xs text-[#FAFAFA] outline-none"
+                          className="min-h-[28px] w-16 rounded-md border border-white/[0.12] bg-[#07070B]/55 px-2 font-mono text-xs text-[#FAFAFA] outline-none focus:border-white/[0.28]"
                         />
                       </label>
                     )}
@@ -485,11 +672,12 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ disciplineId, blocks, 
                       textareaRefs.current[idx] = el;
                     }}
                     value={block.items.join('\n')}
-                    rows={Math.min(12, Math.max(3, block.items.length + 1))}
+                    rows={2}
                     onSelect={(e) => rememberSelection(idx, e.currentTarget)}
                     onBlur={(e) => rememberSelection(idx, e.currentTarget)}
                     onChange={(e) => {
                       rememberSelection(idx, e.currentTarget);
+                      autoResizeTextarea(e.currentTarget);
                       updateBlock(idx, {
                         ...block,
                         type: 'ul',
@@ -497,12 +685,9 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ disciplineId, blocks, 
                       });
                     }}
                     placeholder="Каждый пункт с новой строки"
-                    className="w-full resize-y rounded-lg border border-white/[0.08] bg-[#07070A] px-3 py-2 text-sm leading-relaxed text-[#D4D4D8] outline-none focus:border-white/[0.28]"
+                    className="w-full resize-none overflow-hidden rounded-lg border border-transparent bg-transparent px-1.5 py-1.5 text-sm leading-relaxed text-[#E4E4E7] outline-none transition-all placeholder:text-[#52525B] focus:border-white/[0.16] focus:bg-[#09090F]/45"
                   />
                   {renderFormulaChips(idx, block.items.join('\n'))}
-                  <p className="text-[11px] text-[#71717A]">
-                    Каждый пункт списка пишите с новой строки. Для формул нажмите «+ Формула».
-                  </p>
                 </div>
               )}
 
@@ -529,32 +714,35 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ disciplineId, blocks, 
               )}
             </div>
 
-            {/* + Add block below */}
-            <div className="flex flex-wrap items-center gap-1.5 px-1">
+            {/* Quiet inline + Add block below */}
+            <div className="px-1">
               <button
                 type="button"
                 onClick={() => setOpenAddAfter(openAddAfter === idx ? null : idx)}
-                className="inline-flex min-h-[30px] items-center gap-1 rounded-md px-2 text-[11px] font-medium text-[#71717A] transition-colors hover:bg-white/[0.06] hover:text-[#E4E4E7]"
+                className="inline-flex min-h-[24px] items-center gap-1 rounded-md px-2 text-[10px] font-medium text-[#71717A] opacity-55 transition-all hover:bg-white/[0.06] hover:text-[#E4E4E7] hover:opacity-100"
               >
                 <Plus className="h-3 w-3" aria-hidden="true" />
                 <span>Блок ниже</span>
               </button>
 
-              {openAddAfter === idx && (
-                <div className="flex flex-wrap gap-1">
-                  {BLOCK_TYPES.map((type) => (
-                    <button
-                      key={type}
-                      type="button"
-                      onClick={() => insertAfter(idx, type)}
-                      className="inline-flex min-h-[30px] items-center gap-1 rounded-md border border-white/[0.12] bg-[#121218] px-2 text-[11px] text-[#E4E4E7] transition-colors hover:border-white/[0.26] hover:bg-white/[0.10]"
-                    >
-                      {BLOCK_META[type].icon}
-                      <span>{BLOCK_META[type].label}</span>
-                    </button>
-                  ))}
+              <div className="accordion-panel" data-open={openAddAfter === idx ? 'true' : 'false'}>
+                <div className="accordion-panel-inner">
+                  <div className="accordion-panel-list flex flex-wrap gap-1 pt-1 pb-1">
+                    {BLOCK_TYPES.map((type) => (
+                      <button
+                        key={type}
+                        type="button"
+                        tabIndex={openAddAfter === idx ? 0 : -1}
+                        onClick={() => insertAfter(idx, type, true)}
+                        className="inline-flex min-h-[30px] items-center gap-1 rounded-md border border-white/[0.12] bg-[#0B0B11]/75 px-2 text-[11px] text-[#E4E4E7] backdrop-blur-md transition-all hover:border-white/[0.26] hover:bg-white/[0.10] active:scale-95"
+                      >
+                        {BLOCK_META[type].icon}
+                        <span>{BLOCK_META[type].label}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              )}
+              </div>
             </div>
           </div>
         );
@@ -579,6 +767,22 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ disciplineId, blocks, 
           }`}
         />
       )}
+
+      {/* Bottom quick-add dock bar */}
+      <div className="flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-white/[0.09] bg-[#09090D]/50 p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-md">
+        {BLOCK_TYPES.map((type) => (
+          <button
+            key={type}
+            type="button"
+            onClick={() => appendBlock(type)}
+            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-white/[0.10] bg-white/[0.035] px-2.5 text-[11px] font-medium text-[#E4E4E7] transition-all duration-150 hover:-translate-y-0.5 hover:border-white/[0.26] hover:bg-white/[0.09] hover:text-[#FAFAFA] active:scale-95"
+          >
+            <Plus className="h-3 w-3 text-[#71717A]" aria-hidden="true" />
+            {BLOCK_META[type].icon}
+            <span>{BLOCK_META[type].shortLabel}</span>
+          </button>
+        ))}
+      </div>
 
       <VisualFormulaModal
         isOpen={formulaModal !== null}

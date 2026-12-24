@@ -132,14 +132,14 @@ export const ArchiveModal: React.FC<ArchiveModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="studio-archive-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-6"
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3 backdrop-blur-md sm:p-6"
       onClick={(e) => {
         if (e.target === e.currentTarget && !clearingAll && !busyId) {
           onClose();
         }
       }}
     >
-      <div className="flex max-h-[85dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/[0.14] bg-[#0A0A0E] shadow-2xl">
+      <div className="animate-surface-in flex max-h-[85dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/[0.14] bg-[#0B0B11]/88 shadow-[0_24px_80px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.09)] backdrop-blur-2xl">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] px-4 py-3.5 sm:px-5">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -170,7 +170,7 @@ export const ArchiveModal: React.FC<ArchiveModalProps> = ({
                 type="button"
                 disabled={clearingAll || Boolean(busyId)}
                 onClick={() => setConfirmClearAll(true)}
-                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#F87171]/30 bg-[#F87171]/[0.06] px-2.5 text-[11px] font-medium text-[#FCA5A5] transition-colors hover:bg-[#F87171]/15 disabled:opacity-40"
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#F87171]/30 bg-[#F87171]/[0.06] px-2.5 text-[11px] font-medium text-[#FCA5A5] transition-all duration-150 hover:bg-[#F87171]/15 active:scale-[0.97] disabled:opacity-40"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Очистить архив</span>
@@ -180,7 +180,7 @@ export const ArchiveModal: React.FC<ArchiveModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Закрыть архив"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.10] bg-white/[0.04] text-[#A1A1AA] transition-colors hover:bg-white/[0.10] hover:text-[#FAFAFA]"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.10] bg-white/[0.04] text-[#A1A1AA] transition-all duration-150 hover:bg-white/[0.10] hover:text-[#FAFAFA] active:scale-[0.95]"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -217,7 +217,7 @@ export const ArchiveModal: React.FC<ArchiveModalProps> = ({
 
         {/* Search & kind filter bar */}
         {items.length > 0 && (
-          <div className="space-y-2.5 border-b border-white/[0.08] bg-[#07070A]/60 px-4 py-3 sm:px-5">
+          <div className="space-y-2.5 border-b border-white/[0.08] bg-[#07070B]/45 px-4 py-3 sm:px-5">
             <div className="relative">
               <Search
                 className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#71717A]"
@@ -228,7 +228,7 @@ export const ArchiveModal: React.FC<ArchiveModalProps> = ({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Поиск в архиве по названию, ID или разделу..."
-                className="min-h-[38px] w-full rounded-xl border border-white/[0.12] bg-[#0B0B10] pr-3 pl-9 text-xs text-[#FAFAFA] outline-none placeholder:text-[#52525B] focus:border-white/[0.30]"
+                className="min-h-[38px] w-full rounded-xl border border-white/[0.12] bg-[#07070B]/55 pr-3 pl-9 text-xs text-[#FAFAFA] outline-none placeholder:text-[#52525B] focus:border-white/[0.30]"
               />
             </div>
 
@@ -311,7 +311,7 @@ export const ArchiveModal: React.FC<ArchiveModalProps> = ({
                             {kindLabel}
                           </span>
                           {item.section && (
-                            <span className="rounded border border-white/[0.08] bg-[#07070A] px-1.5 py-0.5 text-[10px] text-[#A1A1AA]">
+                            <span className="rounded border border-white/[0.08] bg-[#07070B]/55 px-1.5 py-0.5 text-[10px] text-[#A1A1AA]">
                               {item.section}
                             </span>
                           )}
@@ -353,7 +353,7 @@ export const ArchiveModal: React.FC<ArchiveModalProps> = ({
                               type="button"
                               disabled={isBusy || clearingAll}
                               onClick={() => void handleRestoreClick(item.id)}
-                              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-white/[0.14] bg-white/[0.06] px-3 text-[11px] font-medium text-[#FAFAFA] transition-colors hover:bg-white/[0.14] disabled:opacity-45"
+                              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-white/[0.14] bg-white/[0.06] px-3 text-[11px] font-medium text-[#FAFAFA] transition-all duration-150 hover:bg-white/[0.14] active:scale-[0.97] disabled:opacity-45"
                             >
                               {isBusy ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -368,7 +368,7 @@ export const ArchiveModal: React.FC<ArchiveModalProps> = ({
                               onClick={() => setConfirmDeleteId(item.id)}
                               title="Удалить материал навсегда"
                               aria-label={`Удалить навсегда: ${item.title}`}
-                              className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-lg border border-white/[0.10] bg-white/[0.03] text-[#A1A1AA] transition-colors hover:border-[#F87171]/40 hover:bg-[#F87171]/12 hover:text-[#FCA5A5] disabled:opacity-45"
+                              className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-lg border border-white/[0.10] bg-white/[0.03] text-[#A1A1AA] transition-all duration-150 hover:border-[#F87171]/40 hover:bg-[#F87171]/12 hover:text-[#FCA5A5] active:scale-[0.95] disabled:opacity-45"
                             >
                               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>

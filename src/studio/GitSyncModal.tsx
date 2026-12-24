@@ -176,11 +176,11 @@ export const GitSyncModal: React.FC<GitSyncModalProps> = ({
       aria-modal="true"
       aria-label="Сверка с GitHub и публикация"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-6"
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3 backdrop-blur-md sm:p-6"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-white/[0.12] bg-[#0B0B0F]/96 shadow-[0_24px_80px_rgba(0,0,0,0.8)] backdrop-blur-2xl"
+        className="animate-surface-in flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-white/[0.14] bg-[#0B0B11]/88 shadow-[0_24px_80px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.09)] backdrop-blur-2xl"
       >
         <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-3.5">
           <div className="flex items-center gap-2.5">
@@ -193,7 +193,7 @@ export const GitSyncModal: React.FC<GitSyncModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Закрыть окно Git"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#A1A1AA] transition-colors hover:bg-white/[0.08] hover:text-[#FAFAFA]"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#A1A1AA] transition-all duration-150 hover:bg-white/[0.08] hover:text-[#FAFAFA] active:scale-[0.95]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -212,7 +212,7 @@ export const GitSyncModal: React.FC<GitSyncModalProps> = ({
           ) : (
             <>
               {/* Branch and counters */}
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.09] bg-[#07070A] px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.09] bg-[#07070B]/55 px-4 py-3">
                 <div className="space-y-0.5">
                   <p className="font-mono text-[10px] tracking-wider text-[#71717A] uppercase">
                     Текущая ветка
@@ -241,7 +241,7 @@ export const GitSyncModal: React.FC<GitSyncModalProps> = ({
                   type="button"
                   disabled={isBusy}
                   onClick={handleFetch}
-                  className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-2 rounded-xl border border-white/[0.12] bg-white/[0.04] px-3.5 text-xs font-medium text-[#FAFAFA] transition-colors hover:bg-white/[0.09] disabled:opacity-45"
+                  className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-2 rounded-xl border border-white/[0.12] bg-white/[0.04] px-3.5 text-xs font-medium text-[#FAFAFA] transition-all duration-150 hover:bg-white/[0.09] active:scale-[0.97] disabled:opacity-45"
                 >
                   {busyAction === 'fetch' ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -254,7 +254,7 @@ export const GitSyncModal: React.FC<GitSyncModalProps> = ({
                   type="button"
                   disabled={isBusy}
                   onClick={handlePull}
-                  className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-2 rounded-xl border border-white/[0.12] bg-white/[0.04] px-3.5 text-xs font-medium text-[#FAFAFA] transition-colors hover:bg-white/[0.09] disabled:opacity-45"
+                  className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-2 rounded-xl border border-white/[0.12] bg-white/[0.04] px-3.5 text-xs font-medium text-[#FAFAFA] transition-all duration-150 hover:bg-white/[0.09] active:scale-[0.97] disabled:opacity-45"
                 >
                   {busyAction === 'pull' ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -281,11 +281,11 @@ export const GitSyncModal: React.FC<GitSyncModalProps> = ({
                 </p>
 
                 {status.changedFiles.length === 0 ? (
-                  <p className="rounded-xl border border-white/[0.07] bg-[#07070A] px-3.5 py-3 text-xs text-[#71717A]">
+                  <p className="rounded-xl border border-white/[0.07] bg-[#07070B]/55 px-3.5 py-3 text-xs text-[#71717A]">
                     Нет несохранённых изменений в src/data/disciplines/ и public/images/.
                   </p>
                 ) : (
-                  <div className="space-scroll max-h-48 space-y-1.5 overflow-y-auto rounded-xl border border-white/[0.08] bg-[#07070A] p-2">
+                  <div className="space-scroll max-h-48 space-y-1.5 overflow-y-auto rounded-xl border border-white/[0.08] bg-[#07070B]/55 p-2">
                     {status.changedFiles.map((file) => (
                       <div
                         key={file.path}
@@ -328,7 +328,7 @@ export const GitSyncModal: React.FC<GitSyncModalProps> = ({
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="Обновлена лекция 12 по МДК 01.01"
-                  className="min-h-[42px] w-full rounded-xl border border-white/[0.12] bg-[#07070A] px-3.5 text-xs text-[#FAFAFA] outline-none placeholder:text-[#52525B] focus:border-white/[0.30]"
+                  className="min-h-[42px] w-full rounded-xl border border-white/[0.12] bg-[#07070B]/55 px-3.5 text-xs text-[#FAFAFA] outline-none placeholder:text-[#52525B] focus:border-white/[0.30]"
                 />
                 <p className="text-[11px] leading-relaxed text-[#71717A]">
                   Коммитит только лекции и картинки, автоматически подтягивает свежий код с GitHub перед отправкой.
@@ -339,7 +339,7 @@ export const GitSyncModal: React.FC<GitSyncModalProps> = ({
                     type="button"
                     disabled={isBusy || !message.trim()}
                     onClick={() => handleCommit(false)}
-                    className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-xl border border-white/[0.14] bg-white/[0.05] px-4 text-xs font-medium text-[#FAFAFA] transition-colors hover:bg-white/[0.10] disabled:opacity-40"
+                    className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-xl border border-white/[0.14] bg-white/[0.05] px-4 text-xs font-medium text-[#FAFAFA] transition-all duration-150 hover:bg-white/[0.10] active:scale-[0.97] disabled:opacity-40"
                   >
                     {busyAction === 'commit' ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -352,7 +352,7 @@ export const GitSyncModal: React.FC<GitSyncModalProps> = ({
                     type="button"
                     disabled={isBusy || !message.trim()}
                     onClick={() => handleCommit(true)}
-                    className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#FAFAFA] px-4 text-xs font-semibold text-[#09090B] transition-colors hover:bg-[#E4E4E7] disabled:opacity-40"
+                    className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#FAFAFA] px-4 text-xs font-semibold text-[#09090B] transition-all duration-150 hover:bg-[#E4E4E7] active:scale-[0.97] disabled:opacity-40"
                   >
                     {busyAction === 'push' ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />

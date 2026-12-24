@@ -871,3 +871,93 @@ body,
 .studium-inline-math .katex {
   font-size: 1em;
 }
+
+/* Studio UI GPU-only animations (dev-only /studio workspace) */
+@keyframes studio-fade-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes studio-block-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes studio-toast-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes studio-toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes studio-check-pop {
+  0% {
+    transform: scale(0.6);
+  }
+  65% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-studio-fade-in {
+  animation: studio-fade-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-studio-block-in {
+  animation: studio-block-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-studio-toast-in {
+  animation: studio-toast-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-studio-toast-progress {
+  transform-origin: left center;
+  animation: studio-toast-progress 3400ms linear both;
+}
+
+.animate-studio-check-pop {
+  animation: studio-check-pop 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-studio-fade-in,
+  .animate-studio-block-in,
+  .animate-studio-toast-in {
+    animation: surface-fade-in 120ms linear both;
+  }
+
+  .animate-studio-toast-progress,
+  .animate-studio-check-pop {
+    animation: none;
+  }
+}
+

@@ -15,6 +15,7 @@ import {
 import type { ExamQuestion, ExamTopic } from '../types/exam';
 import { transliterateTitleToId } from '../utils/mathFormulaHelper';
 import type { StudioArchivedItem, StudioDisciplineSummary } from './studioApi';
+import { StudioSelect } from './StudioSelect';
 
 export type StudioSectionTab = 'themes' | 'lectures' | 'practicum' | 'tickets' | 'settings';
 
@@ -163,7 +164,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
   };
 
   return (
-    <aside className="flex h-full min-h-0 flex-col rounded-2xl border border-white/[0.09] bg-[#0A0A0E]/82 backdrop-blur-xl">
+    <aside className="flex h-full min-h-0 flex-col rounded-2xl border border-white/[0.09] bg-[#09090D]/46 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-md">
       {/* Discipline selector */}
       <div className="space-y-2 border-b border-white/[0.08] p-3">
         <div className="flex items-center justify-between gap-2">
@@ -177,7 +178,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
                 onClick={onRequestDeleteDiscipline}
                 title="Удалить выбранную дисциплину"
                 aria-label="Удалить выбранную дисциплину"
-                className="inline-flex h-[28px] w-[28px] items-center justify-center rounded-md border border-white/[0.10] bg-white/[0.03] text-[#A1A1AA] transition-colors hover:border-[#F87171]/40 hover:bg-[#F87171]/12 hover:text-[#FCA5A5]"
+                className="inline-flex h-[28px] w-[28px] items-center justify-center rounded-md border border-white/[0.10] bg-white/[0.03] text-[#A1A1AA] transition-all duration-150 hover:border-[#F87171]/40 hover:bg-[#F87171]/12 hover:text-[#FCA5A5] active:scale-[0.95]"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -185,7 +186,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
             <button
               type="button"
               onClick={() => setCreatingDisc((v) => !v)}
-              className="inline-flex min-h-[28px] items-center gap-1 rounded-md border border-white/[0.10] bg-white/[0.04] px-2 text-[11px] font-medium text-[#E4E4E7] transition-colors hover:border-white/[0.22] hover:bg-white/[0.09]"
+              className="inline-flex min-h-[28px] items-center gap-1 rounded-md border border-white/[0.10] bg-white/[0.04] px-2 text-[11px] font-medium text-[#E4E4E7] transition-all duration-150 hover:border-white/[0.22] hover:bg-white/[0.09] active:scale-[0.96]"
             >
               {creatingDisc ? <X className="h-3 w-3" aria-hidden="true" /> : <FolderPlus className="h-3 w-3" aria-hidden="true" />}
               <span>{creatingDisc ? 'Закрыть' : 'Новая'}</span>
@@ -193,72 +194,80 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
           </div>
         </div>
 
-        <select
+        <StudioSelect
+          ariaLabel="Выберите дисциплину"
           value={activeDisciplineId ?? ''}
-          onChange={(e) => onSelectDiscipline(e.target.value)}
-          aria-label="Выберите дисциплину"
-          className="min-h-[40px] w-full rounded-xl border border-white/[0.12] bg-[#07070A] px-3 text-xs font-medium text-[#FAFAFA] outline-none focus:border-white/[0.30]"
-        >
-          {disciplines.map((d) => (
-            <option key={d.id} value={d.id} className="bg-[#0B0B0F] text-[#FAFAFA]">
-              {d.code} - {d.shortTitle} ({d.format === 'folder' ? 'папка' : 'json'})
-            </option>
-          ))}
-        </select>
+          onChange={(val) => onSelectDiscipline(val)}
+          placeholder="Выберите дисциплину"
+          options={disciplines.map((d) => ({
+            value: d.id,
+            label: d.shortTitle || d.title,
+            badge: d.code,
+            hint: d.format === 'folder' ? 'папка' : 'json',
+          }))}
+        />
 
-        {creatingDisc && (
-          <form onSubmit={handleCreateSubmit} className="space-y-2 rounded-xl border border-white/[0.10] bg-[#07070A] p-3">
-            <input
-              type="text"
-              required
-              value={newTitle}
-              onChange={(e) => handleTitleChange(e.target.value)}
-              placeholder="Название (напр. Физика)"
-              className="min-h-[36px] w-full rounded-lg border border-white/[0.10] bg-[#0B0B0F] px-2.5 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.28]"
-            />
-            <input
-              type="text"
-              required
-              value={newCode}
-              onChange={(e) => setNewCode(e.target.value)}
-              placeholder="Шифр (напр. ОП.05)"
-              className="min-h-[36px] w-full rounded-lg border border-white/[0.10] bg-[#0B0B0F] px-2.5 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.28]"
-            />
-            <input
-              type="text"
-              required
-              value={newId}
-              onChange={(e) => {
-                setIdManuallyEdited(true);
-                setNewId(e.target.value);
-              }}
-              placeholder="id (авто из названия)"
-              className="min-h-[36px] w-full rounded-lg border border-white/[0.10] bg-[#0B0B0F] px-2.5 font-mono text-xs text-[#FAFAFA] outline-none focus:border-white/[0.28]"
-            />
-            <input
-              type="text"
-              value={newDirection}
-              onChange={(e) => setNewDirection(e.target.value)}
-              placeholder="Направление (Электрика)"
-              className="min-h-[36px] w-full rounded-lg border border-white/[0.10] bg-[#0B0B0F] px-2.5 text-xs text-[#E4E4E7] outline-none focus:border-white/[0.28]"
-            />
-            <input
-              type="text"
-              value={newDesc}
-              onChange={(e) => setNewDesc(e.target.value)}
-              placeholder="Короткое описание"
-              className="min-h-[36px] w-full rounded-lg border border-white/[0.10] bg-[#0B0B0F] px-2.5 text-xs text-[#E4E4E7] outline-none focus:border-white/[0.28]"
-            />
-            {createErr && <p className="text-[11px] text-[#F87171]">{createErr}</p>}
-            <button
-              type="submit"
-              disabled={submitting}
-              className="min-h-[38px] w-full rounded-lg bg-[#FAFAFA] text-xs font-semibold text-[#09090B] transition-colors hover:bg-[#E4E4E7] disabled:opacity-45"
-            >
-              {submitting ? 'Создание...' : 'Создать папку дисциплины'}
-            </button>
-          </form>
-        )}
+        <div className="accordion-panel" data-open={creatingDisc ? 'true' : 'false'}>
+          <div className="accordion-panel-inner">
+            <form onSubmit={handleCreateSubmit} className="accordion-panel-list mt-1 space-y-2 rounded-xl border border-white/[0.10] bg-[#07070B]/55 p-3">
+              <input
+                type="text"
+                required
+                tabIndex={creatingDisc ? 0 : -1}
+                value={newTitle}
+                onChange={(e) => handleTitleChange(e.target.value)}
+                placeholder="Название (напр. Физика)"
+                className="min-h-[36px] w-full rounded-lg border border-white/[0.10] bg-white/[0.03] px-2.5 text-xs text-[#FAFAFA] outline-none transition-all focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
+              />
+              <input
+                type="text"
+                required
+                tabIndex={creatingDisc ? 0 : -1}
+                value={newCode}
+                onChange={(e) => setNewCode(e.target.value)}
+                placeholder="Шифр (напр. ОП.05)"
+                className="min-h-[36px] w-full rounded-lg border border-white/[0.10] bg-white/[0.03] px-2.5 text-xs text-[#FAFAFA] outline-none transition-all focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
+              />
+              <input
+                type="text"
+                required
+                tabIndex={creatingDisc ? 0 : -1}
+                value={newId}
+                onChange={(e) => {
+                  setIdManuallyEdited(true);
+                  setNewId(e.target.value);
+                }}
+                placeholder="id (авто из названия)"
+                className="min-h-[36px] w-full rounded-lg border border-white/[0.10] bg-white/[0.03] px-2.5 font-mono text-xs text-[#FAFAFA] outline-none transition-all focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
+              />
+              <input
+                type="text"
+                tabIndex={creatingDisc ? 0 : -1}
+                value={newDirection}
+                onChange={(e) => setNewDirection(e.target.value)}
+                placeholder="Направление (Электрика)"
+                className="min-h-[36px] w-full rounded-lg border border-white/[0.10] bg-white/[0.03] px-2.5 text-xs text-[#E4E4E7] outline-none transition-all focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
+              />
+              <input
+                type="text"
+                tabIndex={creatingDisc ? 0 : -1}
+                value={newDesc}
+                onChange={(e) => setNewDesc(e.target.value)}
+                placeholder="Короткое описание"
+                className="min-h-[36px] w-full rounded-lg border border-white/[0.10] bg-white/[0.03] px-2.5 text-xs text-[#E4E4E7] outline-none transition-all focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
+              />
+              {createErr && <p className="text-[11px] text-[#F87171]">{createErr}</p>}
+              <button
+                type="submit"
+                disabled={submitting}
+                tabIndex={creatingDisc ? 0 : -1}
+                className="min-h-[38px] w-full rounded-lg bg-[#FAFAFA] text-xs font-semibold text-[#09090B] transition-all duration-150 hover:bg-[#E4E4E7] active:scale-[0.97] disabled:opacity-45"
+              >
+                {submitting ? 'Создание...' : 'Создать папку дисциплины'}
+              </button>
+            </form>
+          </div>
+        </div>
       </div>
 
       {/* Section tabs */}
@@ -271,7 +280,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
               type="button"
               title={tab.fullLabel}
               onClick={() => onTabChange(tab.id)}
-              className={`flex min-h-[42px] flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 text-[10px] font-medium transition-colors ${
+              className={`flex min-h-[42px] flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 text-[10px] font-medium transition-all duration-150 active:scale-[0.95] ${
                 active
                   ? 'bg-[#FAFAFA] text-[#09090B]'
                   : 'text-[#A1A1AA] hover:bg-white/[0.06] hover:text-[#FAFAFA]'
@@ -297,14 +306,14 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Поиск по списку..."
-              className="min-h-[38px] w-full rounded-lg border border-white/[0.10] bg-[#07070A] pr-3 pl-8 text-xs text-[#FAFAFA] outline-none placeholder:text-[#52525B] focus:border-white/[0.28]"
+              className="min-h-[38px] w-full rounded-lg border border-white/[0.10] bg-[#07070B]/55 pr-3 pl-8 text-xs text-[#FAFAFA] outline-none transition-all placeholder:text-[#52525B] focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
             />
           </div>
 
           <button
             type="button"
             onClick={activeTab === 'tickets' ? onAddQuestion : onAddTopic}
-            className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-lg border border-white/[0.14] bg-white/[0.05] text-xs font-medium text-[#FAFAFA] transition-colors hover:bg-white/[0.10]"
+            className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-lg border border-white/[0.14] bg-white/[0.05] text-xs font-medium text-[#FAFAFA] transition-all duration-150 hover:border-white/[0.22] hover:bg-white/[0.10] active:scale-[0.97]"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{activeTab === 'tickets' ? 'Добавить билет' : 'Добавить материал'}</span>
@@ -330,12 +339,18 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
                   key={q.id}
                   type="button"
                   onClick={() => onSelectQuestion(q.id)}
-                  className={`flex min-h-[44px] w-full flex-col items-start rounded-xl border px-3 py-2 text-left transition-colors ${
+                  className={`relative flex min-h-[44px] w-full flex-col items-start rounded-xl border py-2 pr-3 pl-3.5 text-left transition-all duration-150 active:scale-[0.99] ${
                     active
-                      ? 'border-white/[0.24] bg-white/[0.10] text-[#FAFAFA]'
-                      : 'border-transparent text-[#D4D4D8] hover:border-white/[0.08] hover:bg-white/[0.04]'
+                      ? 'border-white/[0.18] bg-white/[0.09] text-[#FAFAFA]'
+                      : 'border-transparent text-[#D4D4D8] hover:translate-x-0.5 hover:border-white/[0.08] hover:bg-white/[0.04]'
                   }`}
                 >
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-2.5 bottom-2.5 left-1 w-[2px] rounded-full bg-[#FAFAFA] shadow-[0_0_8px_rgba(255,255,255,0.65)]"
+                    />
+                  )}
                   <div className="flex w-full items-center justify-between gap-2">
                     <span className="font-mono text-[10px] text-[#A1A1AA]">
                       #{String(q.number).padStart(2, '0')}
@@ -363,12 +378,18 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
                 key={topic.id}
                 type="button"
                 onClick={() => onSelectTopic(topic.id)}
-                className={`flex min-h-[44px] w-full flex-col items-start rounded-xl border px-3 py-2 text-left transition-colors ${
+                className={`relative flex min-h-[44px] w-full flex-col items-start rounded-xl border py-2 pr-3 pl-3.5 text-left transition-all duration-150 active:scale-[0.99] ${
                   active
-                    ? 'border-white/[0.24] bg-white/[0.10] text-[#FAFAFA]'
-                    : 'border-transparent text-[#D4D4D8] hover:border-white/[0.08] hover:bg-white/[0.04]'
+                    ? 'border-white/[0.18] bg-white/[0.09] text-[#FAFAFA]'
+                    : 'border-transparent text-[#D4D4D8] hover:translate-x-0.5 hover:border-white/[0.08] hover:bg-white/[0.04]'
                 }`}
               >
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-2.5 bottom-2.5 left-1 w-[2px] rounded-full bg-[#FAFAFA] shadow-[0_0_8px_rgba(255,255,255,0.65)]"
+                  />
+                )}
                 <div className="flex w-full items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-[#A1A1AA]">
                     <span>
@@ -400,7 +421,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
         <button
           type="button"
           onClick={onOpenArchive}
-          className="flex min-h-[40px] w-full items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 text-xs font-medium text-[#D4D4D8] transition-colors hover:border-white/[0.18] hover:bg-white/[0.07] hover:text-[#FAFAFA]"
+          className="flex min-h-[40px] w-full items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 text-xs font-medium text-[#D4D4D8] transition-all duration-150 hover:border-white/[0.18] hover:bg-white/[0.07] hover:text-[#FAFAFA] active:scale-[0.97]"
         >
           <span className="inline-flex items-center gap-2">
             <Archive className="h-3.5 w-3.5 text-[#A1A1AA]" aria-hidden="true" />

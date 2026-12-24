@@ -4,6 +4,7 @@ interface SpaceBackgroundProps {
   animationEnabled?: boolean;
   impulseKey?: string;
   isHome?: boolean;
+  opacityMode?: 'home' | 'studio' | 'reading';
 }
 
 interface Star3D {
@@ -273,7 +274,11 @@ export const SpaceBackground: React.FC<SpaceBackgroundProps> = ({
   animationEnabled = true,
   impulseKey = '',
   isHome = false,
+  opacityMode,
 }) => {
+  const resolvedOpacityMode = opacityMode ?? (isHome ? 'home' : 'reading');
+  const milkyWayOpacity =
+    resolvedOpacityMode === 'home' ? 0.96 : resolvedOpacityMode === 'studio' ? 0.78 : 0.42;
   const milkyWayRef = useRef<HTMLCanvasElement>(null);
   const starsRef = useRef<HTMLCanvasElement>(null);
   const animationEnabledRef = useRef<boolean>(animationEnabled);
@@ -535,12 +540,12 @@ export const SpaceBackground: React.FC<SpaceBackgroundProps> = ({
           'radial-gradient(ellipse 75% 45% at 50% 0%, rgba(255, 255, 255, 0.022) 0%, rgba(255, 255, 255, 0) 100%)',
       }}
     >
-      {/* Distant 1:1 full-res Milky Way band: bright on Home, calm 42% inside reading */}
+      {/* Distant 1:1 full-res Milky Way band: bright on Home, 78% in Studio, calm 42% inside reading */}
       <canvas
         ref={milkyWayRef}
         className="absolute -top-[14px] -left-[14px] block will-change-transform"
         style={{
-          opacity: isHome ? 0.96 : 0.42,
+          opacity: milkyWayOpacity,
           transition: 'opacity 500ms ease',
         }}
       />

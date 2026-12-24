@@ -1,29 +1,38 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertCircle,
   Archive,
   ArrowDownToLine,
   ArrowLeft,
   Check,
+  CheckCircle2,
+  ChevronDown,
   Eye,
   EyeOff,
   GitBranch,
   KeyRound,
   Loader2,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Redo2,
   Save,
+  Search,
+  SlidersHorizontal,
   Smartphone,
   Sparkles,
   Trash2,
   Undo2,
 } from 'lucide-react';
-import type { ContentBlock, ExamQuestion, ExamTopic, TopicKind } from '../types/exam';
+import type { ContentBlock, ExamQuestion, ExamTopic, FontSizeOption, TopicKind } from '../types/exam';
 import { ContentRenderer } from '../components/ContentRenderer';
 import { ArchiveModal } from './ArchiveModal';
 import { BlockEditor } from './BlockEditor';
 import { GitSyncModal } from './GitSyncModal';
 import { PhoneConnectModal } from './PhoneConnectModal';
 import { QuickImportModal } from './QuickImportModal';
+import { StudioQuickJump } from './StudioQuickJump';
+import { StudioSelect } from './StudioSelect';
 import { StudioSidebar, type StudioSectionTab } from './StudioSidebar';
 import type { ImportResult } from './contentImporter';
 import {
@@ -37,6 +46,68 @@ import {
 
 const MAX_UNDO_STEPS = 30;
 const NAV_STORAGE_KEY = 'studium_studio_nav_v1';
+const PREVIEW_WIDTH_KEY = 'studium_studio_preview_width_v1';
+const DEFAULT_PREVIEW_WIDTH = 44;
+
+const TOPIC_KIND_LABELS: Record<TopicKind, string> = {
+  theme: 'Тема',
+  lecture: 'Лекция',
+  practice: 'Практическая',
+  lab: 'Лабораторная',
+  cheatsheet: 'Шпаргалка',
+};
+
+const TOPIC_KIND_OPTIONS = [
+  { value: 'theme', label: 'Тема', hint: 'theme' },
+  { value: 'lecture', label: 'Лекция', hint: 'lecture' },
+  { value: 'practice', label: 'Практическая', hint: 'practice' },
+  { value: 'lab', label: 'Лабораторная', hint: 'lab' },
+  { value: 'cheatsheet', label: 'Шпаргалка', hint: 'cheatsheet' },
+];
+
+const DEFAULT_TAB_OPTIONS = [
+  { value: 'topics', label: 'Теория', hint: 'topics' },
+  { value: 'questions', label: 'Билеты', hint: 'questions' },
+];
+
+function dispatchSpaceImpulse(): void {
+  try {
+    window.dispatchEvent(new Event('studium:space-impulse'));
+  } catch {
+    // ignore in non-browser contexts
+  }
+}
+
+function readPreviewWidth(): number {
+  try {
+    const raw = Number.parseFloat(window.localStorage.getItem(PREVIEW_WIDTH_KEY) ?? '');
+    if (Number.isFinite(raw)) return Math.max(28, Math.min(58, raw));
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_PREVIEW_WIDTH;
+}
+
+function countWordsInBlocks(blocks: ContentBlock[]): number {
+  let words = 0;
+  const count = (s?: string) => {
+    if (!s) return;
+    const trimmed = s.trim();
+    if (!trimmed) return;
+    words += trimmed.split(/\s+/).length;
+  };
+  for (const b of blocks) {
+    if (b.type === 'h1' || b.type === 'h2' || b.type === 'p') count(b.text);
+    else if (b.type === 'ul') b.items.forEach(count);
+    else if (b.type === 'table') {
+      b.headers.forEach(count);
+      b.rows.forEach((r) => r.forEach(count));
+    } else if (b.type === 'formula' || b.type === 'image') {
+      count(b.caption);
+    }
+  }
+  return words;
+}
 
 interface SavedStudioNav {
   activeDisciplineId: string | null;
@@ -170,6 +241,15 @@ export default function StudioApp() {
   );
   const [mobilePane, setMobilePane] = useState<MobilePane>('list');
   const [showPreviewDesktop, setShowPreviewDesktop] = useState(true);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [previewWidthPct, setPreviewWidthPct] = useState<number>(() =>
+    typeof window !== 'undefined' ? readPreviewWidth() : DEFAULT_PREVIEW_WIDTH,
+  );
+  const [draggingSplit, setDraggingSplit] = useState(false);
+  const workspaceRef = useRef<HTMLDivElement | null>(null);
+  const [previewFontSize, setPreviewFontSize] = useState<FontSizeOption>('md');
+  const [metaPanelOpen, setMetaPanelOpen] = useState(false);
+  const [quickJumpOpen, setQuickJumpOpen] = useState(false);
 
   const [selectedTopicId, setSelectedTopicId] = useState<string | null>(
     () => initialNavRef.current?.selectedTopicId ?? null,
@@ -194,7 +274,7 @@ export default function StudioApp() {
   const [saveFeedback, setSaveFeedback] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [lastSaveKind, setLastSaveKind] = useState<'added' | 'saved'>('saved');
   const saveFeedbackTimerRef = useRef<number | null>(null);
-  const [toast, setToast] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
+  const [toast, setToast] = useState<{ id: number; type: 'ok' | 'error'; text: string } | null>(null);
 
   const [importOpen, setImportOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
@@ -213,9 +293,9 @@ export default function StudioApp() {
 
   const toastTimerRef = useRef<number | null>(null);
   const showToast = useCallback((type: 'ok' | 'error', text: string) => {
-    setToast({ type, text });
+    setToast({ id: Date.now(), type, text });
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 3500);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 3400);
   }, []);
 
   const loadDisciplinesList = useCallback(async (keepId?: string | null) => {
@@ -508,6 +588,7 @@ export default function StudioApp() {
   const triggerSavedFeedback = useCallback((kind: 'added' | 'saved') => {
     setLastSaveKind(kind);
     setSaveFeedback('saved');
+    dispatchSpaceImpulse();
     if (saveFeedbackTimerRef.current) window.clearTimeout(saveFeedbackTimerRef.current);
     saveFeedbackTimerRef.current = window.setTimeout(() => {
       setSaveFeedback('idle');
@@ -607,7 +688,7 @@ export default function StudioApp() {
     triggerSavedFeedback,
   ]);
 
-  // Global keyboard shortcuts: Ctrl+S, Ctrl+Z, Ctrl+Shift+Z
+  // Global keyboard shortcuts: Ctrl+S, Ctrl+K, Ctrl+Z, Ctrl+Shift+Z
   useEffect(() => {
     if (!session?.authorized) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -616,6 +697,11 @@ export default function StudioApp() {
       if (key === 's' || key === 'ы') {
         e.preventDefault();
         void handleSaveCurrent();
+        return;
+      }
+      if (key === 'k' || key === 'л') {
+        e.preventDefault();
+        setQuickJumpOpen((v) => !v);
         return;
       }
       const target = e.target as HTMLElement | null;
@@ -633,6 +719,46 @@ export default function StudioApp() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [session?.authorized, handleSaveCurrent, handleUndo, handleRedo]);
+
+  const startSplitResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const container = workspaceRef.current;
+    if (!container) return;
+    setDraggingSplit(true);
+
+    const onMove = (ev: PointerEvent) => {
+      const rect = container.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const rawPct = ((rect.right - ev.clientX) / rect.width) * 100;
+      const clamped = Math.max(28, Math.min(58, Math.round(rawPct * 10) / 10));
+      setPreviewWidthPct(clamped);
+      try {
+        window.localStorage.setItem(PREVIEW_WIDTH_KEY, String(clamped));
+      } catch {
+        // ignore storage errors
+      }
+    };
+
+    const onUp = () => {
+      setDraggingSplit(false);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
+
+  const resetSplitWidth = () => {
+    setPreviewWidthPct(DEFAULT_PREVIEW_WIDTH);
+    try {
+      window.localStorage.setItem(PREVIEW_WIDTH_KEY, String(DEFAULT_PREVIEW_WIDTH));
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   const handleArchiveTopic = async () => {
     if (!activeDisciplineId || !topicDraft) return;
@@ -909,12 +1035,20 @@ export default function StudioApp() {
     return topicDraft?.blocks ?? [];
   }, [activeTab, selectedQuestion, topicDraft]);
 
+  const editorMetrics = useMemo(() => {
+    const words = countWordsInBlocks(previewBlocks);
+    const readMinutes = Math.max(1, Math.ceil(words / 180));
+    return { blocks: previewBlocks.length, words, readMinutes };
+  }, [previewBlocks]);
+
+  const contentAnimKey = `${activeTab}:${activeTab === 'tickets' ? selectedQuestionId ?? '' : selectedTopicId ?? ''}`;
+
   const archivedList: StudioArchivedItem[] = disciplineFull?.archived ?? [];
 
   if (loadingSession) {
     return (
       <div className="flex min-h-dvh items-center justify-center p-6">
-        <div className="flex items-center gap-3 rounded-2xl border border-white/[0.10] bg-[#0A0A0E]/82 px-5 py-4 text-sm text-[#D4D4D8] backdrop-blur-xl">
+        <div className="animate-surface-in flex items-center gap-3 rounded-2xl border border-white/[0.11] bg-[#09090D]/60 px-5 py-4 text-sm text-[#D4D4D8] shadow-[0_8px_32px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl">
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           <span>Загрузка Студии...</span>
         </div>
@@ -927,7 +1061,7 @@ export default function StudioApp() {
       <div className="flex min-h-dvh items-center justify-center p-4">
         <form
           onSubmit={handleManualAuth}
-          className="w-full max-w-md space-y-4 rounded-2xl border border-white/[0.12] bg-[#0A0A0E]/88 p-6 shadow-2xl backdrop-blur-2xl"
+          className="animate-surface-in w-full max-w-md space-y-4 rounded-2xl border border-white/[0.14] bg-[#0B0B11]/85 p-6 shadow-[0_24px_80px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.09)] backdrop-blur-2xl"
         >
           <div className="flex items-center gap-2.5">
             <KeyRound className="h-5 w-5 text-[#FAFAFA]" aria-hidden="true" />
@@ -945,20 +1079,20 @@ export default function StudioApp() {
             onChange={(e) => setTokenInput(e.target.value)}
             placeholder="Вставьте токен доступа"
             autoFocus
-            className="min-h-[42px] w-full rounded-xl border border-white/[0.14] bg-[#07070A] px-3.5 font-mono text-xs text-[#FAFAFA] outline-none focus:border-white/[0.32]"
+            className="min-h-[42px] w-full rounded-xl border border-white/[0.14] bg-[#07070B]/55 px-3.5 font-mono text-xs text-[#FAFAFA] outline-none transition-all focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
           />
           {authError && <p className="text-xs text-[#F87171]">{authError}</p>}
           <div className="flex gap-2">
             <a
               href="/"
-              className="inline-flex min-h-[42px] flex-1 items-center justify-center rounded-xl border border-white/[0.12] bg-white/[0.04] text-xs font-medium text-[#E4E4E7] hover:bg-white/[0.09]"
+              className="inline-flex min-h-[42px] flex-1 items-center justify-center rounded-xl border border-white/[0.12] bg-white/[0.04] text-xs font-medium text-[#E4E4E7] transition-all duration-150 hover:bg-white/[0.09] active:scale-[0.97]"
             >
               ← На сайт
             </a>
             <button
               type="submit"
               disabled={authenticating || !tokenInput.trim()}
-              className="inline-flex min-h-[42px] flex-1 items-center justify-center rounded-xl bg-[#FAFAFA] text-xs font-semibold text-[#09090B] hover:bg-[#E4E4E7] disabled:opacity-40"
+              className="inline-flex min-h-[42px] flex-1 items-center justify-center rounded-xl bg-[#FAFAFA] text-xs font-semibold text-[#09090B] transition-all duration-150 hover:bg-[#E4E4E7] active:scale-[0.97] disabled:opacity-40"
             >
               {authenticating ? 'Проверка...' : 'Войти'}
             </button>
@@ -971,15 +1105,29 @@ export default function StudioApp() {
   return (
     <div className="flex h-dvh flex-col overflow-hidden p-2 sm:p-3">
       {/* Top toolbar */}
-      <header className="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/[0.09] bg-[#0A0A0E]/86 px-3 py-2 backdrop-blur-xl">
+      <header className="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/[0.11] bg-[#09090D]/52 px-3 py-2 shadow-[0_8px_32px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.09)] backdrop-blur-xl">
         <div className="flex min-w-0 items-center gap-2">
           <a
             href={backToSiteHref}
-            className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.04] px-3 text-xs font-medium text-[#E4E4E7] transition-colors hover:bg-white/[0.09] hover:text-[#FAFAFA]"
+            className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.04] px-3 text-xs font-medium text-[#E4E4E7] transition-all duration-150 hover:bg-white/[0.09] hover:text-[#FAFAFA] active:scale-[0.97]"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">На сайт</span>
           </a>
+
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed((v) => !v)}
+            title={sidebarCollapsed ? 'Показать список' : 'Скрыть список (Focus Mode)'}
+            aria-label={sidebarCollapsed ? 'Показать список' : 'Скрыть список'}
+            className="hidden h-10 w-10 items-center justify-center rounded-xl border border-white/[0.10] bg-white/[0.03] text-[#D4D4D8] transition-all duration-150 hover:bg-white/[0.09] hover:text-[#FAFAFA] active:scale-[0.95] xl:inline-flex"
+          >
+            {sidebarCollapsed ? (
+              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+            )}
+          </button>
 
           <div className="min-w-0 pl-1">
             <p className="font-display truncate text-sm font-semibold text-[#FAFAFA]">
@@ -998,11 +1146,24 @@ export default function StudioApp() {
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
+            onClick={() => setQuickJumpOpen(true)}
+            title="Быстрый переход (Ctrl+K)"
+            aria-label="Быстрый переход"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/[0.10] bg-white/[0.03] px-2.5 text-xs font-medium text-[#D4D4D8] transition-all duration-150 hover:bg-white/[0.09] hover:text-[#FAFAFA] active:scale-[0.96]"
+          >
+            <Search className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden rounded border border-white/[0.10] bg-white/[0.04] px-1 py-0.5 font-mono text-[9px] text-[#A1A1AA] lg:inline">
+              Ctrl+K
+            </span>
+          </button>
+
+          <button
+            type="button"
             disabled={topicUndo.length === 0 || activeTab === 'tickets' || activeTab === 'settings'}
             onClick={handleUndo}
             title="Отменить (Ctrl+Z)"
             aria-label="Отменить"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.10] bg-white/[0.03] text-[#D4D4D8] transition-colors hover:bg-white/[0.08] disabled:opacity-30"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.10] bg-white/[0.03] text-[#D4D4D8] transition-all duration-150 hover:bg-white/[0.08] active:scale-[0.95] disabled:opacity-30"
           >
             <Undo2 className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -1012,7 +1173,7 @@ export default function StudioApp() {
             onClick={handleRedo}
             title="Повторить (Ctrl+Shift+Z)"
             aria-label="Повторить"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.10] bg-white/[0.03] text-[#D4D4D8] transition-colors hover:bg-white/[0.08] disabled:opacity-30"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.10] bg-white/[0.03] text-[#D4D4D8] transition-all duration-150 hover:bg-white/[0.08] active:scale-[0.95] disabled:opacity-30"
           >
             <Redo2 className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -1021,7 +1182,7 @@ export default function StudioApp() {
             type="button"
             onClick={() => setShowPreviewDesktop((v) => !v)}
             title={showPreviewDesktop ? 'Скрыть превью' : 'Показать превью'}
-            className="hidden min-h-[40px] items-center gap-1.5 rounded-xl border border-white/[0.10] bg-white/[0.03] px-3 text-xs font-medium text-[#D4D4D8] transition-colors hover:bg-white/[0.08] xl:inline-flex"
+            className="hidden min-h-[40px] items-center gap-1.5 rounded-xl border border-white/[0.10] bg-white/[0.03] px-3 text-xs font-medium text-[#D4D4D8] transition-all duration-150 hover:bg-white/[0.08] active:scale-[0.97] xl:inline-flex"
           >
             {showPreviewDesktop ? (
               <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1034,7 +1195,7 @@ export default function StudioApp() {
           <button
             type="button"
             onClick={() => setImportOpen(true)}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/[0.10] bg-white/[0.03] px-3 text-xs font-medium text-[#E4E4E7] transition-colors hover:bg-white/[0.09]"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/[0.10] bg-white/[0.03] px-3 text-xs font-medium text-[#E4E4E7] transition-all duration-150 hover:bg-white/[0.09] active:scale-[0.97]"
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Импорт</span>
@@ -1044,7 +1205,7 @@ export default function StudioApp() {
             type="button"
             onClick={() => setQrOpen(true)}
             title="Подключить телефон по QR"
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/[0.10] bg-white/[0.03] px-3 text-xs font-medium text-[#E4E4E7] transition-colors hover:bg-white/[0.09]"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/[0.10] bg-white/[0.03] px-3 text-xs font-medium text-[#E4E4E7] transition-all duration-150 hover:bg-white/[0.09] active:scale-[0.97]"
           >
             <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden md:inline">QR</span>
@@ -1054,7 +1215,7 @@ export default function StudioApp() {
             type="button"
             onClick={() => setGitOpen(true)}
             title="Сверка с GitHub и публикация"
-            className="relative inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/[0.10] bg-white/[0.03] px-3 text-xs font-medium text-[#E4E4E7] transition-colors hover:bg-white/[0.09]"
+            className="relative inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/[0.10] bg-white/[0.03] px-3 text-xs font-medium text-[#E4E4E7] transition-all duration-150 hover:bg-white/[0.09] active:scale-[0.97]"
           >
             <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden md:inline">Git</span>
@@ -1069,7 +1230,7 @@ export default function StudioApp() {
             type="button"
             disabled={saving}
             onClick={handleSaveCurrent}
-            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-all duration-200 disabled:opacity-70 ${
+            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-all duration-150 active:scale-[0.97] disabled:opacity-70 ${
               saveFeedback === 'saved'
                 ? 'scale-[1.03] bg-[#34D399] text-[#052E16]'
                 : 'bg-[#FAFAFA] text-[#09090B] hover:bg-[#E4E4E7]'
@@ -1078,7 +1239,7 @@ export default function StudioApp() {
             {saveFeedback === 'saving' || saving ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
             ) : saveFeedback === 'saved' ? (
-              <Check className="h-4 w-4" aria-hidden="true" />
+              <Check className="animate-studio-check-pop h-4 w-4" aria-hidden="true" />
             ) : isNewUnsavedTopic ? (
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             ) : (
@@ -1099,13 +1260,13 @@ export default function StudioApp() {
 
       {/* Background GitHub update banner */}
       {gitStatus && gitStatus.behind > 0 && (
-        <div className="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-[#EAB308]/30 bg-[#EAB308]/10 px-4 py-2 text-xs text-[#FEF08A]">
+        <div className="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-[#EAB308]/30 bg-[#EAB308]/10 px-4 py-2 text-xs text-[#FEF08A] backdrop-blur-md">
           <span>На GitHub есть новые обновления ({gitStatus.behind})</span>
           <button
             type="button"
             disabled={pullingBanner}
             onClick={handleBannerPull}
-            className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-[#FEF08A]/35 bg-[#FEF08A]/15 px-3 font-medium text-[#FEF08A] hover:bg-[#FEF08A]/25 disabled:opacity-50"
+            className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-[#FEF08A]/35 bg-[#FEF08A]/15 px-3 font-medium text-[#FEF08A] transition-all hover:bg-[#FEF08A]/25 active:scale-[0.97] disabled:opacity-50"
           >
             {pullingBanner ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -1118,7 +1279,7 @@ export default function StudioApp() {
       )}
 
       {/* Mobile / tablet tab switcher (< 1280px) */}
-      <div className="mb-2 grid shrink-0 grid-cols-3 gap-1 rounded-xl border border-white/[0.09] bg-[#0A0A0E]/82 p-1 xl:hidden">
+      <div className="mb-2 grid shrink-0 grid-cols-3 gap-1 rounded-xl border border-white/[0.09] bg-[#09090D]/55 p-1 backdrop-blur-md xl:hidden">
         {(
           [
             ['list', 'Список'],
@@ -1130,7 +1291,7 @@ export default function StudioApp() {
             key={pane}
             type="button"
             onClick={() => setMobilePane(pane)}
-            className={`min-h-[40px] rounded-lg text-xs font-medium transition-colors ${
+            className={`min-h-[40px] rounded-lg text-xs font-medium transition-all duration-150 active:scale-[0.97] ${
               mobilePane === pane
                 ? 'bg-[#FAFAFA] text-[#09090B]'
                 : 'text-[#A1A1AA] hover:text-[#FAFAFA]'
@@ -1142,17 +1303,22 @@ export default function StudioApp() {
       </div>
 
       {/* Main 3-column workspace */}
-      <div className="flex min-h-0 flex-1 gap-3">
+      <div ref={workspaceRef} className="flex min-h-0 flex-1 gap-3 xl:gap-1.5">
         {/* Sidebar */}
         <div
           className={`${
             mobilePane === 'list' ? 'flex' : 'hidden'
-          } min-h-0 w-full flex-col xl:flex xl:w-[290px] xl:shrink-0`}
+          } min-h-0 w-full flex-col transition-all duration-200 ${
+            sidebarCollapsed ? 'xl:hidden' : 'xl:mr-1.5 xl:flex xl:w-[290px] xl:shrink-0'
+          }`}
         >
           <StudioSidebar
             disciplines={disciplines}
             activeDisciplineId={activeDisciplineId}
             onSelectDiscipline={(id) => {
+              if (id !== activeDisciplineId) {
+                dispatchSpaceImpulse();
+              }
               setActiveDisciplineId(id);
             }}
             onCreateDiscipline={handleCreateDiscipline}
@@ -1183,7 +1349,7 @@ export default function StudioApp() {
         <section
           className={`${
             mobilePane === 'editor' ? 'flex' : 'hidden'
-          } min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/[0.09] bg-[#0A0A0E]/82 backdrop-blur-xl xl:flex`}
+          } min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/[0.09] bg-[#09090D]/42 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-md xl:flex`}
         >
           <div className="space-scroll min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
             {loadingDiscipline ? (
@@ -1192,7 +1358,7 @@ export default function StudioApp() {
                 Загрузка материалов...
               </div>
             ) : activeTab === 'settings' && metaForm ? (
-              <div className="mx-auto max-w-2xl space-y-4">
+              <div key="settings-panel" className="animate-studio-fade-in mx-auto max-w-2xl space-y-4">
                 <h2 className="font-display text-base font-semibold text-[#FAFAFA]">
                   Настройки дисциплины
                 </h2>
@@ -1208,7 +1374,7 @@ export default function StudioApp() {
                         setMetaForm({ ...metaForm, code: e.target.value });
                         setMetaDirty(true);
                       }}
-                      className="min-h-[40px] w-full rounded-xl border border-white/[0.12] bg-[#07070A] px-3 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.28]"
+                      className="min-h-[40px] w-full rounded-xl border border-white/[0.12] bg-[#07070B]/55 px-3 text-xs text-[#FAFAFA] outline-none transition-all focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
                     />
                   </div>
                   <div className="space-y-1">
@@ -1222,7 +1388,7 @@ export default function StudioApp() {
                         setMetaForm({ ...metaForm, direction: e.target.value });
                         setMetaDirty(true);
                       }}
-                      className="min-h-[40px] w-full rounded-xl border border-white/[0.12] bg-[#07070A] px-3 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.28]"
+                      className="min-h-[40px] w-full rounded-xl border border-white/[0.12] bg-[#07070B]/55 px-3 text-xs text-[#FAFAFA] outline-none transition-all focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
                     />
                   </div>
                   <div className="space-y-1 sm:col-span-2">
@@ -1236,7 +1402,7 @@ export default function StudioApp() {
                         setMetaForm({ ...metaForm, title: e.target.value });
                         setMetaDirty(true);
                       }}
-                      className="min-h-[40px] w-full rounded-xl border border-white/[0.12] bg-[#07070A] px-3 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.28]"
+                      className="min-h-[40px] w-full rounded-xl border border-white/[0.12] bg-[#07070B]/55 px-3 text-xs text-[#FAFAFA] outline-none transition-all focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
                     />
                   </div>
                   <div className="space-y-1">
@@ -1250,7 +1416,7 @@ export default function StudioApp() {
                         setMetaForm({ ...metaForm, shortTitle: e.target.value });
                         setMetaDirty(true);
                       }}
-                      className="min-h-[40px] w-full rounded-xl border border-white/[0.12] bg-[#07070A] px-3 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.28]"
+                      className="min-h-[40px] w-full rounded-xl border border-white/[0.12] bg-[#07070B]/55 px-3 text-xs text-[#FAFAFA] outline-none transition-all focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
                     />
                   </div>
                   <div className="space-y-1">
@@ -1264,7 +1430,7 @@ export default function StudioApp() {
                         setMetaForm({ ...metaForm, teacher: e.target.value });
                         setMetaDirty(true);
                       }}
-                      className="min-h-[40px] w-full rounded-xl border border-white/[0.12] bg-[#07070A] px-3 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.28]"
+                      className="min-h-[40px] w-full rounded-xl border border-white/[0.12] bg-[#07070B]/55 px-3 text-xs text-[#FAFAFA] outline-none transition-all focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
                     />
                   </div>
                   <div className="space-y-1 sm:col-span-2">
@@ -1278,27 +1444,25 @@ export default function StudioApp() {
                         setMetaForm({ ...metaForm, description: e.target.value });
                         setMetaDirty(true);
                       }}
-                      className="w-full rounded-xl border border-white/[0.12] bg-[#07070A] p-3 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.28]"
+                      className="w-full rounded-xl border border-white/[0.12] bg-[#07070B]/55 p-3 text-xs text-[#FAFAFA] outline-none transition-all focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
                     />
                   </div>
                   <div className="space-y-1">
                     <label className="font-mono text-[10px] tracking-wider text-[#71717A] uppercase">
                       Вкладка по умолчанию
                     </label>
-                    <select
+                    <StudioSelect
+                      ariaLabel="Вкладка по умолчанию"
                       value={metaForm.defaultTab}
-                      onChange={(e) => {
+                      onChange={(val) => {
                         setMetaForm({
                           ...metaForm,
-                          defaultTab: e.target.value === 'questions' ? 'questions' : 'topics',
+                          defaultTab: val === 'questions' ? 'questions' : 'topics',
                         });
                         setMetaDirty(true);
                       }}
-                      className="min-h-[40px] w-full rounded-xl border border-white/[0.12] bg-[#07070A] px-3 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.28]"
-                    >
-                      <option value="topics">Теория (topics)</option>
-                      <option value="questions">Билеты (questions)</option>
-                    </select>
+                      options={DEFAULT_TAB_OPTIONS}
+                    />
                   </div>
                   <div className="space-y-1">
                     <label className="font-mono text-[10px] tracking-wider text-[#71717A] uppercase">
@@ -1311,7 +1475,7 @@ export default function StudioApp() {
                         setMetaForm({ ...metaForm, semester: e.target.value });
                         setMetaDirty(true);
                       }}
-                      className="min-h-[40px] w-full rounded-xl border border-white/[0.12] bg-[#07070A] px-3 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.28]"
+                      className="min-h-[40px] w-full rounded-xl border border-white/[0.12] bg-[#07070B]/55 px-3 text-xs text-[#FAFAFA] outline-none transition-all focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
                     />
                   </div>
                   <div className="space-y-1">
@@ -1325,7 +1489,7 @@ export default function StudioApp() {
                         setMetaForm({ ...metaForm, categoriesText: e.target.value });
                         setMetaDirty(true);
                       }}
-                      className="w-full rounded-xl border border-white/[0.12] bg-[#07070A] p-3 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.28]"
+                      className="w-full rounded-xl border border-white/[0.12] bg-[#07070B]/55 p-3 text-xs text-[#FAFAFA] outline-none transition-all focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
                     />
                   </div>
                   <div className="space-y-1">
@@ -1339,13 +1503,13 @@ export default function StudioApp() {
                         setMetaForm({ ...metaForm, sectionsText: e.target.value });
                         setMetaDirty(true);
                       }}
-                      className="w-full rounded-xl border border-white/[0.12] bg-[#07070A] p-3 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.28]"
+                      className="w-full rounded-xl border border-white/[0.12] bg-[#07070B]/55 p-3 text-xs text-[#FAFAFA] outline-none transition-all focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
                     />
                   </div>
                 </div>
 
                 {activeDisciplineSummary && (
-                  <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#F87171]/25 bg-[#F87171]/[0.04] p-4">
+                  <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#F87171]/25 bg-[#F87171]/[0.05] p-4 backdrop-blur-sm">
                     <div className="min-w-0 space-y-0.5">
                       <h3 className="text-xs font-semibold text-[#FECACA]">
                         Удаление дисциплины
@@ -1365,7 +1529,7 @@ export default function StudioApp() {
                     <button
                       type="button"
                       onClick={openDeleteDisciplineModal}
-                      className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg border border-[#F87171]/40 bg-[#F87171]/12 px-3 text-xs font-medium text-[#FCA5A5] transition-colors hover:bg-[#F87171]/22"
+                      className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg border border-[#F87171]/40 bg-[#F87171]/12 px-3 text-xs font-medium text-[#FCA5A5] transition-all duration-150 hover:bg-[#F87171]/22 active:scale-[0.97]"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Удалить дисциплину</span>
@@ -1375,15 +1539,15 @@ export default function StudioApp() {
               </div>
             ) : activeTab === 'tickets' ? (
               selectedQuestion && activeDisciplineId ? (
-                <div className="space-y-4">
+                <div key={contentAnimKey} className="animate-studio-fade-in space-y-4">
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="font-display text-base font-semibold text-[#FAFAFA]">
+                    <h2 className="font-display text-lg font-semibold text-[#FAFAFA]">
                       Билет #{String(selectedQuestion.number).padStart(2, '0')}
                     </h2>
                     <button
                       type="button"
                       onClick={deleteSelectedQuestion}
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#F87171]/30 bg-[#F87171]/10 px-3 text-xs text-[#FCA5A5] hover:bg-[#F87171]/20"
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#F87171]/30 bg-[#F87171]/10 px-3 text-xs text-[#FCA5A5] transition-all hover:bg-[#F87171]/20 active:scale-[0.97]"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Удалить</span>
@@ -1405,7 +1569,7 @@ export default function StudioApp() {
                             number: Number.parseInt(e.target.value, 10) || 1,
                           }))
                         }
-                        className="min-h-[40px] w-full rounded-xl border border-white/[0.12] bg-[#07070A] px-3 font-mono text-xs text-[#FAFAFA] outline-none focus:border-white/[0.28]"
+                        className="min-h-[40px] w-full rounded-xl border border-white/[0.12] bg-[#07070B]/55 px-3 font-mono text-xs text-[#FAFAFA] outline-none transition-all focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
                       />
                     </div>
                     <div className="space-y-1 sm:col-span-3">
@@ -1418,7 +1582,7 @@ export default function StudioApp() {
                         onChange={(e) =>
                           updateSelectedQuestion((q) => ({ ...q, category: e.target.value }))
                         }
-                        className="min-h-[40px] w-full rounded-xl border border-white/[0.12] bg-[#07070A] px-3 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.28]"
+                        className="min-h-[40px] w-full rounded-xl border border-white/[0.12] bg-[#07070B]/55 px-3 text-xs text-[#FAFAFA] outline-none transition-all focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
                       />
                     </div>
                     <div className="space-y-1 sm:col-span-4">
@@ -1431,12 +1595,12 @@ export default function StudioApp() {
                         onChange={(e) =>
                           updateSelectedQuestion((q) => ({ ...q, title: e.target.value }))
                         }
-                        className="w-full rounded-xl border border-white/[0.12] bg-[#07070A] p-3 text-sm text-[#FAFAFA] outline-none focus:border-white/[0.28]"
+                        className="w-full rounded-xl border border-white/[0.12] bg-[#07070B]/55 p-3 text-sm text-[#FAFAFA] outline-none transition-all focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
                       />
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-4 rounded-xl border border-white/[0.08] bg-white/[0.02] px-3.5 py-2.5">
+                  <div className="flex flex-wrap items-center gap-4 rounded-xl border border-white/[0.08] bg-white/[0.025] px-3.5 py-2.5">
                     <label className="flex cursor-pointer items-center gap-2 text-xs text-[#E4E4E7]">
                       <input
                         type="checkbox"
@@ -1459,7 +1623,7 @@ export default function StudioApp() {
                           }))
                         }
                         placeholder="Метка приоритета"
-                        className="min-h-[34px] flex-1 rounded-lg border border-white/[0.10] bg-[#07070A] px-2.5 text-xs text-[#FAFAFA] outline-none"
+                        className="min-h-[34px] flex-1 rounded-lg border border-white/[0.10] bg-[#07070B]/55 px-2.5 text-xs text-[#FAFAFA] outline-none transition-all focus:border-white/[0.28]"
                       />
                     )}
                   </div>
@@ -1468,7 +1632,7 @@ export default function StudioApp() {
                     <p className="font-mono text-[10px] tracking-wider text-[#71717A] uppercase">
                       Связанные темы (relatedTopicIds)
                     </p>
-                    <div className="space-scroll flex max-h-36 flex-wrap gap-1.5 overflow-y-auto rounded-xl border border-white/[0.08] bg-[#07070A] p-2.5">
+                    <div className="space-scroll flex max-h-36 flex-wrap gap-1.5 overflow-y-auto rounded-xl border border-white/[0.08] bg-[#07070B]/50 p-2.5">
                       {(disciplineFull?.data.topics ?? []).map((t) => {
                         const checked = selectedQuestion.relatedTopicIds.includes(t.id);
                         return (
@@ -1483,7 +1647,7 @@ export default function StudioApp() {
                                   : [...q.relatedTopicIds, t.id],
                               }))
                             }
-                            className={`rounded-md border px-2 py-1 text-[11px] transition-colors ${
+                            className={`rounded-md border px-2 py-1 text-[11px] transition-all active:scale-95 ${
                               checked
                                 ? 'border-[#FAFAFA] bg-[#FAFAFA] text-[#09090B]'
                                 : 'border-white/[0.10] bg-white/[0.03] text-[#A1A1AA] hover:text-[#FAFAFA]'
@@ -1518,195 +1682,267 @@ export default function StudioApp() {
                 </p>
               )
             ) : topicDraft && activeDisciplineId ? (
-              <div className="space-y-4">
+              <div key={contentAnimKey} className="animate-studio-fade-in space-y-4">
                 {restoredDraftBanner && (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.14] bg-white/[0.05] px-3.5 py-2 text-xs text-[#D4D4D8]">
                     <span>Восстановлен локальный черновик из браузера.</span>
                     <button
                       type="button"
                       onClick={handleDiscardDraft}
-                      className="rounded-md border border-white/[0.14] bg-white/[0.05] px-2.5 py-1 text-[11px] text-[#FAFAFA] hover:bg-white/[0.12]"
+                      className="rounded-md border border-white/[0.14] bg-white/[0.05] px-2.5 py-1 text-[11px] text-[#FAFAFA] transition-all hover:bg-white/[0.12] active:scale-95"
                     >
                       Сбросить к диску
                     </button>
                   </div>
                 )}
 
-                <div className="space-y-3 rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] tracking-wider text-[#71717A] uppercase">
-                      ID: {topicDraft.id}
-                    </span>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {!isNewUnsavedTopic && (
-                        <button
-                          type="button"
-                          onClick={handleArchiveTopic}
-                          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-white/[0.10] bg-white/[0.03] px-2.5 text-[11px] text-[#A1A1AA] transition-colors hover:border-white/[0.25] hover:bg-white/[0.08] hover:text-[#FAFAFA]"
-                        >
-                          <Archive className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>В архив</span>
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setDeleteTopicModalOpen(true)}
-                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#F87171]/25 bg-[#F87171]/[0.05] px-2.5 text-[11px] text-[#FCA5A5] transition-colors hover:border-[#F87171]/45 hover:bg-[#F87171]/15"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{isNewUnsavedTopic ? 'Удалить черновик' : 'Удалить'}</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <input
-                    type="text"
-                    value={topicDraft.title}
-                    onChange={(e) =>
-                      applyTopicChange((prev) => ({ ...prev, title: e.target.value }))
-                    }
-                    placeholder="Заголовок материала"
-                    className="font-display min-h-[44px] w-full rounded-xl border border-white/[0.12] bg-[#07070A] px-3.5 text-base font-semibold text-[#FAFAFA] outline-none focus:border-white/[0.30]"
-                  />
-
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
+                {/* Notion / Craft clean editorial header */}
+                <div className="space-y-2 pb-1">
+                  <div className="space-y-0.5">
+                    <input
+                      type="text"
+                      value={topicDraft.title}
+                      onChange={(e) =>
+                        applyTopicChange((prev) => ({ ...prev, title: e.target.value }))
+                      }
+                      placeholder="Без названия"
+                      className="font-display w-full border-0 border-b border-transparent bg-transparent px-1 py-1 text-2xl leading-tight font-semibold tracking-[-0.02em] text-[#FAFAFA] outline-none transition-colors placeholder:text-[#52525B] focus:border-white/[0.18] sm:text-[28px]"
+                    />
                     <input
                       type="text"
                       value={topicDraft.subtitle}
                       onChange={(e) =>
                         applyTopicChange((prev) => ({ ...prev, subtitle: e.target.value }))
                       }
-                      placeholder="Подзаголовок"
-                      className="min-h-[38px] rounded-lg border border-white/[0.10] bg-[#07070A] px-3 text-xs text-[#E4E4E7] outline-none focus:border-white/[0.28] sm:col-span-2"
+                      placeholder="Добавьте подзаголовок или краткое пояснение..."
+                      className="w-full border-0 bg-transparent px-1 py-0.5 text-sm text-[#A1A1AA] outline-none transition-colors placeholder:text-[#52525B] focus:text-[#E4E4E7]"
                     />
-                    <select
-                      value={topicDraft.kind ?? 'theme'}
-                      onChange={(e) =>
-                        applyTopicChange((prev) => ({
-                          ...prev,
-                          kind: e.target.value as TopicKind,
-                        }))
-                      }
-                      className="min-h-[38px] rounded-lg border border-white/[0.10] bg-[#07070A] px-2.5 text-xs text-[#FAFAFA] outline-none"
-                    >
-                      <option value="theme">Тема (theme)</option>
-                      <option value="lecture">Лекция (lecture)</option>
-                      <option value="practice">Практическая (practice)</option>
-                      <option value="lab">Лабораторная (lab)</option>
-                      <option value="cheatsheet">Шпаргалка (cheatsheet)</option>
-                    </select>
-                    <input
-                      type="number"
-                      min={0}
-                      value={topicDraft.order}
-                      onChange={(e) =>
-                        applyTopicChange((prev) => ({
-                          ...prev,
-                          order: Number.parseInt(e.target.value, 10) || 1,
-                        }))
-                      }
-                      placeholder="Порядок"
-                      className="min-h-[38px] rounded-lg border border-white/[0.10] bg-[#07070A] px-3 font-mono text-xs text-[#FAFAFA] outline-none"
-                    />
-                    <input
-                      type="text"
-                      list="studio-categories-list"
-                      value={topicDraft.category}
-                      onChange={(e) =>
-                        applyTopicChange((prev) => ({ ...prev, category: e.target.value }))
-                      }
-                      placeholder="Категория"
-                      className="min-h-[38px] rounded-lg border border-white/[0.10] bg-[#07070A] px-3 text-xs text-[#E4E4E7] outline-none"
-                    />
-                    <input
-                      type="text"
-                      list="studio-sections-list"
-                      value={topicDraft.section ?? ''}
-                      onChange={(e) =>
-                        applyTopicChange((prev) => ({
-                          ...prev,
-                          ...(e.target.value.trim()
-                            ? { section: e.target.value }
-                            : { section: undefined }),
-                        }))
-                      }
-                      placeholder="Раздел (section)"
-                      className="min-h-[38px] rounded-lg border border-white/[0.10] bg-[#07070A] px-3 text-xs text-[#E4E4E7] outline-none"
-                    />
-                    <datalist id="studio-categories-list">
-                      {(disciplineFull?.data.categories ?? []).map((cat) => (
-                        <option key={cat} value={cat} />
-                      ))}
-                    </datalist>
-                    <datalist id="studio-sections-list">
-                      {(disciplineFull?.data.sections ?? []).map((sec) => (
-                        <option key={sec} value={sec} />
-                      ))}
-                    </datalist>
-                    <input
-                      type="text"
-                      value={topicDraft.tags.join(', ')}
-                      onChange={(e) =>
-                        applyTopicChange((prev) => ({
-                          ...prev,
-                          tags: e.target.value
-                            .split(',')
-                            .map((s) => s.trim())
-                            .filter(Boolean),
-                        }))
-                      }
-                      placeholder="Теги через запятую"
-                      className="min-h-[38px] rounded-lg border border-white/[0.10] bg-[#07070A] px-3 text-xs text-[#E4E4E7] outline-none sm:col-span-2"
-                    />
+                  </div>
+
+                  {/* Compact interactive metadata pills */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setMetaPanelOpen((v) => !v)}
+                        className="inline-flex min-h-[28px] items-center gap-1 rounded-lg border border-white/[0.10] bg-white/[0.035] px-2.5 text-[11px] text-[#D4D4D8] transition-all hover:border-white/[0.22] hover:bg-white/[0.08] active:scale-[0.97]"
+                      >
+                        <span className="text-[#71717A]">Тип:</span>
+                        <span className="font-medium text-[#FAFAFA]">
+                          {TOPIC_KIND_LABELS[topicDraft.kind ?? 'theme']}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setMetaPanelOpen((v) => !v)}
+                        className="inline-flex min-h-[28px] max-w-[180px] items-center gap-1 rounded-lg border border-white/[0.10] bg-white/[0.035] px-2.5 text-[11px] text-[#D4D4D8] transition-all hover:border-white/[0.22] hover:bg-white/[0.08] active:scale-[0.97]"
+                      >
+                        <span className="shrink-0 text-[#71717A]">Категория:</span>
+                        <span className="truncate font-medium text-[#FAFAFA]">
+                          {topicDraft.category || 'Общее'}
+                        </span>
+                      </button>
+
+                      {topicDraft.section && (
+                        <button
+                          type="button"
+                          onClick={() => setMetaPanelOpen((v) => !v)}
+                          className="inline-flex min-h-[28px] max-w-[180px] items-center gap-1 rounded-lg border border-white/[0.10] bg-white/[0.035] px-2.5 text-[11px] text-[#D4D4D8] transition-all hover:border-white/[0.22] hover:bg-white/[0.08] active:scale-[0.97]"
+                        >
+                          <span className="truncate">{topicDraft.section}</span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => setMetaPanelOpen((v) => !v)}
+                        className="inline-flex min-h-[28px] items-center rounded-lg border border-white/[0.10] bg-white/[0.035] px-2 font-mono text-[10px] text-[#A1A1AA] transition-all hover:border-white/[0.22] hover:bg-white/[0.08] hover:text-[#FAFAFA]"
+                      >
+                        #{topicDraft.order}
+                      </button>
+
+                      {topicDraft.tags.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setMetaPanelOpen((v) => !v)}
+                          className="inline-flex min-h-[28px] items-center rounded-lg border border-white/[0.10] bg-white/[0.035] px-2 text-[11px] text-[#A1A1AA] transition-all hover:border-white/[0.22] hover:bg-white/[0.08] hover:text-[#FAFAFA]"
+                        >
+                          Теги: {topicDraft.tags.length}
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => setMetaPanelOpen((v) => !v)}
+                        aria-expanded={metaPanelOpen}
+                        className={`inline-flex min-h-[28px] items-center gap-1 rounded-lg border px-2.5 text-[11px] font-medium transition-all active:scale-[0.97] ${
+                          metaPanelOpen
+                            ? 'border-white/[0.24] bg-white/[0.10] text-[#FAFAFA]'
+                            : 'border-white/[0.10] bg-white/[0.03] text-[#A1A1AA] hover:border-white/[0.22] hover:text-[#FAFAFA]'
+                        }`}
+                      >
+                        <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
+                        <span>Параметры</span>
+                        <ChevronDown
+                          className={`h-3 w-3 transition-transform duration-200 ${
+                            metaPanelOpen ? 'rotate-180' : ''
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      {!isNewUnsavedTopic && (
+                        <button
+                          type="button"
+                          onClick={handleArchiveTopic}
+                          className="inline-flex min-h-[28px] items-center gap-1 rounded-lg border border-white/[0.10] bg-white/[0.03] px-2 text-[11px] text-[#A1A1AA] transition-all hover:border-white/[0.24] hover:bg-white/[0.08] hover:text-[#FAFAFA] active:scale-[0.96]"
+                        >
+                          <Archive className="h-3 w-3" aria-hidden="true" />
+                          <span>В архив</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTopicModalOpen(true)}
+                        className="inline-flex min-h-[28px] items-center gap-1 rounded-lg border border-[#F87171]/25 bg-[#F87171]/[0.05] px-2 text-[11px] text-[#FCA5A5] transition-all hover:border-[#F87171]/45 hover:bg-[#F87171]/15 active:scale-[0.96]"
+                      >
+                        <Trash2 className="h-3 w-3" aria-hidden="true" />
+                        <span>{isNewUnsavedTopic ? 'Удалить черновик' : 'Удалить'}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Smooth collapsible full metadata grid */}
+                  <div className="accordion-panel" data-open={metaPanelOpen ? 'true' : 'false'}>
+                    <div className="accordion-panel-inner">
+                      <div className="accordion-panel-list mt-1 grid grid-cols-1 gap-2.5 rounded-xl border border-white/[0.09] bg-[#07070B]/48 p-3 sm:grid-cols-4">
+                        <div className="space-y-1">
+                          <label className="font-mono text-[10px] tracking-wider text-[#71717A] uppercase">
+                            Тип материала
+                          </label>
+                          <StudioSelect
+                            size="sm"
+                            ariaLabel="Тип материала"
+                            value={topicDraft.kind ?? 'theme'}
+                            onChange={(val) =>
+                              applyTopicChange((prev) => ({
+                                ...prev,
+                                kind: val as TopicKind,
+                              }))
+                            }
+                            options={TOPIC_KIND_OPTIONS}
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="font-mono text-[10px] tracking-wider text-[#71717A] uppercase">
+                            Порядок
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            tabIndex={metaPanelOpen ? 0 : -1}
+                            value={topicDraft.order}
+                            onChange={(e) =>
+                              applyTopicChange((prev) => ({
+                                ...prev,
+                                order: Number.parseInt(e.target.value, 10) || 1,
+                              }))
+                            }
+                            className="min-h-[34px] w-full rounded-lg border border-white/[0.10] bg-white/[0.03] px-2.5 font-mono text-xs text-[#FAFAFA] outline-none transition-all focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="font-mono text-[10px] tracking-wider text-[#71717A] uppercase">
+                            Категория
+                          </label>
+                          <input
+                            type="text"
+                            list="studio-categories-list"
+                            tabIndex={metaPanelOpen ? 0 : -1}
+                            value={topicDraft.category}
+                            onChange={(e) =>
+                              applyTopicChange((prev) => ({ ...prev, category: e.target.value }))
+                            }
+                            placeholder="Категория"
+                            className="min-h-[34px] w-full rounded-lg border border-white/[0.10] bg-white/[0.03] px-2.5 text-xs text-[#E4E4E7] outline-none transition-all focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="font-mono text-[10px] tracking-wider text-[#71717A] uppercase">
+                            Раздел
+                          </label>
+                          <input
+                            type="text"
+                            list="studio-sections-list"
+                            tabIndex={metaPanelOpen ? 0 : -1}
+                            value={topicDraft.section ?? ''}
+                            onChange={(e) =>
+                              applyTopicChange((prev) => ({
+                                ...prev,
+                                ...(e.target.value.trim()
+                                  ? { section: e.target.value }
+                                  : { section: undefined }),
+                              }))
+                            }
+                            placeholder="Раздел (section)"
+                            className="min-h-[34px] w-full rounded-lg border border-white/[0.10] bg-white/[0.03] px-2.5 text-xs text-[#E4E4E7] outline-none transition-all focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
+                          />
+                        </div>
+                        <div className="space-y-1 sm:col-span-3">
+                          <label className="font-mono text-[10px] tracking-wider text-[#71717A] uppercase">
+                            Теги через запятую
+                          </label>
+                          <input
+                            type="text"
+                            tabIndex={metaPanelOpen ? 0 : -1}
+                            value={topicDraft.tags.join(', ')}
+                            onChange={(e) =>
+                              applyTopicChange((prev) => ({
+                                ...prev,
+                                tags: e.target.value
+                                  .split(',')
+                                  .map((s) => s.trim())
+                                  .filter(Boolean),
+                              }))
+                            }
+                            placeholder="заземление, пээ, автоматы"
+                            className="min-h-[34px] w-full rounded-lg border border-white/[0.10] bg-white/[0.03] px-2.5 text-xs text-[#E4E4E7] outline-none transition-all focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="font-mono text-[10px] tracking-wider text-[#71717A] uppercase">
+                            ID файла
+                          </label>
+                          <div className="flex min-h-[34px] items-center rounded-lg border border-white/[0.07] bg-white/[0.02] px-2.5 font-mono text-[11px] text-[#A1A1AA]">
+                            <span className="truncate">{topicDraft.id}</span>
+                          </div>
+                        </div>
+                        <datalist id="studio-categories-list">
+                          {(disciplineFull?.data.categories ?? []).map((cat) => (
+                            <option key={cat} value={cat} />
+                          ))}
+                        </datalist>
+                        <datalist id="studio-sections-list">
+                          {(disciplineFull?.data.sections ?? []).map((sec) => (
+                            <option key={sec} value={sec} />
+                          ))}
+                        </datalist>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                <BlockEditor
-                  disciplineId={activeDisciplineId}
-                  blocks={topicDraft.blocks}
-                  onChange={(nextBlocks) =>
-                    applyTopicChange((prev) => ({ ...prev, blocks: nextBlocks }))
-                  }
-                />
-
-                {/* Bottom compact save/add bar */}
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-white/[0.02] px-4 py-3">
-                  <span className="text-xs text-[#A1A1AA]">
-                    {isNewUnsavedTopic
-                      ? 'Новый материал ещё не записан на диск.'
-                      : topicDirty
-                        ? 'Есть несохранённые изменения.'
-                        : 'Все изменения сохранены на диске.'}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={handleSaveCurrent}
-                    className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-4 text-xs font-semibold transition-all duration-200 disabled:opacity-70 ${
-                      saveFeedback === 'saved'
-                        ? 'scale-[1.03] bg-[#34D399] text-[#052E16]'
-                        : 'bg-[#FAFAFA] text-[#09090B] hover:bg-[#E4E4E7]'
-                    }`}
-                  >
-                    {saveFeedback === 'saving' || saving ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                    ) : saveFeedback === 'saved' ? (
-                      <Check className="h-4 w-4" aria-hidden="true" />
-                    ) : isNewUnsavedTopic ? (
-                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                    ) : (
-                      <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
-                    <span>
-                      {saveFeedback === 'saved'
-                        ? lastSaveKind === 'added'
-                          ? 'Добавлено!'
-                          : 'Сохранено!'
-                        : isNewUnsavedTopic
-                          ? 'Добавить материал'
-                          : 'Сохранить'}
-                    </span>
-                  </button>
+                <div className="border-t border-white/[0.07] pt-3">
+                  <BlockEditor
+                    disciplineId={activeDisciplineId}
+                    blocks={topicDraft.blocks}
+                    onChange={(nextBlocks) =>
+                      applyTopicChange((prev) => ({ ...prev, blocks: nextBlocks }))
+                    }
+                  />
                 </div>
               </div>
             ) : (
@@ -1720,7 +1956,7 @@ export default function StudioApp() {
                 <button
                   type="button"
                   onClick={handleAddTopic}
-                  className="mt-2 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#FAFAFA] px-5 text-xs font-semibold text-[#09090B] transition-colors hover:bg-[#E4E4E7]"
+                  className="mt-2 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#FAFAFA] px-5 text-xs font-semibold text-[#09090B] transition-all duration-150 hover:bg-[#E4E4E7] active:scale-[0.97]"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   <span>Создать первый материал</span>
@@ -1728,92 +1964,236 @@ export default function StudioApp() {
               </div>
             )}
           </div>
+
+          {/* Calm bottom status bar */}
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] bg-[#07070B]/48 px-4 py-2 backdrop-blur-md">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#A1A1AA]">
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className={`h-2 w-2 rounded-full ${
+                    isDirty ? 'animate-pulse bg-[#EAB308]' : 'bg-[#34D399]'
+                  }`}
+                />
+                <span>
+                  {isNewUnsavedTopic
+                    ? 'Новый черновик'
+                    : isDirty
+                      ? 'Есть правки'
+                      : 'Сохранено'}
+                </span>
+              </span>
+
+              {activeTab !== 'settings' && (
+                <span className="font-mono text-[10px] text-[#71717A] tabular-nums">
+                  Блоков: {editorMetrics.blocks} · Слов: {editorMetrics.words} · ~{editorMetrics.readMinutes} мин
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <div className="hidden items-center gap-2 font-mono text-[10px] text-[#71717A] lg:flex">
+                <span>
+                  <kbd className="rounded border border-white/[0.12] bg-white/[0.04] px-1 py-0.5 text-[#D4D4D8]">
+                    Ctrl+S
+                  </kbd>{' '}
+                  сохр.
+                </span>
+                <span>
+                  <kbd className="rounded border border-white/[0.12] bg-white/[0.04] px-1 py-0.5 text-[#D4D4D8]">
+                    Ctrl+K
+                  </kbd>{' '}
+                  переход
+                </span>
+                <span>
+                  <kbd className="rounded border border-white/[0.12] bg-white/[0.04] px-1 py-0.5 text-[#D4D4D8]">
+                    /
+                  </kbd>{' '}
+                  блоки
+                </span>
+              </div>
+
+              {(isNewUnsavedTopic || isDirty) && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={handleSaveCurrent}
+                  className={`inline-flex min-h-[30px] items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold transition-all duration-150 active:scale-[0.96] disabled:opacity-60 ${
+                    saveFeedback === 'saved'
+                      ? 'bg-[#34D399] text-[#052E16]'
+                      : 'bg-[#FAFAFA] text-[#09090B] hover:bg-[#E4E4E7]'
+                  }`}
+                >
+                  {saveFeedback === 'saving' || saving ? (
+                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                  ) : saveFeedback === 'saved' ? (
+                    <Check className="animate-studio-check-pop h-3.5 w-3.5" aria-hidden="true" />
+                  ) : isNewUnsavedTopic ? (
+                    <Plus className="h-3 w-3" aria-hidden="true" />
+                  ) : (
+                    <Save className="h-3 w-3" aria-hidden="true" />
+                  )}
+                  <span>
+                    {saveFeedback === 'saved'
+                      ? lastSaveKind === 'added'
+                        ? 'Добавлено!'
+                        : 'Сохранено!'
+                      : isNewUnsavedTopic
+                        ? 'Добавить материал'
+                        : 'Сохранить'}
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
         </section>
 
-        {/* Right live preview (real ContentRenderer) */}
+        {/* Draggable split-pane divider (xl+) */}
+        {showPreviewDesktop && (
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Изменить ширину превью (двойной клик - сброс)"
+            title="Потяните для изменения ширины превью (двойной клик - сброс на 44%)"
+            onPointerDown={startSplitResize}
+            onDoubleClick={resetSplitWidth}
+            className="group hidden w-2 shrink-0 cursor-col-resize items-center justify-center xl:flex"
+          >
+            <div
+              className={`h-16 w-[2px] rounded-full transition-all duration-150 ${
+                draggingSplit
+                  ? 'h-28 bg-white/50 shadow-[0_0_10px_rgba(255,255,255,0.4)]'
+                  : 'bg-white/[0.06] group-hover:h-24 group-hover:bg-white/30'
+              }`}
+            />
+          </div>
+        )}
+
+        {/* Right live preview (real ContentRenderer over airy cosmic glass) */}
         <aside
+          style={{ ['--studio-preview-w' as string]: `${previewWidthPct}%` }}
           className={`${
             mobilePane === 'preview'
               ? 'flex'
               : showPreviewDesktop
                 ? 'hidden xl:flex'
                 : 'hidden'
-          } min-h-0 w-full flex-col overflow-hidden rounded-2xl border border-white/[0.09] bg-[#07070A]/86 backdrop-blur-xl xl:w-[44%] xl:max-w-[640px] xl:shrink-0`}
+          } min-h-0 w-full flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#06060A]/32 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-[6px] xl:w-[var(--studio-preview-w)] xl:shrink-0`}
         >
-          <div className="flex shrink-0 items-center justify-between border-b border-white/[0.08] px-4 py-2.5">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] px-4 py-2">
             <span className="font-mono text-[10px] font-medium tracking-wider text-[#A1A1AA] uppercase">
-              Живое превью (1-в-1 Studium)
+              Живое превью
             </span>
-            <span className="font-mono text-[10px] text-[#71717A]">
-              блоков: {previewBlocks.length}
-            </span>
+            <div className="flex items-center gap-2">
+              <div className="inline-flex rounded-lg border border-white/[0.09] bg-black/25 p-0.5">
+                {(['sm', 'md', 'lg'] as FontSizeOption[]).map((sz) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    onClick={() => setPreviewFontSize(sz)}
+                    title={`Размер шрифта: ${sz.toUpperCase()}`}
+                    className={`min-h-[24px] min-w-[26px] rounded-md font-mono text-[10px] font-medium uppercase transition-all ${
+                      previewFontSize === sz
+                        ? 'bg-[#FAFAFA] text-[#09090B]'
+                        : 'text-[#A1A1AA] hover:text-[#FAFAFA]'
+                    }`}
+                  >
+                    {sz}
+                  </button>
+                ))}
+              </div>
+              <span className="hidden font-mono text-[10px] text-[#71717A] tabular-nums sm:inline">
+                {previewBlocks.length} бл.
+              </span>
+            </div>
           </div>
           <div className="space-scroll min-h-0 flex-1 overflow-y-auto px-5 py-4">
-            {activeTab !== 'settings' && (
-              <>
-                {topicDraft && activeTab !== 'tickets' && (
-                  <div className="mb-5 border-b border-white/[0.08] pb-3">
-                    {topicDraft.section && (
+            <div key={contentAnimKey} className="animate-studio-fade-in">
+              {activeTab !== 'settings' && (
+                <>
+                  {topicDraft && activeTab !== 'tickets' && (
+                    <div className="mb-5 border-b border-white/[0.08] pb-3">
+                      {topicDraft.section && (
+                        <p className="font-mono text-[10px] tracking-wider text-[#A1A1AA] uppercase">
+                          {topicDraft.section}
+                        </p>
+                      )}
+                      <h1 className="font-display mt-1 text-xl font-semibold text-[#FAFAFA]">
+                        {topicDraft.title}
+                      </h1>
+                      {topicDraft.subtitle && (
+                        <p className="mt-1 text-xs text-[#A1A1AA]">{topicDraft.subtitle}</p>
+                      )}
+                    </div>
+                  )}
+                  {activeTab === 'tickets' && selectedQuestion && (
+                    <div className="mb-5 border-b border-white/[0.08] pb-3">
                       <p className="font-mono text-[10px] tracking-wider text-[#A1A1AA] uppercase">
-                        {topicDraft.section}
+                        Билет #{String(selectedQuestion.number).padStart(2, '0')}
                       </p>
-                    )}
-                    <h1 className="font-display mt-1 text-xl font-semibold text-[#FAFAFA]">
-                      {topicDraft.title}
-                    </h1>
-                    {topicDraft.subtitle && (
-                      <p className="mt-1 text-xs text-[#A1A1AA]">{topicDraft.subtitle}</p>
-                    )}
-                  </div>
-                )}
-                {activeTab === 'tickets' && selectedQuestion && (
-                  <div className="mb-5 border-b border-white/[0.08] pb-3">
-                    <p className="font-mono text-[10px] tracking-wider text-[#A1A1AA] uppercase">
-                      Билет #{String(selectedQuestion.number).padStart(2, '0')}
+                      <h1 className="font-display mt-1 text-lg font-semibold text-[#FAFAFA]">
+                        {selectedQuestion.title}
+                      </h1>
+                    </div>
+                  )}
+                  {previewBlocks.length > 0 ? (
+                    <ContentRenderer
+                      blocks={previewBlocks}
+                      idPrefix="studio-preview"
+                      fontSize={previewFontSize}
+                    />
+                  ) : (
+                    <p className="py-12 text-center text-xs text-[#71717A]">
+                      Добавьте блоки, чтобы увидеть живое превью.
                     </p>
-                    <h1 className="font-display mt-1 text-lg font-semibold text-[#FAFAFA]">
-                      {selectedQuestion.title}
-                    </h1>
-                  </div>
-                )}
-                {previewBlocks.length > 0 ? (
-                  <ContentRenderer blocks={previewBlocks} idPrefix="studio-preview" fontSize="md" />
-                ) : (
-                  <p className="py-12 text-center text-xs text-[#71717A]">
-                    Добавьте блоки, чтобы увидеть живое превью.
+                  )}
+                </>
+              )}
+              {activeTab === 'settings' && metaForm && (
+                <div className="space-y-2 py-4">
+                  <p className="font-mono text-[11px] tracking-wider text-[#A1A1AA] uppercase">
+                    {metaForm.code || 'КОД'} · {metaForm.direction}
                   </p>
-                )}
-              </>
-            )}
-            {activeTab === 'settings' && metaForm && (
-              <div className="space-y-2 py-4">
-                <p className="font-mono text-[11px] tracking-wider text-[#A1A1AA] uppercase">
-                  {metaForm.code || 'КОД'} · {metaForm.direction}
-                </p>
-                <h2 className="font-display text-lg font-semibold text-[#FAFAFA]">
-                  {metaForm.title || 'Название дисциплины'}
-                </h2>
-                <p className="text-xs leading-relaxed text-[#A1A1AA]">
-                  {metaForm.description || 'Описание не указано.'}
-                </p>
-              </div>
-            )}
+                  <h2 className="font-display text-lg font-semibold text-[#FAFAFA]">
+                    {metaForm.title || 'Название дисциплины'}
+                  </h2>
+                  <p className="text-xs leading-relaxed text-[#A1A1AA]">
+                    {metaForm.description || 'Описание не указано.'}
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
         </aside>
       </div>
 
-      {/* Toast */}
+      {/* Animated Toast with progress bar */}
       {toast && (
-        <div
+        <button
+          key={toast.id}
+          type="button"
           role="status"
-          className={`fixed right-4 bottom-4 z-50 max-w-sm rounded-xl border px-4 py-2.5 text-xs shadow-2xl backdrop-blur-xl ${
+          onClick={() => setToast(null)}
+          className={`animate-studio-toast-in fixed right-4 bottom-4 z-50 max-w-sm overflow-hidden rounded-xl border text-left text-xs shadow-[0_18px_48px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl ${
             toast.type === 'ok'
-              ? 'border-[#34D399]/35 bg-[#0A0A0E]/95 text-[#A7F3D0]'
-              : 'border-[#F87171]/40 bg-[#0A0A0E]/95 text-[#FECACA]'
+              ? 'border-[#34D399]/35 bg-[#0B0B11]/90 text-[#A7F3D0]'
+              : 'border-[#F87171]/40 bg-[#0B0B11]/90 text-[#FECACA]'
           }`}
         >
-          {toast.text}
-        </div>
+          <div className="flex items-center gap-2.5 px-4 py-2.5">
+            {toast.type === 'ok' ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#34D399]" aria-hidden="true" />
+            ) : (
+              <AlertCircle className="h-4 w-4 shrink-0 text-[#F87171]" aria-hidden="true" />
+            )}
+            <span>{toast.text}</span>
+          </div>
+          <div
+            className={`animate-studio-toast-progress h-[2px] w-full ${
+              toast.type === 'ok' ? 'bg-[#34D399]/70' : 'bg-[#F87171]/75'
+            }`}
+          />
+        </button>
       )}
 
       {/* Modals */}
@@ -1859,19 +2239,44 @@ export default function StudioApp() {
         onClearAll={handleClearArchive}
       />
 
+      <StudioQuickJump
+        isOpen={quickJumpOpen}
+        onClose={() => setQuickJumpOpen(false)}
+        disciplines={disciplines}
+        activeDisciplineId={activeDisciplineId}
+        topics={disciplineFull?.data.topics ?? []}
+        questions={questionsDraft}
+        onSelectTopic={(topicId, tab) => {
+          setActiveTab(tab);
+          handleSelectTopic(topicId);
+        }}
+        onSelectQuestion={(qId) => {
+          setActiveTab('tickets');
+          setSelectedQuestionId(qId);
+          setMobilePane('editor');
+        }}
+        onSelectDiscipline={(discId) => {
+          if (discId !== activeDisciplineId) {
+            dispatchSpaceImpulse();
+          }
+          setActiveDisciplineId(discId);
+        }}
+        onAddTopic={handleAddTopic}
+      />
+
       {deleteTopicModalOpen && topicDraft && (
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="studio-delete-topic-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-md"
           onClick={(e) => {
             if (e.target === e.currentTarget && !deletingTopic) {
               setDeleteTopicModalOpen(false);
             }
           }}
         >
-          <div className="w-full max-w-md space-y-4 rounded-2xl border border-white/[0.14] bg-[#0B0B10] p-5 shadow-2xl">
+          <div className="animate-surface-in w-full max-w-md space-y-4 rounded-2xl border border-white/[0.14] bg-[#0B0B11]/88 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.09)] backdrop-blur-2xl">
             <div className="space-y-1">
               <h3
                 id="studio-delete-topic-title"
@@ -1895,7 +2300,7 @@ export default function StudioApp() {
                 type="button"
                 disabled={deletingTopic}
                 onClick={() => setDeleteTopicModalOpen(false)}
-                className="min-h-[38px] rounded-xl border border-white/[0.12] bg-white/[0.04] px-3.5 text-xs font-medium text-[#E4E4E7] transition-colors hover:bg-white/[0.09] disabled:opacity-45"
+                className="min-h-[38px] rounded-xl border border-white/[0.12] bg-white/[0.04] px-3.5 text-xs font-medium text-[#E4E4E7] transition-all duration-150 hover:bg-white/[0.09] active:scale-[0.97] disabled:opacity-45"
               >
                 Отмена
               </button>
@@ -1919,7 +2324,7 @@ export default function StudioApp() {
                       );
                     }
                   }}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/[0.14] bg-white/[0.06] px-3.5 text-xs font-medium text-[#FAFAFA] transition-colors hover:bg-white/[0.12] disabled:opacity-45"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/[0.14] bg-white/[0.06] px-3.5 text-xs font-medium text-[#FAFAFA] transition-all duration-150 hover:bg-white/[0.12] active:scale-[0.97] disabled:opacity-45"
                 >
                   <Archive className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>В архив</span>
@@ -1929,7 +2334,7 @@ export default function StudioApp() {
                 type="button"
                 disabled={deletingTopic}
                 onClick={() => void handleConfirmDeleteActiveTopic()}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#F87171]/45 bg-[#EF4444]/85 px-4 text-xs font-semibold text-white transition-colors hover:bg-[#DC2626] disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#F87171]/45 bg-[#EF4444]/85 px-4 text-xs font-semibold text-white transition-all duration-150 hover:bg-[#DC2626] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {deletingTopic ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -1954,14 +2359,14 @@ export default function StudioApp() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="studio-delete-disc-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-md"
           onClick={(e) => {
             if (e.target === e.currentTarget && !deletingDiscipline) {
               setDeleteModalOpen(false);
             }
           }}
         >
-          <div className="w-full max-w-md space-y-4 rounded-2xl border border-white/[0.14] bg-[#0B0B10] p-5 shadow-2xl">
+          <div className="animate-surface-in w-full max-w-md space-y-4 rounded-2xl border border-white/[0.14] bg-[#0B0B11]/88 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.09)] backdrop-blur-2xl">
             <div className="space-y-1">
               <h3
                 id="studio-delete-disc-title"
@@ -1995,7 +2400,7 @@ export default function StudioApp() {
                   value={deleteConfirmText}
                   onChange={(e) => setDeleteConfirmText(e.target.value)}
                   placeholder={activeDisciplineSummary.id}
-                  className="min-h-[40px] w-full rounded-xl border border-white/[0.14] bg-[#07070A] px-3 font-mono text-xs text-[#FAFAFA] outline-none focus:border-[#F87171]/60"
+                  className="min-h-[40px] w-full rounded-xl border border-white/[0.14] bg-[#07070B]/55 px-3 font-mono text-xs text-[#FAFAFA] outline-none transition-all focus:border-[#F87171]/60 focus:bg-[#09090F]/75"
                 />
               </div>
             )}
@@ -2018,7 +2423,7 @@ export default function StudioApp() {
                 type="button"
                 disabled={deletingDiscipline}
                 onClick={() => setDeleteModalOpen(false)}
-                className="min-h-[38px] rounded-xl border border-white/[0.12] bg-white/[0.04] px-3.5 text-xs font-medium text-[#E4E4E7] transition-colors hover:bg-white/[0.09] disabled:opacity-45"
+                className="min-h-[38px] rounded-xl border border-white/[0.12] bg-white/[0.04] px-3.5 text-xs font-medium text-[#E4E4E7] transition-all duration-150 hover:bg-white/[0.09] active:scale-[0.97] disabled:opacity-45"
               >
                 Отмена
               </button>
@@ -2030,7 +2435,7 @@ export default function StudioApp() {
                     deleteConfirmText.trim().toLowerCase() !== activeDisciplineSummary.id.toLowerCase())
                 }
                 onClick={() => void handleConfirmDeleteDiscipline()}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#F87171]/45 bg-[#EF4444]/85 px-4 text-xs font-semibold text-white transition-colors hover:bg-[#DC2626] disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#F87171]/45 bg-[#EF4444]/85 px-4 text-xs font-semibold text-white transition-all duration-150 hover:bg-[#DC2626] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {deletingDiscipline ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />

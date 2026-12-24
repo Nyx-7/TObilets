@@ -54,11 +54,11 @@ export const QuickImportModal: React.FC<QuickImportModalProps> = ({
       aria-modal="true"
       aria-label="Вставить от нейронки"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-6"
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3 backdrop-blur-md sm:p-6"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/[0.12] bg-[#0B0B0F]/96 shadow-[0_24px_80px_rgba(0,0,0,0.8)] backdrop-blur-2xl"
+        className="animate-surface-in flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/[0.14] bg-[#0B0B11]/88 shadow-[0_24px_80px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.09)] backdrop-blur-2xl"
       >
         <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-3.5">
           <div className="flex items-center gap-2.5">
@@ -76,7 +76,7 @@ export const QuickImportModal: React.FC<QuickImportModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Закрыть окно импорта"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#A1A1AA] transition-colors hover:bg-white/[0.08] hover:text-[#FAFAFA]"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#A1A1AA] transition-all duration-150 hover:bg-white/[0.08] hover:text-[#FAFAFA] active:scale-[0.95]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -89,11 +89,11 @@ export const QuickImportModal: React.FC<QuickImportModalProps> = ({
             rows={10}
             autoFocus
             placeholder={'# Заголовок темы\n\nТекст абзаца...\n\n$$\nI = \\frac{U}{R}\n$$\n\n- Пункт 1\n- Пункт 2\n\nИли вставьте JSON-объект темы / массив блоков.'}
-            className="w-full resize-y rounded-xl border border-white/[0.10] bg-[#07070A] p-3.5 font-mono text-xs leading-relaxed text-[#FAFAFA] outline-none placeholder:text-[#52525B] focus:border-white/[0.30]"
+            className="w-full resize-y rounded-xl border border-white/[0.10] bg-[#07070B]/55 p-3.5 font-mono text-xs leading-relaxed text-[#FAFAFA] outline-none placeholder:text-[#52525B] focus:border-white/[0.30]"
           />
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex rounded-lg border border-white/[0.10] bg-[#07070A] p-0.5">
+            <div className="inline-flex rounded-lg border border-white/[0.10] bg-[#07070B]/55 p-0.5">
               <button
                 type="button"
                 onClick={() => setMode('append')}
@@ -148,7 +148,7 @@ export const QuickImportModal: React.FC<QuickImportModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex min-h-[40px] items-center justify-center rounded-xl border border-white/[0.12] bg-white/[0.04] px-4 text-xs font-medium text-[#E4E4E7] transition-colors hover:bg-white/[0.09]"
+            className="inline-flex min-h-[40px] items-center justify-center rounded-xl border border-white/[0.12] bg-white/[0.04] px-4 text-xs font-medium text-[#E4E4E7] transition-all duration-150 hover:bg-white/[0.09] active:scale-[0.97]"
           >
             Отмена
           </button>
@@ -156,7 +156,7 @@ export const QuickImportModal: React.FC<QuickImportModalProps> = ({
             type="button"
             disabled={!preview || preview.blocks.length === 0}
             onClick={handleApply}
-            className="inline-flex min-h-[40px] items-center justify-center rounded-xl bg-[#FAFAFA] px-4 text-xs font-semibold text-[#09090B] transition-colors hover:bg-[#E4E4E7] disabled:opacity-40"
+            className="inline-flex min-h-[40px] items-center justify-center rounded-xl bg-[#FAFAFA] px-4 text-xs font-semibold text-[#09090B] transition-all duration-150 hover:bg-[#E4E4E7] active:scale-[0.97] disabled:opacity-40"
           >
             Применить ({preview?.blocks.length ?? 0})
           </button>

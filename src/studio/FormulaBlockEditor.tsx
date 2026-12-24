@@ -33,7 +33,7 @@ export const FormulaBlockEditor: React.FC<FormulaBlockEditorProps> = ({ block, o
             })
           }
           placeholder="Закон Ома для участка цепи"
-          className="min-h-[38px] w-full rounded-lg border border-white/[0.10] bg-[#07070A] px-3 text-xs text-[#E4E4E7] outline-none placeholder:text-[#52525B] focus:border-white/[0.28]"
+          className="min-h-[38px] w-full rounded-lg border border-white/[0.10] bg-[#07070B]/55 px-3 text-xs text-[#E4E4E7] outline-none transition-all placeholder:text-[#52525B] focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
         />
       </div>
     </div>

@@ -60,7 +60,7 @@ export const TableBlockEditor: React.FC<TableBlockEditorProps> = ({ block, onCha
 
   return (
     <div className="space-y-2.5">
-      <div className="space-scroll w-full overflow-x-auto rounded-lg border border-white/[0.08] bg-[#07070A]">
+      <div className="space-scroll w-full overflow-x-auto rounded-lg border border-white/[0.08] bg-[#07070B]/48">
         <table className="w-full min-w-[420px] border-collapse text-left">
           <thead>
             <tr className="border-b border-white/[0.09] bg-white/[0.04]">

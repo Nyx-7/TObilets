@@ -77,6 +77,39 @@ const StudioApp = import.meta.env.DEV
   ? React.lazy(() => import('./studio/StudioApp'))
   : null;
 
+function StudioHost() {
+  const [studioImpulse, setStudioImpulse] = useState(0);
+
+  useEffect(() => {
+    const onImpulse = () => setStudioImpulse((n) => n + 1);
+    window.addEventListener('studium:space-impulse', onImpulse);
+    return () => window.removeEventListener('studium:space-impulse', onImpulse);
+  }, []);
+
+  if (!StudioApp) return null;
+
+  return (
+    <>
+      <SpaceBackground
+        animationEnabled={true}
+        impulseKey={studioImpulse > 0 ? `studio:${studioImpulse}` : 'studio'}
+        opacityMode="studio"
+      />
+      <div className="relative z-10 min-h-dvh bg-transparent">
+        <React.Suspense
+          fallback={
+            <div className="flex min-h-dvh items-center justify-center p-6">
+              <div className="h-9 w-9 animate-spin rounded-full border-2 border-white/15 border-t-[#FAFAFA]" />
+            </div>
+          }
+        >
+          <StudioApp />
+        </React.Suspense>
+      </div>
+    </>
+  );
+}
+
 export default function App() {
   const isStudioRoute =
     import.meta.env.DEV &&
@@ -84,23 +117,8 @@ export default function App() {
     typeof window !== 'undefined' &&
     window.location.pathname.startsWith('/studio');
 
-  if (isStudioRoute && StudioApp) {
-    return (
-      <>
-        <SpaceBackground animationEnabled={true} impulseKey="studio" isHome={false} />
-        <div className="relative z-10 min-h-dvh bg-transparent">
-          <React.Suspense
-            fallback={
-              <div className="flex min-h-dvh items-center justify-center p-6">
-                <div className="h-9 w-9 animate-spin rounded-full border-2 border-white/15 border-t-[#FAFAFA]" />
-              </div>
-            }
-          >
-            <StudioApp />
-          </React.Suspense>
-        </div>
-      </>
-    );
+  if (isStudioRoute) {
+    return <StudioHost />;
   }
 
   return <MainApp />;

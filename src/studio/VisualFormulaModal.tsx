@@ -78,8 +78,15 @@ export const VisualFormulaBuilder: React.FC<VisualFormulaBuilderProps> = ({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [history, setHistory] = useState<string[]>([]);
   const [activeCard, setActiveCard] = useState<BuilderCardId | null>(null);
+  const [renderedCard, setRenderedCard] = useState<BuilderCardId | null>(null);
   const [paletteTab, setPaletteTab] = useState<PaletteTab>('signs');
   const [showLatex, setShowLatex] = useState(defaultLatexOpen);
+
+  useEffect(() => {
+    if (activeCard) {
+      setRenderedCard(activeCard);
+    }
+  }, [activeCard]);
 
   // Builder card inputs
   const [fracNum, setFracNum] = useState('');
@@ -161,7 +168,7 @@ export const VisualFormulaBuilder: React.FC<VisualFormulaBuilderProps> = ({
   return (
     <div className="space-y-3">
       {/* Live KaTeX preview */}
-      <div className="rounded-xl border border-white/[0.10] bg-[#07070A] px-3 py-1.5">
+      <div className="rounded-xl border border-white/[0.12] bg-gradient-to-b from-white/[0.05] to-[#07070B]/60 px-3 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
         <div className="flex items-center justify-between pt-1.5">
           <span className="font-mono text-[10px] tracking-wider text-[#71717A] uppercase">
             Живое превью
@@ -173,7 +180,11 @@ export const VisualFormulaBuilder: React.FC<VisualFormulaBuilderProps> = ({
           )}
         </div>
         {previewTex.trim() ? (
-          <MathFormula tex={previewTex} displayMode={true} className={compact ? 'my-2' : 'my-3'} />
+          <MathFormula
+            tex={previewTex}
+            displayMode={true}
+            className={compact ? 'my-2 text-lg' : 'my-3 text-lg'}
+          />
         ) : (
           <p className="py-5 text-center text-xs text-[#71717A]">
             Нажмите на карточку ниже (Дробь, Степень, Индекс) или выберите символ
@@ -190,7 +201,7 @@ export const VisualFormulaBuilder: React.FC<VisualFormulaBuilderProps> = ({
               key={card.id}
               type="button"
               onClick={() => setActiveCard(active ? null : card.id)}
-              className={`flex min-h-[42px] flex-col items-center justify-center rounded-xl border px-2 py-1.5 text-center transition-colors ${
+              className={`spotlight-card flex min-h-[42px] flex-col items-center justify-center rounded-xl border px-2 py-1.5 text-center transition-all duration-150 hover:-translate-y-0.5 active:scale-95 ${
                 active
                   ? 'border-[#FAFAFA] bg-[#FAFAFA] text-[#09090B]'
                   : 'border-white/[0.12] bg-white/[0.04] text-[#E4E4E7] hover:border-white/[0.26] hover:bg-white/[0.09]'
@@ -210,9 +221,11 @@ export const VisualFormulaBuilder: React.FC<VisualFormulaBuilderProps> = ({
       </div>
 
       {/* Active visual mini-form */}
-      {activeCard && (
-        <div className="space-y-2.5 rounded-xl border border-white/[0.16] bg-[#101016] p-3">
-          {activeCard === 'frac' && (
+      <div className="accordion-panel" data-open={activeCard ? 'true' : 'false'}>
+        <div className="accordion-panel-inner">
+          {renderedCard && (
+            <div className="space-y-2.5 rounded-xl border border-white/[0.16] bg-[#101016]/70 p-3 backdrop-blur-md">
+              {renderedCard === 'frac' && (
             <div className="mx-auto max-w-xs space-y-1.5">
               <input
                 type="text"
@@ -221,7 +234,7 @@ export const VisualFormulaBuilder: React.FC<VisualFormulaBuilderProps> = ({
                 onChange={(e) => setFracNum(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleApplyCard())}
                 placeholder="Верх (числитель), напр. U"
-                className="min-h-[38px] w-full rounded-lg border border-white/[0.14] bg-[#07070A] px-3 text-center text-xs text-[#FAFAFA] outline-none focus:border-white/[0.34]"
+                className="min-h-[38px] w-full rounded-lg border border-white/[0.14] bg-[#07070B]/55 px-3 text-center text-xs text-[#FAFAFA] outline-none focus:border-white/[0.34]"
               />
               <div className="h-0.5 w-full rounded bg-[#FAFAFA]/70" aria-hidden="true" />
               <input
@@ -230,20 +243,20 @@ export const VisualFormulaBuilder: React.FC<VisualFormulaBuilderProps> = ({
                 onChange={(e) => setFracDen(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleApplyCard())}
                 placeholder="Низ (знаменатель), напр. R"
-                className="min-h-[38px] w-full rounded-lg border border-white/[0.14] bg-[#07070A] px-3 text-center text-xs text-[#FAFAFA] outline-none focus:border-white/[0.34]"
+                className="min-h-[38px] w-full rounded-lg border border-white/[0.14] bg-[#07070B]/55 px-3 text-center text-xs text-[#FAFAFA] outline-none focus:border-white/[0.34]"
               />
             </div>
           )}
 
-          {activeCard === 'pow' && (
+          {renderedCard === 'pow' && (
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="text"
-                autoFocus
+                autoFocus={activeCard === 'pow'}
                 value={powBase}
                 onChange={(e) => setPowBase(e.target.value)}
                 placeholder="Основание (I)"
-                className="min-h-[38px] rounded-lg border border-white/[0.14] bg-[#07070A] px-3 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.34]"
+                className="min-h-[38px] rounded-lg border border-white/[0.14] bg-[#07070B]/55 px-3 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.34]"
               />
               <input
                 type="text"
@@ -251,20 +264,20 @@ export const VisualFormulaBuilder: React.FC<VisualFormulaBuilderProps> = ({
                 onChange={(e) => setPowExp(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleApplyCard())}
                 placeholder="Степень (2)"
-                className="min-h-[38px] rounded-lg border border-white/[0.14] bg-[#07070A] px-3 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.34]"
+                className="min-h-[38px] rounded-lg border border-white/[0.14] bg-[#07070B]/55 px-3 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.34]"
               />
             </div>
           )}
 
-          {activeCard === 'sub' && (
+          {renderedCard === 'sub' && (
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="text"
-                autoFocus
+                autoFocus={activeCard === 'sub'}
                 value={subBase}
                 onChange={(e) => setSubBase(e.target.value)}
                 placeholder="Буква (I)"
-                className="min-h-[38px] rounded-lg border border-white/[0.14] bg-[#07070A] px-3 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.34]"
+                className="min-h-[38px] rounded-lg border border-white/[0.14] bg-[#07070B]/55 px-3 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.34]"
               />
               <input
                 type="text"
@@ -272,21 +285,21 @@ export const VisualFormulaBuilder: React.FC<VisualFormulaBuilderProps> = ({
                 onChange={(e) => setSubText(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleApplyCard())}
                 placeholder="Индекс (ном)"
-                className="min-h-[38px] rounded-lg border border-white/[0.14] bg-[#07070A] px-3 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.34]"
+                className="min-h-[38px] rounded-lg border border-white/[0.14] bg-[#07070B]/55 px-3 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.34]"
               />
             </div>
           )}
 
-          {activeCard === 'sqrt' && (
+          {renderedCard === 'sqrt' && (
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <input
                 type="text"
-                autoFocus
+                autoFocus={activeCard === 'sqrt'}
                 value={sqrtBody}
                 onChange={(e) => setSqrtBody(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleApplyCard())}
                 placeholder="Под корнем (3)"
-                className="min-h-[38px] rounded-lg border border-white/[0.14] bg-[#07070A] px-3 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.34] sm:col-span-2"
+                className="min-h-[38px] rounded-lg border border-white/[0.14] bg-[#07070B]/55 px-3 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.34] sm:col-span-2"
               />
               <input
                 type="text"
@@ -294,20 +307,20 @@ export const VisualFormulaBuilder: React.FC<VisualFormulaBuilderProps> = ({
                 onChange={(e) => setSqrtDeg(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleApplyCard())}
                 placeholder="Степень корня (опц.)"
-                className="min-h-[38px] rounded-lg border border-white/[0.14] bg-[#07070A] px-3 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.34]"
+                className="min-h-[38px] rounded-lg border border-white/[0.14] bg-[#07070B]/55 px-3 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.34]"
               />
             </div>
           )}
 
-          {activeCard === 'text' && (
+          {renderedCard === 'text' && (
             <input
               type="text"
-              autoFocus
+              autoFocus={activeCard === 'text'}
               value={plainText}
               onChange={(e) => setPlainText(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleApplyCard())}
               placeholder="Единица измерения или слово, напр. Ом, А, кВт"
-              className="min-h-[38px] w-full rounded-lg border border-white/[0.14] bg-[#07070A] px-3 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.34]"
+              className="min-h-[38px] w-full rounded-lg border border-white/[0.14] bg-[#07070B]/55 px-3 text-xs text-[#FAFAFA] outline-none focus:border-white/[0.34]"
             />
           )}
 
@@ -315,20 +328,22 @@ export const VisualFormulaBuilder: React.FC<VisualFormulaBuilderProps> = ({
             <button
               type="button"
               onClick={() => setActiveCard(null)}
-              className="min-h-[34px] rounded-lg border border-white/[0.12] px-3 text-xs text-[#A1A1AA] hover:text-[#FAFAFA]"
+              className="min-h-[34px] rounded-lg border border-white/[0.12] px-3 text-xs text-[#A1A1AA] transition-all duration-150 hover:text-[#FAFAFA] active:scale-[0.97]"
             >
               Отмена
             </button>
             <button
               type="button"
               onClick={handleApplyCard}
-              className="min-h-[34px] rounded-lg bg-[#FAFAFA] px-3.5 text-xs font-semibold text-[#09090B] hover:bg-[#E4E4E7]"
+              className="min-h-[34px] rounded-lg bg-[#FAFAFA] px-3.5 text-xs font-semibold text-[#09090B] transition-all duration-150 hover:bg-[#E4E4E7] active:scale-[0.97]"
             >
               Вставить
             </button>
           </div>
+            </div>
+          )}
         </div>
-      )}
+      </div>
 
       {/* 3-tab symbol palette */}
       <div className="space-y-2 rounded-xl border border-white/[0.08] bg-white/[0.02] p-2.5">
@@ -362,7 +377,7 @@ export const VisualFormulaBuilder: React.FC<VisualFormulaBuilderProps> = ({
                 key={item.label}
                 type="button"
                 onClick={() => insertAtCursor(item.insert, item.label === '()')}
-                className="inline-flex min-h-[32px] min-w-[34px] items-center justify-center rounded-md border border-white/[0.10] bg-[#07070A] px-2 font-mono text-xs text-[#FAFAFA] transition-colors hover:border-white/[0.28] hover:bg-white/[0.09]"
+                className="inline-flex min-h-[32px] min-w-[34px] items-center justify-center rounded-md border border-white/[0.10] bg-[#07070B]/55 px-2 font-mono text-xs text-[#FAFAFA] transition-all duration-150 hover:border-white/[0.28] hover:bg-white/[0.09] active:scale-95"
               >
                 {item.label}
               </button>
@@ -374,7 +389,7 @@ export const VisualFormulaBuilder: React.FC<VisualFormulaBuilderProps> = ({
                 key={item.label}
                 type="button"
                 onClick={() => insertAtCursor(item.insert)}
-                className="inline-flex min-h-[32px] min-w-[34px] items-center justify-center rounded-md border border-white/[0.10] bg-[#07070A] px-2 font-mono text-xs text-[#FAFAFA] transition-colors hover:border-white/[0.28] hover:bg-white/[0.09]"
+                className="inline-flex min-h-[32px] min-w-[34px] items-center justify-center rounded-md border border-white/[0.10] bg-[#07070B]/55 px-2 font-mono text-xs text-[#FAFAFA] transition-all duration-150 hover:border-white/[0.28] hover:bg-white/[0.09] active:scale-95"
               >
                 {item.label}
               </button>
@@ -386,7 +401,7 @@ export const VisualFormulaBuilder: React.FC<VisualFormulaBuilderProps> = ({
                 key={tpl.label}
                 type="button"
                 onClick={() => pushChange(tpl.tex)}
-                className="inline-flex min-h-[32px] items-center justify-center rounded-md border border-white/[0.12] bg-[#07070A] px-2.5 text-[11px] font-medium text-[#E4E4E7] transition-colors hover:border-white/[0.28] hover:bg-white/[0.09] hover:text-[#FAFAFA]"
+                className="inline-flex min-h-[32px] items-center justify-center rounded-md border border-white/[0.12] bg-[#07070B]/55 px-2.5 text-[11px] font-medium text-[#E4E4E7] transition-all duration-150 hover:border-white/[0.28] hover:bg-white/[0.09] hover:text-[#FAFAFA] active:scale-95"
               >
                 {tpl.label}
               </button>
@@ -432,16 +447,19 @@ export const VisualFormulaBuilder: React.FC<VisualFormulaBuilderProps> = ({
           </div>
         </div>
 
-        {showLatex && (
-          <textarea
-            ref={textareaRef}
-            value={value}
-            rows={2}
-            onChange={(e) => onChange(e.target.value)}
-            placeholder="I = \frac{U}{R} (или /frac{U}{R} - исправится автоматически)"
-            className="w-full resize-y rounded-lg border border-white/[0.10] bg-[#07070A] px-3 py-2 font-mono text-xs leading-relaxed text-[#FAFAFA] outline-none placeholder:text-[#52525B] focus:border-white/[0.28]"
-          />
-        )}
+        <div className="accordion-panel" data-open={showLatex ? 'true' : 'false'}>
+          <div className="accordion-panel-inner">
+            <textarea
+              ref={textareaRef}
+              value={value}
+              rows={2}
+              tabIndex={showLatex ? 0 : -1}
+              onChange={(e) => onChange(e.target.value)}
+              placeholder="I = \frac{U}{R} (или /frac{U}{R} - исправится автоматически)"
+              className="w-full resize-y rounded-lg border border-white/[0.10] bg-[#07070B]/55 px-3 py-2 font-mono text-xs leading-relaxed text-[#FAFAFA] outline-none placeholder:text-[#52525B] focus:border-white/[0.28]"
+            />
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -498,11 +516,11 @@ export const VisualFormulaModal: React.FC<VisualFormulaModalProps> = ({
       aria-modal="true"
       aria-label="Визуальный конструктор формул"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-6"
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3 backdrop-blur-md sm:p-6"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-white/[0.12] bg-[#0B0B0F]/96 shadow-[0_24px_80px_rgba(0,0,0,0.82)] backdrop-blur-2xl"
+        className="animate-surface-in flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-white/[0.14] bg-[#0B0B11]/88 shadow-[0_24px_80px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.09)] backdrop-blur-2xl"
       >
         <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-3.5">
           <div className="flex items-center gap-2.5">
@@ -520,7 +538,7 @@ export const VisualFormulaModal: React.FC<VisualFormulaModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Закрыть конструктор формул"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#A1A1AA] hover:bg-white/[0.08] hover:text-[#FAFAFA]"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#A1A1AA] transition-all duration-150 hover:bg-white/[0.08] hover:text-[#FAFAFA] active:scale-[0.95]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -534,7 +552,7 @@ export const VisualFormulaModal: React.FC<VisualFormulaModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[40px] rounded-xl border border-white/[0.12] bg-white/[0.04] px-4 text-xs font-medium text-[#E4E4E7] hover:bg-white/[0.09]"
+            className="min-h-[40px] rounded-xl border border-white/[0.12] bg-white/[0.04] px-4 text-xs font-medium text-[#E4E4E7] transition-all duration-150 hover:bg-white/[0.09] active:scale-[0.97]"
           >
             Отмена
           </button>
@@ -542,7 +560,7 @@ export const VisualFormulaModal: React.FC<VisualFormulaModalProps> = ({
             type="button"
             disabled={!normalized}
             onClick={handleConfirm}
-            className="min-h-[40px] rounded-xl bg-[#FAFAFA] px-4 text-xs font-semibold text-[#09090B] hover:bg-[#E4E4E7] disabled:opacity-40"
+            className="min-h-[40px] rounded-xl bg-[#FAFAFA] px-4 text-xs font-semibold text-[#09090B] transition-all duration-150 hover:bg-[#E4E4E7] active:scale-[0.97] disabled:opacity-40"
           >
             {confirmLabel}
           </button>
