@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRight, Search, X } from 'lucide-react';
+import { ArrowRight, Pin, Search, X } from 'lucide-react';
 import type { DisciplineMeta, DisciplineSection } from '../types/exam';
 
 import { formatDisciplineStats, getDisciplineDefaultSection } from '../data/disciplines';
 import { useModalHistoryBack } from '../hooks/useModalHistoryBack';
+import { usePinnedDisciplines } from '../hooks/usePinnedDisciplines';
 import { useSwipeSheet } from '../hooks/useSwipeSheet';
+import { sortDisciplinesWithPins } from '../utils/pinnedDisciplines';
 
 interface DisciplinesMenuProps {
   isOpen: boolean;
@@ -60,9 +62,15 @@ export const DisciplinesMenu: React.FC<DisciplinesMenuProps> = ({
     enabled: isOpen && !isDesktop,
   });
 
+  const { pinnedIds, isPinned } = usePinnedDisciplines();
+
   const activeDisciplines = useMemo(
-    () => disciplines.filter((d) => d.status === 'active'),
-    [disciplines],
+    () =>
+      sortDisciplinesWithPins(
+        disciplines.filter((d) => d.status === 'active'),
+        pinnedIds,
+      ),
+    [disciplines, pinnedIds],
   );
   const showFilter = activeDisciplines.length > 3;
 
@@ -166,6 +174,7 @@ export const DisciplinesMenu: React.FC<DisciplinesMenuProps> = ({
           <ul className="space-y-1">
             {filteredDisciplines.map((disc) => {
               const isCurrent = activeDisciplineId === disc.id;
+              const pinned = isPinned(disc.id);
               const statsLabel = formatDisciplineStats(disc.stats);
               return (
                 <li key={disc.id}>
@@ -192,6 +201,12 @@ export const DisciplinesMenu: React.FC<DisciplinesMenuProps> = ({
                         <span className="font-mono text-[11px] font-medium text-[#FAFAFA]">
                           {disc.code}
                         </span>
+                        {pinned && (
+                          <Pin
+                            className="h-3 w-3 rotate-45 text-[#A1A1AA]"
+                            aria-label="Закреплена"
+                          />
+                        )}
                         {disc.teacher && (
                           <span className="text-[11px] text-[#71717A]">
                             {disc.teacher}

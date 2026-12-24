@@ -178,6 +178,43 @@ export function groupTopicsByCategory(
   return groups;
 }
 
+export function extractTopicSections(
+  topics: ExamTopic[],
+  orderedSections?: string[],
+): string[] {
+  const present = new Set<string>();
+  const encounterOrder: string[] = [];
+  for (const topic of topics) {
+    const section = typeof topic.section === 'string' ? topic.section.trim() : '';
+    if (section && !present.has(section)) {
+      present.add(section);
+      encounterOrder.push(section);
+    }
+  }
+  if (present.size === 0) {
+    return [];
+  }
+
+  const result: string[] = [];
+  const added = new Set<string>();
+  if (Array.isArray(orderedSections)) {
+    for (const raw of orderedSections) {
+      const section = typeof raw === 'string' ? raw.trim() : '';
+      if (section && present.has(section) && !added.has(section)) {
+        result.push(section);
+        added.add(section);
+      }
+    }
+  }
+  for (const section of encounterOrder) {
+    if (!added.has(section)) {
+      result.push(section);
+      added.add(section);
+    }
+  }
+  return result;
+}
+
 export function buildTopicToQuestionsMap(questions: ExamQuestion[]): Map<string, ExamQuestion[]> {
   const map = new Map<string, ExamQuestion[]>();
   for (const question of questions) {

@@ -11,4 +11,7 @@ public/apple-touch-icon.png
 
 # Large curriculum datasets (> 1.7 MB total).
 # Inspect schema via src/types/exam.ts; open these only when explicitly editing course content.
-src/data/disciplines/*.json
+src/data/disciplines/**/*.json
+
+# Local Studio editor backup snapshots
+.studio-backups/

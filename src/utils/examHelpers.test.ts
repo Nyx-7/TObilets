@@ -8,6 +8,7 @@ import {
   cleanTopicSubtitle,
   computeCompletionPercent,
   countQuestionStatuses,
+  extractTopicSections,
   extractTopicToc,
   filterQuestions,
   filterTopics,
@@ -232,4 +233,30 @@ test('matchesTopicType matches independent (СР) tags cleanly', () => {
   assert.equal(matchesTopicType(srTopic, 'independent'), true);
   assert.equal(matchesTopicType(fullWordTopic, 'independent'), true);
   assert.equal(matchesTopicType(sampleTopics[0], 'independent'), false);
+});
+
+test('extractTopicSections returns unique sections honoring orderedSections', () => {
+  assert.deepEqual(extractTopicSections(sampleTopics), []);
+
+  const singleSectionTopics: ExamTopic[] = [
+    { ...sampleTopics[0], section: '  Механика ' },
+    { ...sampleTopics[1], section: 'Механика' },
+  ];
+  assert.deepEqual(extractTopicSections(singleSectionTopics), ['Механика']);
+
+  const multiTopics: ExamTopic[] = [
+    { ...sampleTopics[0], section: 'Оптика' },
+    { ...sampleTopics[1], section: 'Механика' },
+    { ...sampleTopics[2], section: 'Термодинамика' },
+    { ...sampleTopics[0], id: 't99', section: '  ' },
+  ];
+  assert.deepEqual(extractTopicSections(multiTopics), [
+    'Оптика',
+    'Механика',
+    'Термодинамика',
+  ]);
+  assert.deepEqual(
+    extractTopicSections(multiTopics, ['Электричество', 'Термодинамика', 'Механика']),
+    ['Термодинамика', 'Механика', 'Оптика'],
+  );
 });

@@ -36,6 +36,7 @@ export interface ExamTopic {
   tags: string[];
   isPriority: boolean;
   kind?: TopicKind;
+  section?: string;
   blocks: ContentBlock[];
 }
 
@@ -65,6 +66,7 @@ export interface ExamData {
     priorityTopicIds: string[];
   };
   categories: string[];
+  sections?: string[];
   questions: ExamQuestion[];
   topics: ExamTopic[];
   flashcards?: Flashcard[];

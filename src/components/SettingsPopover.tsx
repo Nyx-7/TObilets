@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronRight, Cloud, CloudOff, Download, Info, Maximize2, Sparkles, Wifi, WifiOff, X } from 'lucide-react';
+import { ChevronRight, Cloud, CloudOff, Download, Info, Maximize2, Sparkles, Wifi, WifiOff, Wrench, X } from 'lucide-react';
 import type { SyncState } from '../types/exam';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 import { useModalHistoryBack } from '../hooks/useModalHistoryBack';
@@ -343,6 +343,22 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
           </span>
         </span>
       </div>
+
+      {import.meta.env.DEV && (
+        <div className="p-2">
+          <a
+            href="/studio"
+            onClick={onClose}
+            className="group flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs font-medium text-[#D4D4D8] transition-colors hover:bg-white/[0.06] hover:text-[#FAFAFA]"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Wrench className="h-3.5 w-3.5 text-[#A1A1AA] group-hover:text-[#FAFAFA]" aria-hidden="true" />
+              <span>Открыть Студию (/studio)</span>
+            </span>
+            <ChevronRight className="h-3.5 w-3.5 text-[#71717A] group-hover:text-[#FAFAFA]" aria-hidden="true" />
+          </a>
+        </div>
+      )}
     </div>
   );
 

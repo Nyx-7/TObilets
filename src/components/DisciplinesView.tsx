@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, ChevronRight, Search, X } from 'lucide-react';
+import { ArrowRight, ChevronRight, Pin, Search, X } from 'lucide-react';
 import type { DisciplineMeta, DisciplineSection } from '../types/exam';
 import {
   formatDisciplineStats,
@@ -7,6 +7,8 @@ import {
   getDisciplineDefaultSection,
 } from '../data/disciplines';
 import { APP_NAME } from '../config/brand';
+import { usePinnedDisciplines } from '../hooks/usePinnedDisciplines';
+import { sortDisciplinesWithPins } from '../utils/pinnedDisciplines';
 import { normalizeForSearch } from '../utils/search';
 import { OpenBookIcon } from './AnimatedIcons';
 import { Footer } from './Footer';
@@ -35,6 +37,7 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({
 }) => {
   const [query, setQuery] = useState<string>('');
   const [selectedDirection, setSelectedDirection] = useState<string>('all');
+  const { pinnedIds, isPinned, togglePin } = usePinnedDisciplines();
 
   const activeDisciplines = useMemo(
     () => disciplines.filter((item) => item.status === 'active'),
@@ -46,7 +49,7 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({
 
   const filtered = useMemo(() => {
     const q = normalizeForSearch(query.trim());
-    return activeDisciplines.filter((item) => {
+    const matches = activeDisciplines.filter((item) => {
       if (selectedDirection !== 'all' && item.direction !== selectedDirection) {
         return false;
       }
@@ -60,7 +63,8 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({
         (item.teacher ? normalizeForSearch(item.teacher).includes(q) : false)
       );
     });
-  }, [activeDisciplines, query, selectedDirection]);
+    return sortDisciplinesWithPins(matches, pinnedIds);
+  }, [activeDisciplines, query, selectedDirection, pinnedIds]);
 
   const isSingleCard = filtered.length === 1;
 
@@ -83,9 +87,16 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({
         {/* Page Header */}
         <div className="mt-5 flex flex-col gap-5 border-b border-white/[0.08] pb-7 md:flex-row md:items-end md:justify-between">
           <div className="min-w-0 max-w-2xl">
-            <h1 className="font-display text-3xl font-semibold tracking-[-0.025em] text-[#FAFAFA] sm:text-4xl">
-              Дисциплины
-            </h1>
+            <div className="flex items-baseline gap-2.5">
+              <h1 className="font-display text-3xl font-semibold tracking-[-0.025em] text-[#FAFAFA] sm:text-4xl">
+                Дисциплины
+              </h1>
+              {activeDisciplines.length > 2 && (
+                <span className="font-mono text-xs text-[#71717A] tabular-nums">
+                  {activeDisciplines.length}
+                </span>
+              )}
+            </div>
             <p className="mt-2.5 text-sm leading-relaxed text-[#A1A1AA] sm:text-base">
               Выберите дисциплину для изучения конспектов, практических и лабораторных работ, билетов и
               дополнительных вопросов.
@@ -122,12 +133,12 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({
           <div
             role="group"
             aria-label="Фильтр по направлениям"
-            className="mt-5 flex flex-wrap items-center gap-2"
+            className="no-scrollbar mt-5 flex items-center gap-2 overflow-x-auto whitespace-nowrap pb-1 sm:flex-wrap"
           >
             <button
               type="button"
               onClick={() => setSelectedDirection('all')}
-              className={`inline-flex h-8 items-center rounded-lg border px-3 text-xs font-medium transition-colors ${
+              className={`inline-flex h-8 shrink-0 items-center rounded-lg border px-3 text-xs font-medium whitespace-nowrap transition-colors ${
                 selectedDirection === 'all'
                   ? 'border-white/[0.24] bg-[#FAFAFA] text-[#09090B]'
                   : 'border-white/[0.10] bg-white/[0.03] text-[#A1A1AA] hover:border-white/[0.20] hover:text-[#FAFAFA]'
@@ -140,7 +151,7 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({
                 key={dir}
                 type="button"
                 onClick={() => setSelectedDirection(dir)}
-                className={`inline-flex h-8 items-center rounded-lg border px-3 text-xs font-medium transition-colors ${
+                className={`inline-flex h-8 shrink-0 items-center rounded-lg border px-3 text-xs font-medium whitespace-nowrap transition-colors ${
                   selectedDirection === dir
                     ? 'border-white/[0.24] bg-[#FAFAFA] text-[#09090B]'
                     : 'border-white/[0.10] bg-white/[0.03] text-[#A1A1AA] hover:border-white/[0.20] hover:text-[#FAFAFA]'
@@ -183,59 +194,77 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({
             >
               {filtered.map((disc) => {
                 const statsLabel = formatDisciplineStats(disc.stats);
+                const pinned = isPinned(disc.id);
                 return (
-                  <button
-                    key={disc.id}
-                    type="button"
-                    onClick={() => onOpenDiscipline(disc.id, getDisciplineDefaultSection(disc))}
-                    className="spotlight-card obs-surface obs-surface-interactive group flex w-full flex-col rounded-2xl p-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.99] sm:p-6"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.12] bg-white/[0.05] px-2.5 py-1 font-mono text-[11px] font-medium text-[#FAFAFA]">
-                        <OpenBookIcon
-                          className="h-3 w-3 shrink-0 text-[#A1A1AA] transition-colors duration-300 group-hover:text-[#FAFAFA]"
-                          aria-hidden={true}
-                        />
-                        <span>{disc.code}</span>
-                      </span>
-                      <span className="text-[11px] text-[#71717A]">{disc.direction}</span>
-                    </div>
+                  <article key={disc.id} className="relative h-full">
+                    <button
+                      type="button"
+                      onClick={() => onOpenDiscipline(disc.id, getDisciplineDefaultSection(disc))}
+                      className="spotlight-card obs-surface obs-surface-interactive group flex h-full w-full flex-col rounded-2xl p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.99] sm:p-5"
+                    >
+                      <div className="flex items-center justify-between gap-2 pr-10">
+                        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-white/[0.12] bg-white/[0.05] px-2.5 py-1 font-mono text-[11px] font-medium text-[#FAFAFA]">
+                          <OpenBookIcon
+                            className="h-3 w-3 shrink-0 text-[#A1A1AA] transition-colors duration-300 group-hover:text-[#FAFAFA]"
+                            aria-hidden={true}
+                          />
+                          <span>{disc.code}</span>
+                        </span>
+                        <span className="truncate text-[11px] text-[#71717A]">{disc.direction}</span>
+                      </div>
 
-                    <h2 className="font-display mt-4 text-lg leading-snug font-semibold text-[#FAFAFA] sm:text-xl">
-                      {disc.title}
-                    </h2>
+                      <h2 className="font-display mt-3.5 text-lg leading-snug font-semibold text-[#FAFAFA] sm:text-xl">
+                        {disc.title}
+                      </h2>
 
-                    <p className="mt-2.5 text-sm leading-relaxed text-[#A1A1AA]">
-                      {disc.description}
-                    </p>
+                      <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-[#A1A1AA]">
+                        {disc.description}
+                      </p>
 
-                    <div className="mt-5 flex flex-col gap-3 border-t border-white/[0.07] pt-4">
-                      {(disc.teacher || statsLabel) && (
-                        <div className="flex flex-col gap-1">
+                      <div className="mt-auto flex items-end justify-between gap-3 border-t border-white/[0.07] pt-4">
+                        <div className="min-w-0 flex-1 space-y-0.5">
                           {disc.teacher && (
-                            <span className="text-xs text-[#71717A]">
-                              Преподаватель: <span className="text-[#D4D4D8]">{disc.teacher}</span>
-                            </span>
+                            <p className="truncate text-xs text-[#71717A]">
+                              <span className="text-[#D4D4D8]">{disc.teacher}</span>
+                            </p>
                           )}
                           {statsLabel && (
-                            <span className="font-mono text-[11px] text-[#A1A1AA] tabular-nums">
+                            <p className="truncate font-mono text-[11px] text-[#A1A1AA] tabular-nums">
                               {statsLabel}
-                            </span>
+                            </p>
                           )}
                         </div>
-                      )}
 
-                      <div className="flex items-center justify-end">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#FAFAFA]">
+                        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[#FAFAFA]">
                           <span>Открыть</span>
                           <ArrowRight
-                            className="h-3.5 w-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1"
+                            className="h-3.5 w-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0.5"
                             aria-hidden="true"
                           />
                         </span>
                       </div>
-                    </div>
-                  </button>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => togglePin(disc.id)}
+                      aria-pressed={pinned}
+                      aria-label={pinned ? `Открепить ${disc.shortTitle}` : `Закрепить ${disc.shortTitle}`}
+                      title={pinned ? 'Открепить дисциплину' : 'Закрепить дисциплину'}
+                      className={`absolute top-4 right-4 z-10 inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
+                        pinned
+                          ? 'border-white/[0.18] bg-white/[0.10] text-[#FAFAFA]'
+                          : 'border-transparent bg-transparent text-[#52525B] hover:border-white/[0.10] hover:bg-white/[0.06] hover:text-[#D4D4D8]'
+                      }`}
+                    >
+                      <Pin
+                        className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                          pinned ? 'rotate-45 fill-white/25' : ''
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </article>
                 );
               })}
             </div>

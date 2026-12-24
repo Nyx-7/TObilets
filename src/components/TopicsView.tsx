@@ -25,6 +25,7 @@ import {
   buildTopicToQuestionsMap,
   classifyTopicTag,
   cleanTopicSubtitle,
+  extractTopicSections,
   extractTopicToc,
   filterTopics,
   formatQuestionNumber,
@@ -207,6 +208,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
 
   const isDesktop = useIsDesktop();
   const [typeFilter, setTypeFilter] = useState<TopicTypeFilter>('all');
+  const [selectedSection, setSelectedSection] = useState<string>('all');
   const [localQuery, setLocalQuery] = useState<string>('');
   const [mobileTocOpen, setMobileTocOpen] = useState<boolean>(false);
   const [readProgress, setReadProgress] = useState<number>(0);
@@ -220,10 +222,11 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
   const [, setExpandedVersion] = useState<number>(0);
   const expandedCats = expandedCatsCache.get(scrollKey) ?? {};
 
-  // Reset mode on discipline switch
+  // Reset mode and filters on discipline switch
   useEffect(() => {
     setLocalQuery('');
     setTypeFilter('all');
+    setSelectedSection('all');
     const target = selectedTopicId ? data.topics.find((t) => t.id === selectedTopicId) : null;
     const targetMode = target ? getTheoryModeForKind(target.kind) : null;
     if (targetMode) {
@@ -234,15 +237,22 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [disciplineId]);
 
-  // If external navigation selects a topic of a different kind, follow its mode
+  // If external navigation selects a topic of a different kind or hidden section, follow it
   useEffect(() => {
-    if (!hasKindModes || !selectedTopicId) return;
+    if (!selectedTopicId) return;
     const matched = data.topics.find((t) => t.id === selectedTopicId);
-    const matchedMode = matched ? getTheoryModeForKind(matched.kind) : null;
-    if (matchedMode && matchedMode !== activeMode) {
-      setActiveMode(matchedMode);
+    if (!matched) return;
+    if (hasKindModes) {
+      const matchedMode = getTheoryModeForKind(matched.kind);
+      if (matchedMode && matchedMode !== activeMode) {
+        setActiveMode(matchedMode);
+        setSelectedSection('all');
+      }
     }
-  }, [hasKindModes, selectedTopicId, data.topics, activeMode]);
+    if (selectedSection !== 'all' && matched.section?.trim() !== selectedSection) {
+      setSelectedSection('all');
+    }
+  }, [hasKindModes, selectedTopicId, data.topics, activeMode, selectedSection]);
 
   useEffect(() => {
     onRegisterScrollRef?.(readerPaneRef);
@@ -302,19 +312,28 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
     return out;
   }, [hasIndependentTopics]);
 
+  const availableSections = useMemo(
+    () => (activeMode === 'practicum' ? [] : extractTopicSections(modeTopics, data.sections)),
+    [activeMode, modeTopics, data.sections],
+  );
+
   const filteredTopics = useMemo(() => {
     const base = hasKindModes
       ? modeTopics
       : filterTopics(modeTopics, { category: 'all', typeFilter });
+    const bySection =
+      selectedSection !== 'all' && availableSections.length > 1
+        ? base.filter((t) => t.section?.trim() === selectedSection)
+        : base;
     const q = localQuery.trim().toLowerCase();
-    if (!q) return base;
-    return base.filter(
+    if (!q) return bySection;
+    return bySection.filter(
       (t) =>
         t.title.toLowerCase().includes(q) ||
         t.subtitle.toLowerCase().includes(q) ||
         t.tags.some((tag) => tag.toLowerCase().includes(q)),
     );
-  }, [hasKindModes, modeTopics, typeFilter, localQuery]);
+  }, [hasKindModes, modeTopics, typeFilter, selectedSection, availableSections.length, localQuery]);
 
   const groupedTopics = useMemo(
     () =>
@@ -585,6 +604,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
       saveListScroll(scrollKey, window.scrollY);
     }
     setActiveMode(nextMode);
+    setSelectedSection('all');
     setLocalQuery('');
     const nextTopics = data.topics.filter((t) => getTheoryModeForKind(t.kind) === nextMode);
     const nextGrouped =
@@ -605,12 +625,16 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
 
   const resetFilters = () => {
     setTypeFilter('all');
+    setSelectedSection('all');
     setLocalQuery('');
   };
 
   const currentModeMeta =
     MODE_META.find((m) => m.id === activeMode) ?? MODE_META[0];
-  const hasFilters = (!hasKindModes && typeFilter !== 'all') || localQuery.trim().length > 0;
+  const hasFilters =
+    (!hasKindModes && typeFilter !== 'all') ||
+    selectedSection !== 'all' ||
+    localQuery.trim().length > 0;
   const backlinks = activeTopic ? backlinksMap.get(activeTopic.id) ?? [] : [];
   const activeSeqNum = activeTopic ? sequentialNumbers.get(activeTopic.id) ?? activeTopic.order : 1;
   const cleanedSubtitle = activeTopic ? cleanTopicSubtitle(activeTopic.subtitle) : '';
@@ -731,6 +755,46 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
               </button>
             )}
           </div>
+
+          {/* Optional top-level sections strip (auto-hidden when discipline has <= 1 section) */}
+          {availableSections.length > 1 && (
+            <div
+              role="group"
+              aria-label="Разделы дисциплины"
+              className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5"
+            >
+              <button
+                type="button"
+                onClick={() => setSelectedSection('all')}
+                aria-pressed={selectedSection === 'all'}
+                className={`h-7 shrink-0 rounded-md border px-2.5 text-[11px] font-medium whitespace-nowrap transition-colors ${
+                  selectedSection === 'all'
+                    ? 'border-white/[0.22] bg-white/[0.12] text-[#FAFAFA]'
+                    : 'border-white/[0.08] bg-white/[0.025] text-[#A1A1AA] hover:border-white/[0.16] hover:text-[#FAFAFA]'
+                }`}
+              >
+                Все
+              </button>
+              {availableSections.map((section) => {
+                const isActive = selectedSection === section;
+                return (
+                  <button
+                    key={section}
+                    type="button"
+                    onClick={() => setSelectedSection(section)}
+                    aria-pressed={isActive}
+                    className={`h-7 shrink-0 rounded-md border px-2.5 text-[11px] font-medium whitespace-nowrap transition-colors ${
+                      isActive
+                        ? 'border-white/[0.22] bg-white/[0.12] text-[#FAFAFA]'
+                        : 'border-white/[0.08] bg-white/[0.025] text-[#A1A1AA] hover:border-white/[0.16] hover:text-[#FAFAFA]'
+                    }`}
+                  >
+                    {section}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {/* Fallback filter chips only when dataset has no explicit topic.kind */}
           {!hasKindModes && (
@@ -1058,7 +1122,11 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                   <span aria-hidden="true" className="text-white/20">
                     /
                   </span>
-                  <span className="text-[#A1A1AA]">{activeTopic.category}</span>
+                  <span className="text-[#A1A1AA]">
+                    {activeTopic.section?.trim()
+                      ? `${activeTopic.section.trim()} · ${activeTopic.category}`
+                      : activeTopic.category}
+                  </span>
                   {activeTopic.isPriority && (
                     <Star
                       className="h-3.5 w-3.5 fill-[#EAB308] text-[#EAB308]"

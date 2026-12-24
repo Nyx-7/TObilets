@@ -73,7 +73,40 @@ if (typeof window !== 'undefined' && 'scrollRestoration' in window.history) {
   window.history.scrollRestoration = 'manual';
 }
 
+const StudioApp = import.meta.env.DEV
+  ? React.lazy(() => import('./studio/StudioApp'))
+  : null;
+
 export default function App() {
+  const isStudioRoute =
+    import.meta.env.DEV &&
+    StudioApp !== null &&
+    typeof window !== 'undefined' &&
+    window.location.pathname.startsWith('/studio');
+
+  if (isStudioRoute && StudioApp) {
+    return (
+      <>
+        <SpaceBackground animationEnabled={true} impulseKey="studio" isHome={false} />
+        <div className="relative z-10 min-h-dvh bg-transparent">
+          <React.Suspense
+            fallback={
+              <div className="flex min-h-dvh items-center justify-center p-6">
+                <div className="h-9 w-9 animate-spin rounded-full border-2 border-white/15 border-t-[#FAFAFA]" />
+              </div>
+            }
+          >
+            <StudioApp />
+          </React.Suspense>
+        </div>
+      </>
+    );
+  }
+
+  return <MainApp />;
+}
+
+function MainApp() {
   const [route, setRoute] = useState<AppRoute>(() =>
     typeof window !== 'undefined'
       ? parseRoute(window.location.pathname)

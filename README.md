@@ -4,8 +4,8 @@
 
 ## Ключевые возможности
 
-- **Drop-in дисциплины:** автоматический подхват JSON-файлов из `src/data/disciplines/*.json` без правки кода и ленивая загрузка чанков.
-- **Теория:** режимы `Темы`, `Лекции`, `Практикум` (единый раздел с аккордеонами «Практические работы» и «Лабораторные работы»), свёрнутые по умолчанию категории, фильтры, содержание и обратные ссылки на билеты.
+- **Drop-in дисциплины:** автоматический подхват как папок `src/data/disciplines/<id>/` (через `virtual:discipline-data/<id>` в 1 ленивый чанк на дисциплину), так и одиночных файлов `*.json`, плюс закрепление дисциплин (`usePinnedDisciplines`) в каталоге и меню шапки.
+- **Теория:** режимы `Темы`, `Лекции`, `Практикум` (единый раздел с аккордеонами «Практические работы» и «Лабораторные работы»), необязательные верхнеуровневые разделы `sections`/`section` для крупных дисциплин (автоматически скрываются при <= 1 разделе), свёрнутые по умолчанию категории, фильтры, содержание и обратные ссылки на билеты.
 - **Формулы и схемы:** ленивый KaTeX (отдельный чанк, полная офлайн-работа, `trust: false`) для блочных формул и встроенного `$...$`, схемы из `/images/` с тёмной адаптацией чертежей и полноэкранным просмотрщиком `ImageLightbox` (pinch-to-zoom, двойной тап, свайп вниз).
 - **Билеты и самопроверка:** 3-статусный прогресс (`Не учил` / `Повторить` / `Знаю`), подвкладки `Доп. вопросы` (с шпаргалкой) и `Карточки` (`FlashcardsTrainer`), случайный билет (`RandomQuizModal`).
 - **Глобальный поиск (`Ctrl+K` / `Cmd+K`):** работает и на русской раскладке, ищет по темам, терминам и номерам билетов с учётом `ё/е`.
@@ -42,16 +42,18 @@
 │   │   ├── flashcards.ts        # Карточки для повторения
 │   │   └── disciplines/
 │   │       ├── index.ts         # Реестр дисциплин поверх virtual:disciplines-manifest
-│   │       ├── mdk-01-01.json   # База МДК 01.01
-│   │       └── op-09-ohrana-truda.json # База ОП.9 Охрана труда
+│   │       ├── mdk-01-01/       # Модульная база МДК 01.01 (meta, themes, lectures, practicum, cheatsheets, tickets)
+│   │       └── op-09-ohrana-truda.json # База ОП.9 Охрана труда (одиночный JSON)
 │   ├── hooks/
 │   │   ├── useExamProgress.ts       # Прогресс, автосохранение и облачная синхронизация
 │   │   ├── useInteractiveSwipeBack.ts # Интерактивный свайп назад на мобильных
 │   │   ├── useModalHistoryBack.ts   # Закрытие модалок через History API Back
+│   │   ├── usePinnedDisciplines.ts  # Закрепление дисциплин в localStorage с синхронизацией вкладок
 │   │   ├── usePwaInstall.ts         # Установка PWA и определение iOS/mobile
 │   │   └── useSwipeSheet.ts         # Drag-to-dismiss для мобильных шторок
 │   ├── utils/
-│   │   ├── examHelpers.ts       # Фильтры, группировка, оглавление, обратные ссылки
+│   │   ├── examHelpers.ts       # Фильтры, разделы (extractTopicSections), группировка, оглавление
+│   │   ├── pinnedDisciplines.ts # Валидация, переключение и сортировка закреплённых дисциплин
 │   │   ├── pow.ts               # Клиентский Proof-of-Work для создания Sync ID
 │   │   ├── progressCodec.ts     # Компактное кодирование/декодирование прогресса
 │   │   ├── recentHistory.ts     # История недавних материалов и поисков
@@ -81,7 +83,7 @@
 
 ## Архитектура в 5 пунктах
 
-1. **Автоподхват дисциплин:** Vite-плагин `studium-disciplines-manifest` в `vite.config.ts` сканирует `src/data/disciplines/*.json` и формирует `virtual:disciplines-manifest` для ленивой загрузки каждой дисциплины отдельным чанком.
+1. **Автоподхват дисциплин:** Vite-плагин `studium-disciplines-manifest` в `vite.config.ts` сканирует как папки `src/data/disciplines/<id>/` (виртуальный модуль `virtual:discipline-data/<id>` -> ровно 1 ленивый чанк на дисциплину), так и одиночные `*.json`, формируя `virtual:disciplines-manifest`.
 2. **Маршрутизация и скролл:** клиентский History API роутер (`/`, `/disciplines`, `/d/:id/topics/:itemId?`, `/d/:id/tickets/:itemId?`), `history.scrollRestoration = 'manual'`, модульная память скролла `src/utils/scrollMemory.ts` и закрытие модалок через `useModalHistoryBack.ts`.
 3. **Локальное хранение и синхронизация v2:** прогресс сохраняется на устройстве автоматически; при подключённом Sync ID объединяется с облаком через `api/sync.ts` (проверка схемы, rate-limit, PoW + Turnstile при создании ключа).
 4. **Офлайн PWA:** `public/sw.js` кэширует статику и ленивые чанки дисциплин на основе precache-манифеста, автоматически подставляемого при сборке в `vite.config.ts`, а `src/utils/swUpdater.ts` безопасно обновляет версию.
@@ -101,7 +103,7 @@ npm run lint                                 # tsc --noEmit
 npx tsc -p api/tsconfig.json --noEmit        # проверка API
 npm run build                                # сборка production-бандла в dist/
 node --check dist/sw.js                      # синтаксис собранного Service Worker
-npx tsx --test src/utils/*.test.ts           # unit-тесты
+npx tsx --test src/utils/*.test.ts src/studio/*.test.ts  # unit-тесты
 ```
 
 Локальный предпросмотр собранного приложения:
@@ -111,6 +113,15 @@ npm run preview
 # или на порту 3000:
 npm run start
 ```
+
+## Локальный конструктор `/studio` (только dev)
+
+В режиме разработки (`npm run dev`) доступен визуальный редактор материалов `http://localhost:3000/studio` (также тихая ссылка в настройках):
+
+- **Изоляция production:** маршрут подключён строго под `import.meta.env.DEV`, а dev-API плагин `vite/studioPlugin.ts` (`/__studio_api/*`) работает только с `apply: 'serve'`. В production-сборку `dist/` попадает 0 байт кода конструктора и API.
+- **Подключение телефона по QR/Wi-Fi:** на localhost Студия открывается напрямую; для телефона в той же сети dev-сервер генерирует одноразовый 32-байтный токен в памяти, обмениваемый на `HttpOnly; SameSite=Strict` cookie (`timingSafeEqual` + CSRF-заголовок `X-Studio-Request: 1`).
+- **Контент и бэкапы:** блочный редактор (H1, H2, абзацы, списки, таблицы, формулы KaTeX, картинки с автосжатием в WebP), быстрый импорт из Markdown/JSON, Undo/Redo, черновики в `localStorage`, автобэкапы в `.studio-backups/` (40 снимков) и мягкий архив `_archive/`.
+- **Безопасная синхронизация с GitHub:** если есть `.git`, Студия проверяет обновления через `git fetch`, подтягивает их через `git pull --rebase --autostash` (с автоматическим `git rebase --abort` при конфликте) и коммитит только `src/data/disciplines` и `public/images` без `--force`.
 
 ## Переменные окружения
 
