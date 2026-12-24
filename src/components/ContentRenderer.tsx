@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ImageOff, Maximize2, Minus, Plus, X } from 'lucide-react';
 import type { ContentBlock, FontSizeOption } from '../types/exam';
@@ -136,9 +136,20 @@ interface ContentImageBlockProps {
 }
 
 const ContentImageBlock: React.FC<ContentImageBlockProps> = ({ block, onOpen }) => {
+  const imgRef = useRef<HTMLImageElement | null>(null);
   const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
   const safe = isSafeImageSrc(block.src);
   const widthClass = IMAGE_MAX_WIDTH_CLASS[block.maxWidth ?? 'lg'];
+
+  useEffect(() => {
+    if (!safe) return;
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      setStatus('loaded');
+    } else {
+      setStatus('loading');
+    }
+  }, [block.src, safe]);
 
   if (!safe) {
     return (
@@ -176,7 +187,7 @@ const ContentImageBlock: React.FC<ContentImageBlockProps> = ({ block, onOpen }) 
         {status === 'loading' && (
           <div
             aria-hidden="true"
-            className="h-48 w-full animate-pulse bg-[#0B0B10] sm:h-60"
+            className="pointer-events-none absolute inset-0 z-10 animate-pulse bg-[#0B0B10]"
           />
         )}
 
@@ -197,20 +208,21 @@ const ContentImageBlock: React.FC<ContentImageBlockProps> = ({ block, onOpen }) 
             type="button"
             onClick={handleOpen}
             aria-label={`Открыть изображение на весь экран: ${block.caption || block.alt}`}
-            className={`block w-full cursor-zoom-in p-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/40 sm:p-3 ${
-              status === 'loading' ? 'sr-only' : ''
+            className={`relative block w-full cursor-zoom-in p-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/40 sm:p-3 ${
+              status === 'loading' ? 'min-h-48 sm:min-h-60' : ''
             }`}
           >
             <img
+              ref={imgRef}
               src={block.src}
               alt={block.alt}
               loading="lazy"
               decoding="async"
               onLoad={() => setStatus('loaded')}
               onError={() => setStatus('error')}
-              className={`mx-auto block h-auto max-h-[540px] w-full object-contain transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.01] ${
-                block.invertOnDark ? 'diagram-invert-dark' : 'rounded-lg'
-              }`}
+              className={`mx-auto block h-auto max-h-[540px] w-full object-contain transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.01] ${
+                status === 'loaded' ? 'opacity-100' : 'opacity-0'
+              } ${block.invertOnDark ? 'diagram-invert-dark' : 'rounded-lg'}`}
             />
             {status === 'loaded' && (
               <span
@@ -396,6 +408,11 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
               tex={block.tex}
               displayMode={true}
               caption={block.caption}
+              captionNode={
+                block.caption ? (
+                  <RichText text={block.caption} query={highlightQuery} />
+                ) : undefined
+              }
             />
           );
         }

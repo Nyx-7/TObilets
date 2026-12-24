@@ -357,7 +357,7 @@ export const Header: React.FC<HeaderProps> = ({
   }
 
   return (
-    <header className="sticky top-0 z-40 h-[52px] w-full border-b border-white/[0.08] bg-[#07070A]/45 backdrop-blur-md md:h-[56px]">
+    <header className="sticky top-0 z-40 h-[52px] w-full border-b border-white/[0.08] bg-[#07070A]/82 backdrop-blur-xl md:h-[56px]">
       <div className="flex h-full w-full items-center justify-between gap-2 px-3 sm:px-5 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-4 lg:px-6 xl:px-8">
         {/* Left: STUDIUM | Disciplines · Code */}
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">

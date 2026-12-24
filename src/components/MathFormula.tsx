@@ -1,57 +1,67 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { getLoadedKatex, loadKatex } from '../utils/katexLoader';
 
 interface MathFormulaProps {
   tex: string;
   displayMode?: boolean;
   caption?: string;
+  captionNode?: React.ReactNode;
   className?: string;
+}
+
+type KatexModule = typeof import('katex')['default'];
+
+function renderSafe(
+  katex: KatexModule,
+  tex: string,
+  displayMode: boolean,
+): string | null {
+  try {
+    return katex.renderToString(tex, {
+      displayMode,
+      throwOnError: false,
+      strict: 'ignore',
+      trust: false,
+      output: 'html',
+    });
+  } catch {
+    return null;
+  }
 }
 
 export const MathFormula: React.FC<MathFormulaProps> = ({
   tex,
   displayMode = false,
   caption,
+  captionNode,
   className = '',
 }) => {
-  const containerRef = useRef<HTMLSpanElement | null>(null);
-  const [ready, setReady] = useState<boolean>(() => Boolean(getLoadedKatex()));
-  const [loadFailed, setLoadFailed] = useState<boolean>(false);
+  const [html, setHtml] = useState<string | null>(() => {
+    const cached = getLoadedKatex();
+    return cached ? renderSafe(cached, tex, displayMode) : null;
+  });
 
   useEffect(() => {
     let cancelled = false;
-    const render = (katex: typeof import('katex')['default']) => {
-      const el = containerRef.current;
-      if (!el || cancelled) return;
-      try {
-        katex.render(tex, el, {
-          displayMode,
-          throwOnError: false,
-          strict: 'ignore',
-          trust: false,
-          output: 'html',
-        });
-        setReady(true);
-        setLoadFailed(false);
-      } catch {
-        setLoadFailed(true);
-      }
-    };
-
     const cached = getLoadedKatex();
     if (cached) {
-      render(cached);
+      setHtml(renderSafe(cached, tex, displayMode));
       return () => {
         cancelled = true;
       };
     }
 
+    setHtml(null);
     loadKatex()
       .then((katex) => {
-        if (!cancelled) render(katex);
+        if (!cancelled) {
+          setHtml(renderSafe(katex, tex, displayMode));
+        }
       })
       .catch(() => {
-        if (!cancelled) setLoadFailed(true);
+        if (!cancelled) {
+          setHtml(null);
+        }
       });
 
     return () => {
@@ -59,36 +69,48 @@ export const MathFormula: React.FC<MathFormulaProps> = ({
     };
   }, [tex, displayMode]);
 
+  const renderedCaption = captionNode ?? caption;
+
   if (displayMode) {
     return (
       <figure
         className={`my-5 w-full max-w-full overflow-hidden rounded-lg border border-white/[0.08] bg-[#0B0B10]/85 ${className}`}
       >
         <div className="space-scroll w-full overflow-x-auto px-4 py-4 text-center text-[#FAFAFA]">
-          <span
-            ref={containerRef}
-            className={`inline-block align-middle ${ready && !loadFailed ? '' : 'font-mono text-xs text-[#A1A1AA]'}`}
-          >
-            {ready && !loadFailed ? null : tex}
-          </span>
+          {html !== null ? (
+            <span
+              className="inline-block align-middle"
+              dangerouslySetInnerHTML={{ __html: html }}
+            />
+          ) : (
+            <span className="inline-block align-middle font-mono text-xs text-[#A1A1AA]">
+              {tex}
+            </span>
+          )}
         </div>
-        {caption && (
+        {renderedCaption && (
           <figcaption className="border-t border-white/[0.06] bg-white/[0.02] px-4 py-2 text-center text-xs leading-relaxed text-[#A1A1AA]">
-            {caption}
+            {renderedCaption}
           </figcaption>
         )}
       </figure>
     );
   }
 
+  if (html !== null) {
+    return (
+      <span
+        className={`studium-inline-math align-baseline text-[#FAFAFA] ${className}`}
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
+    );
+  }
+
   return (
     <span
-      ref={containerRef}
-      className={`studium-inline-math align-baseline ${
-        ready && !loadFailed ? 'text-[#FAFAFA]' : 'font-mono text-[0.9em] text-[#E4E4E7]'
-      } ${className}`}
+      className={`studium-inline-math align-baseline font-mono text-[0.9em] text-[#E4E4E7] ${className}`}
     >
-      {ready && !loadFailed ? null : tex}
+      {tex}
     </span>
   );
 };
