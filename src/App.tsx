@@ -25,6 +25,7 @@ import {
 } from './utils/recentHistory';
 import type { SearchableDisciplineEntry } from './utils/search';
 import { useExamProgress } from './hooks/useExamProgress';
+import { consumeActiveModalHistoryEntry } from './hooks/useModalHistoryBack';
 import { SpaceBackground } from './components/SpaceBackground';
 import { Header } from './components/Header';
 import { Navigation } from './components/Navigation';
@@ -58,11 +59,84 @@ interface DocumentWithViewTransition {
   };
 }
 
+type TransitionType = 'tab' | 'push' | 'pop' | 'none';
+type TransitionClass = 'vt-tab' | 'vt-push-deep' | 'vt-push-soft' | 'vt-pop-deep' | 'vt-pop-soft';
+
+interface NavigateOptions {
+  replace?: boolean;
+  skipTransition?: boolean;
+  fromList?: boolean;
+  preserveFromList?: boolean;
+  transitionType?: TransitionType;
+}
+
+const VT_CLASSES = [
+  'vt-active',
+  'vt-tab',
+  'vt-push-deep',
+  'vt-push-soft',
+  'vt-pop-deep',
+  'vt-pop-soft',
+] as const;
+
 function getRouteDepth(r: AppRoute): number {
   if (r.page === 'home') return 0;
   if (r.page === 'disciplines') return 1;
   if (r.page === 'discipline') return r.itemId ? 3 : 2;
   return 0;
+}
+
+function resolveTransitionClass(
+  prevRoute: AppRoute,
+  nextRoute: AppRoute,
+  explicitType?: TransitionType,
+): TransitionClass | null {
+  if (explicitType === 'none') return null;
+
+  const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 1024;
+  if (isDesktop) {
+    if (
+      prevRoute.page === 'discipline' &&
+      nextRoute.page === 'discipline' &&
+      prevRoute.disciplineId === nextRoute.disciplineId &&
+      prevRoute.section === nextRoute.section
+    ) {
+      return null;
+    }
+    return 'vt-tab';
+  }
+
+  if (explicitType === 'tab') return 'vt-tab';
+
+  if (
+    prevRoute.page === 'discipline' &&
+    nextRoute.page === 'discipline' &&
+    !prevRoute.itemId &&
+    !nextRoute.itemId
+  ) {
+    return 'vt-tab';
+  }
+
+  const prevDepth = getRouteDepth(prevRoute);
+  const nextDepth = getRouteDepth(nextRoute);
+
+  if (prevDepth === 2 && nextDepth === 3) return 'vt-push-deep';
+  if (prevDepth === 3 && nextDepth === 2) return 'vt-pop-deep';
+  if (prevDepth === 3 && nextDepth === 3) {
+    if (
+      prevRoute.disciplineId === nextRoute.disciplineId &&
+      prevRoute.section === nextRoute.section
+    ) {
+      return null;
+    }
+    return 'vt-tab';
+  }
+
+  if (explicitType === 'push') return 'vt-push-soft';
+  if (explicitType === 'pop') return 'vt-pop-soft';
+  if (nextDepth > prevDepth) return 'vt-push-soft';
+  if (nextDepth < prevDepth) return 'vt-pop-soft';
+  return 'vt-tab';
 }
 
 export default function App() {
@@ -395,10 +469,24 @@ export default function App() {
     return () => nav.removeEventListener('navigate', onNavigate);
   }, []);
 
+  // Expose capability flag so CSS suppresses animate-page-in when View Transitions handle motion
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const rootEl = document.documentElement;
+    if ('startViewTransition' in document && bgAnimationEnabled) {
+      rootEl.setAttribute('data-vt-capable', 'true');
+    } else {
+      rootEl.removeAttribute('data-vt-capable');
+    }
+    return () => {
+      rootEl.removeAttribute('data-vt-capable');
+    };
+  }, [bgAnimationEnabled]);
+
   const commitRouteTransition = useCallback(
     (
       nextRoute: AppRoute,
-      options: { skipTransition?: boolean; direction?: 'forward' | 'back' } = {},
+      options: { skipTransition?: boolean; transitionType?: TransitionType } = {},
     ) => {
       const prevRoute = currentRouteRef.current;
       const nextPath = buildRoutePath(nextRoute);
@@ -410,6 +498,7 @@ export default function App() {
       skipNextTransitionRef.current = false;
       hasUAVisualTransitionRef.current = false;
 
+      const vtClass = resolveTransitionClass(prevRoute, nextRoute, options.transitionType);
       const doc =
         typeof document !== 'undefined'
           ? (document as unknown as DocumentWithViewTransition)
@@ -417,23 +506,21 @@ export default function App() {
       const shouldTransition = Boolean(
         doc?.startViewTransition &&
           bgAnimationEnabledRef.current &&
+          vtClass !== null &&
           !options.skipTransition &&
           !skipFromSwipe &&
           !skipFromUA &&
           buildRoutePath(prevRoute) !== nextPath,
       );
 
-      if (!shouldTransition || !doc?.startViewTransition) {
+      if (!shouldTransition || !doc?.startViewTransition || !vtClass) {
         setRoute(nextRoute);
         return;
       }
 
-      const prevDepth = getRouteDepth(prevRoute);
-      const nextDepth = getRouteDepth(nextRoute);
-      const direction = options.direction ?? (nextDepth < prevDepth ? 'back' : 'forward');
       const rootEl = doc.documentElement;
-      rootEl.classList.remove('vt-forward', 'vt-back');
-      rootEl.classList.add(direction === 'back' ? 'vt-back' : 'vt-forward');
+      rootEl.classList.remove(...VT_CLASSES);
+      rootEl.classList.add('vt-active', vtClass);
 
       try {
         const vt = doc.startViewTransition(() => {
@@ -442,10 +529,10 @@ export default function App() {
           });
         });
         void vt.finished.finally(() => {
-          rootEl.classList.remove('vt-forward', 'vt-back');
+          rootEl.classList.remove(...VT_CLASSES);
         });
       } catch {
-        rootEl.classList.remove('vt-forward', 'vt-back');
+        rootEl.classList.remove(...VT_CLASSES);
         setRoute(nextRoute);
       }
     },
@@ -453,21 +540,39 @@ export default function App() {
   );
 
   const navigate = useCallback(
-    (nextRoute: AppRoute, options: { replace?: boolean; skipTransition?: boolean } = {}) => {
+    (nextRoute: AppRoute, options: NavigateOptions = {}) => {
       const nextPath = buildRoutePath(nextRoute);
       const prevPath = currentPathRef.current;
       const pathChanged = typeof window !== 'undefined' && window.location.pathname !== nextPath;
 
-      if (typeof window !== 'undefined' && pathChanged) {
-        if (options.replace) {
-          window.history.replaceState({}, '', nextPath);
-        } else {
-          window.history.pushState({}, '', nextPath);
+      const consumedModal = typeof window !== 'undefined' ? consumeActiveModalHistoryEntry() : false;
+      const useReplace = Boolean(options.replace || consumedModal);
+
+      if (typeof window !== 'undefined') {
+        const prevState =
+          window.history.state && typeof window.history.state === 'object'
+            ? (window.history.state as { __fromList?: unknown })
+            : null;
+        const historyState = options.fromList
+          ? { __fromList: true }
+          : options.preserveFromList && prevState?.__fromList === true
+            ? { __fromList: true }
+            : {};
+
+        if (pathChanged) {
+          if (useReplace) {
+            window.history.replaceState(historyState, '', nextPath);
+          } else {
+            window.history.pushState(historyState, '', nextPath);
+          }
+        } else if (consumedModal) {
+          window.history.replaceState(historyState, '', nextPath);
         }
       }
 
       commitRouteTransition(nextRoute, {
-        skipTransition: options.skipTransition || options.replace || prevPath === nextPath,
+        skipTransition: options.skipTransition || prevPath === nextPath,
+        transitionType: options.transitionType,
       });
 
       if (nextRoute.page === 'discipline' && nextRoute.disciplineId) {
@@ -496,11 +601,7 @@ export default function App() {
         return;
       }
       const nextRoute = parseRoute(nextPath);
-      const prevDepth = getRouteDepth(currentRouteRef.current);
-      const nextDepth = getRouteDepth(nextRoute);
-      commitRouteTransition(nextRoute, {
-        direction: nextDepth <= prevDepth ? 'back' : 'forward',
-      });
+      commitRouteTransition(nextRoute);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -731,35 +832,111 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [anyModalOpen, activeTab, searchOpen, toggleFocusMode, openGlobalSearch]);
 
+  const handleReturnToList = useCallback(
+    (section: 'topics' | 'tickets', options?: { fromSwipe?: boolean }) => {
+      if (options?.fromSwipe) {
+        markSkipNextViewTransition();
+      }
+      const state =
+        typeof window !== 'undefined' && window.history.state && typeof window.history.state === 'object'
+          ? (window.history.state as { __fromList?: unknown })
+          : null;
+      if (state?.__fromList === true) {
+        window.history.back();
+        return;
+      }
+      navigate(
+        {
+          page: 'discipline',
+          disciplineId: activeDisciplineId,
+          section,
+          itemId: null,
+        },
+        {
+          replace: true,
+          transitionType: options?.fromSwipe ? 'none' : 'pop',
+          skipTransition: options?.fromSwipe,
+        },
+      );
+    },
+    [activeDisciplineId, markSkipNextViewTransition, navigate],
+  );
+
   const handleTabChange = useCallback(
     (tab: ActiveTab) => {
       setHighlightQuery('');
+      const curr = currentRouteRef.current;
+
       if (tab === 'home') {
-        navigate({ page: 'home', disciplineId: null, section: null, itemId: null });
-      } else if (tab === 'disciplines') {
-        navigate({ page: 'disciplines', disciplineId: null, section: null, itemId: null });
-      } else {
-        if (tab === 'priority') {
-          setTicketsInitialSubTab('priority');
-          navigate({
+        navigate(
+          { page: 'home', disciplineId: null, section: null, itemId: null },
+          { transitionType: 'pop' },
+        );
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+
+      if (tab === 'disciplines') {
+        navigate(
+          { page: 'disciplines', disciplineId: null, section: null, itemId: null },
+          { transitionType: curr.page === 'home' ? 'push' : 'pop' },
+        );
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+
+      if (tab === 'priority') {
+        setTicketsInitialSubTab('priority');
+        const onList = curr.page === 'discipline' && !curr.itemId;
+        navigate(
+          {
             page: 'discipline',
             disciplineId: activeDisciplineId,
             section: 'tickets',
             itemId: null,
-          });
+          },
+          { replace: onList, transitionType: 'tab' },
+        );
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+
+      const section: 'topics' | 'tickets' = tab === 'topics' ? 'topics' : 'tickets';
+      const sameDiscipline = curr.page === 'discipline' && curr.disciplineId === activeDisciplineId;
+
+      if (sameDiscipline && curr.section === section) {
+        if (curr.itemId !== null) {
+          handleReturnToList(section);
         } else {
-          const section: DisciplineSection = tab === 'topics' ? 'topics' : 'tickets';
-          navigate({
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        return;
+      }
+
+      if (sameDiscipline) {
+        navigate(
+          {
             page: 'discipline',
             disciplineId: activeDisciplineId,
             section,
             itemId: null,
-          });
-        }
+          },
+          { replace: curr.itemId === null, transitionType: 'tab' },
+        );
+      } else {
+        navigate(
+          {
+            page: 'discipline',
+            disciplineId: activeDisciplineId,
+            section,
+            itemId: null,
+          },
+          { transitionType: 'push' },
+        );
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [navigate, activeDisciplineId],
+    [navigate, activeDisciplineId, handleReturnToList],
   );
 
   const handleOpenCatalog = useCallback(() => {
@@ -817,7 +994,7 @@ export default function App() {
   );
 
   const handleSelectQuestion = useCallback(
-    (questionId: string | null) => {
+    (questionId: string | null, options?: NavigateOptions) => {
       navigate(
         {
           page: 'discipline',
@@ -825,14 +1002,14 @@ export default function App() {
           section: 'tickets',
           itemId: questionId,
         },
-        { replace: !routeItemIdRef.current && Boolean(questionId) },
+        options ?? { replace: !routeItemIdRef.current && Boolean(questionId) },
       );
     },
     [navigate, activeDisciplineId],
   );
 
   const handleSelectTopic = useCallback(
-    (topicId: string | null) => {
+    (topicId: string | null, options?: NavigateOptions) => {
       navigate(
         {
           page: 'discipline',
@@ -840,7 +1017,7 @@ export default function App() {
           section: 'topics',
           itemId: topicId,
         },
-        { replace: !routeItemIdRef.current && Boolean(topicId) },
+        options ?? { replace: !routeItemIdRef.current && Boolean(topicId) },
       );
     },
     [navigate, activeDisciplineId],
@@ -1092,7 +1269,7 @@ export default function App() {
         onOpenSync={openSyncFromHeader}
       />
 
-      <main className="flex flex-1 flex-col">
+      <main className="vt-layer-content flex flex-1 flex-col">
         {activeTab === 'home' && (
           <HomeView
             defaultDiscipline={activeDiscipline}
@@ -1154,6 +1331,7 @@ export default function App() {
               onReadProgressChange={setReadingProgress}
               bgAnimationEnabled={bgAnimationEnabled}
               onBeforeSwipeBack={markSkipNextViewTransition}
+              onReturnToList={handleReturnToList}
             />
           ) : (
             loadingFallback
@@ -1182,6 +1360,7 @@ export default function App() {
               onReadProgressChange={setReadingProgress}
               bgAnimationEnabled={bgAnimationEnabled}
               onBeforeSwipeBack={markSkipNextViewTransition}
+              onReturnToList={handleReturnToList}
             />
           ) : (
             loadingFallback

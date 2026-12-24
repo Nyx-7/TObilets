@@ -55,7 +55,15 @@ interface QuestionsViewProps {
   onInitialSubTabConsumed?: () => void;
   onGoHome: () => void;
   onGoDisciplineRoot: () => void;
-  onSelectQuestion: (id: string | null) => void;
+  onSelectQuestion: (
+    id: string | null,
+    options?: {
+      replace?: boolean;
+      fromList?: boolean;
+      preserveFromList?: boolean;
+      skipTransition?: boolean;
+    },
+  ) => void;
   questionStatuses: Record<string, QuestionStatus>;
   onSetStatus: (id: string, status: QuestionStatus) => void;
   onCycleStatus: (id: string) => void;
@@ -73,6 +81,7 @@ interface QuestionsViewProps {
   onReadProgressChange?: (progress: number | null) => void;
   bgAnimationEnabled?: boolean;
   onBeforeSwipeBack?: () => void;
+  onReturnToList?: (section: 'topics' | 'tickets', options?: { fromSwipe?: boolean }) => void;
 }
 
 interface OverviewBlockConfig {
@@ -164,6 +173,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   onReadProgressChange,
   bgAnimationEnabled = true,
   onBeforeSwipeBack,
+  onReturnToList,
 }) => {
   const [subTab, setSubTab] = useState<TicketsSubTab>(() => initialSubTab ?? 'all');
   const [category, setCategory] = useState<string>('all');
@@ -181,6 +191,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   const lastProgressRef = useRef<number | null>(null);
   const listScrollMapRef = useRef<Map<string, number>>(new Map());
   const prevMobileDetailRef = useRef<boolean>(mobileDetailOpen);
+  const returnSubTabRef = useRef<TicketsSubTab | null>(null);
   const scrollKey = `${disciplineId}:${subTab}`;
 
   const isMdk = disciplineId === 'mdk-01-01';
@@ -211,6 +222,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     setCategory('all');
     setPriorityOnly(false);
     setStatusFilter('all');
+    returnSubTabRef.current = null;
     if (initialSubTab) {
       setSubTab(initialSubTab);
       onInitialSubTabConsumed?.();
@@ -350,8 +362,18 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     } else if (!selectedQuestionId) {
       setMobileDetailOpen(false);
       lastSelectedRef.current = null;
+      if (returnSubTabRef.current === 'priority') {
+        const savedPriorityY = listScrollMapRef.current.get(`${disciplineId}:priority`) ?? 0;
+        returnSubTabRef.current = null;
+        setSubTab('priority');
+        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+          requestAnimationFrame(() => {
+            window.scrollTo({ top: savedPriorityY, behavior: 'auto' });
+          });
+        }
+      }
     }
-  }, [selectedQuestionId, mobileDetailOpen, subTab, scrollKey]);
+  }, [selectedQuestionId, mobileDetailOpen, subTab, scrollKey, disciplineId]);
 
   // Restore saved mobile list scroll position on return (both Back button AND Android hardware Back / popstate)
   useEffect(() => {
@@ -371,7 +393,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     if (subTab !== 'all' || filteredQuestions.length === 0) return;
     const stillVisible = filteredQuestions.some((q) => q.id === selectedQuestionId);
     if ((!stillVisible || !selectedQuestionId) && typeof window !== 'undefined' && window.innerWidth >= 1024) {
-      onSelectQuestion(filteredQuestions[0].id);
+      onSelectQuestion(filteredQuestions[0].id, { replace: true, skipTransition: true });
     }
   }, [subTab, filteredQuestions, selectedQuestionId, onSelectQuestion]);
 
@@ -450,10 +472,18 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
       }
       if (event.key === 'ArrowLeft' && prevQuestion) {
         event.preventDefault();
-        onSelectQuestion(prevQuestion.id);
+        onSelectQuestion(prevQuestion.id, {
+          replace: true,
+          preserveFromList: true,
+          skipTransition: true,
+        });
       } else if (event.key === 'ArrowRight' && nextQuestion) {
         event.preventDefault();
-        onSelectQuestion(nextQuestion.id);
+        onSelectQuestion(nextQuestion.id, {
+          replace: true,
+          preserveFromList: true,
+          skipTransition: true,
+        });
       }
     };
 
@@ -462,25 +492,53 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   }, [subTab, isModalOpen, prevQuestion, nextQuestion, onSelectQuestion]);
 
   const handleRowClick = (question: ExamQuestion) => {
-    if (typeof window !== 'undefined' && window.innerWidth < 1024 && !mobileDetailOpen && subTab === 'all') {
-      listScrollMapRef.current.set(scrollKey, window.scrollY);
+    const isMobile = typeof window !== 'undefined' && window.innerWidth < 1024;
+    if (isMobile) {
+      if (!mobileDetailOpen && subTab === 'all') {
+        listScrollMapRef.current.set(scrollKey, window.scrollY);
+      }
+      returnSubTabRef.current = 'all';
+      onSelectQuestion(question.id, { fromList: true, replace: false });
+    } else {
+      onSelectQuestion(question.id, { replace: true, skipTransition: true });
     }
-    onSelectQuestion(question.id);
     if (highlightQuery) onClearHighlight();
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+    if (isMobile) {
       setMobileDetailOpen(true);
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
   };
 
+  const handleStepQuestion = (questionId: string) => {
+    onSelectQuestion(questionId, {
+      replace: true,
+      preserveFromList: true,
+      skipTransition: true,
+    });
+    if (highlightQuery) onClearHighlight();
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  };
+
   const handleOpenPriorityTicket = (questionId: string) => {
+    const isMobile = typeof window !== 'undefined' && window.innerWidth < 1024;
+    if (isMobile) {
+      listScrollMapRef.current.set(`${disciplineId}:priority`, window.scrollY);
+      returnSubTabRef.current = 'priority';
+    } else {
+      returnSubTabRef.current = null;
+    }
     setSubTab('all');
     setPriorityOnly(false);
     setCategory('all');
     setStatusFilter('all');
-    onSelectQuestion(questionId);
+    onSelectQuestion(
+      questionId,
+      isMobile ? { fromList: true, replace: false } : { replace: true, skipTransition: true },
+    );
     if (typeof window !== 'undefined') {
-      if (window.innerWidth < 1024) {
+      if (isMobile) {
         setMobileDetailOpen(true);
       }
       window.scrollTo({ top: 0, behavior: 'auto' });
@@ -488,13 +546,22 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   };
 
   const handleBackToList = () => {
-    setMobileDetailOpen(false);
-    onSelectQuestion(null);
+    if (onReturnToList) {
+      onReturnToList('tickets');
+    } else {
+      setMobileDetailOpen(false);
+      onSelectQuestion(null);
+    }
   };
 
   const handleSwipeBack = () => {
-    onBeforeSwipeBack?.();
-    handleBackToList();
+    if (onReturnToList) {
+      onReturnToList('tickets', { fromSwipe: true });
+    } else {
+      onBeforeSwipeBack?.();
+      setMobileDetailOpen(false);
+      onSelectQuestion(null);
+    }
   };
 
   const swipeBack = useInteractiveSwipeBack({
@@ -506,6 +573,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
 
   const handleSwitchSubTab = (nextTab: TicketsSubTab) => {
     if (nextTab === subTab) return;
+    returnSubTabRef.current = null;
     if (typeof window !== 'undefined' && window.innerWidth < 1024 && !mobileDetailOpen) {
       listScrollMapRef.current.set(scrollKey, window.scrollY);
     }
@@ -1063,7 +1131,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
         className={`${
           mobileDetailOpen
             ? swipeBack.isSwiping
-              ? 'flex flex-col bg-[#040406] lg:bg-transparent'
+              ? 'flex flex-col border-l border-white/[0.10] bg-[#040406] lg:border-l-0 lg:bg-transparent'
               : 'flex flex-col'
             : 'hidden lg:block'
         } min-w-0 flex-1 pb-4 lg:pb-16`}
@@ -1434,7 +1502,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 <button
                   type="button"
                   disabled={!prevQuestion}
-                  onClick={() => prevQuestion && onSelectQuestion(prevQuestion.id)}
+                  onClick={() => prevQuestion && handleStepQuestion(prevQuestion.id)}
                   className="inline-flex min-h-[42px] items-center gap-2 rounded-md border border-white/[0.11] bg-white/[0.04] px-4 py-2 text-xs font-medium text-[#D4D4D8] transition-colors hover:border-white/[0.20] hover:bg-white/[0.08] hover:text-[#FAFAFA] disabled:cursor-not-allowed disabled:opacity-35 sm:text-sm"
                 >
                   <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -1448,7 +1516,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 <button
                   type="button"
                   disabled={!nextQuestion}
-                  onClick={() => nextQuestion && onSelectQuestion(nextQuestion.id)}
+                  onClick={() => nextQuestion && handleStepQuestion(nextQuestion.id)}
                   className="inline-flex min-h-[42px] items-center gap-2 rounded-md bg-[#FAFAFA] px-4 py-2 text-xs font-medium text-[#09090B] transition-colors hover:bg-[#E4E4E7] disabled:cursor-not-allowed disabled:opacity-35 sm:text-sm"
                 >
                   <span>
@@ -1469,7 +1537,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             <button
               type="button"
               disabled={!prevQuestion}
-              onClick={() => prevQuestion && handleRowClick(prevQuestion)}
+              onClick={() => prevQuestion && handleStepQuestion(prevQuestion.id)}
               className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/[0.11] bg-white/[0.04] px-3 text-xs font-medium text-[#D4D4D8] transition-colors hover:bg-white/[0.09] hover:text-[#FAFAFA] disabled:opacity-35 active:scale-[0.98]"
             >
               <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -1483,7 +1551,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             <button
               type="button"
               disabled={!nextQuestion}
-              onClick={() => nextQuestion && handleRowClick(nextQuestion)}
+              onClick={() => nextQuestion && handleStepQuestion(nextQuestion.id)}
               className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#FAFAFA] px-3 text-xs font-medium text-[#09090B] transition-colors hover:bg-[#E4E4E7] disabled:opacity-35 active:scale-[0.98]"
             >
               <span>След.</span>
@@ -1507,7 +1575,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               <button
                 type="button"
                 disabled={!prevQuestion}
-                onClick={() => prevQuestion && onSelectQuestion(prevQuestion.id)}
+                onClick={() => prevQuestion && handleStepQuestion(prevQuestion.id)}
                 className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded-md border border-white/[0.11] bg-white/[0.03] px-2 text-xs font-medium text-[#D4D4D8] hover:bg-white/[0.07] hover:text-[#FAFAFA] disabled:opacity-35"
               >
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1516,7 +1584,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               <button
                 type="button"
                 disabled={!nextQuestion}
-                onClick={() => nextQuestion && onSelectQuestion(nextQuestion.id)}
+                onClick={() => nextQuestion && handleStepQuestion(nextQuestion.id)}
                 className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded-md bg-[#FAFAFA] px-2 text-xs font-medium text-[#09090B] hover:bg-[#E4E4E7] disabled:opacity-35"
               >
                 <span>След.</span>

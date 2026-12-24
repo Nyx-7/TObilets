@@ -20,6 +20,8 @@ const GRID_COLS_CLASS: Record<number, string> = {
 
 /**
  * Mobile-only fixed bottom monochrome glass dock (adaptive per route).
+ * Uses a single shared GPU sliding top indicator bar so switching tabs
+ * glides smoothly while the dock stays locked during View Transitions.
  */
 export const Navigation: React.FC<NavigationProps> = ({
   activeTab,
@@ -57,13 +59,24 @@ export const Navigation: React.FC<NavigationProps> = ({
         onClick: () => onOpenSync?.(),
       },
     ];
+    const activeIndex = Math.max(0, items.findIndex((item) => item.active));
 
     return (
       <nav
         aria-label="Мобильная навигация"
-        className="obs-dock-glass mobile-nav-scrim fixed right-0 bottom-0 left-0 z-40 border-t border-white/[0.10] md:hidden"
+        className="vt-layer-dock obs-dock-glass mobile-nav-scrim fixed right-0 bottom-0 left-0 z-40 border-t border-white/[0.10] md:hidden"
       >
-        <div className="grid h-[58px] grid-cols-4">
+        <div className="relative grid h-[58px] grid-cols-4">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 left-0 flex justify-center transition-transform duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform"
+            style={{
+              width: `${100 / items.length}%`,
+              transform: `translate3d(${activeIndex * 100}%, 0, 0)`,
+            }}
+          >
+            <span className="h-[2px] w-8 rounded-full bg-[#FAFAFA]" />
+          </div>
           {items.map((item) => {
             const Icon = item.icon;
             return (
@@ -76,12 +89,6 @@ export const Navigation: React.FC<NavigationProps> = ({
                   item.active ? 'text-[#FAFAFA]' : 'text-[#A1A1AA]'
                 }`}
               >
-                {item.active && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-0 h-[2px] w-8 rounded-full bg-[#FAFAFA]"
-                  />
-                )}
                 <Icon
                   className="h-[18px] w-[18px] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-[1.5px] group-active:scale-90"
                   aria-hidden={true}
@@ -114,13 +121,26 @@ export const Navigation: React.FC<NavigationProps> = ({
   });
 
   const gridColsClass = GRID_COLS_CLASS[tabs.length] ?? 'grid-cols-5';
+  const activeIndex = tabs.findIndex((tab) => tab.id === activeTab);
 
   return (
     <nav
       aria-label="Мобильная навигация"
-      className="obs-dock-glass mobile-nav-scrim fixed right-0 bottom-0 left-0 z-40 border-t border-white/[0.10] lg:hidden"
+      className="vt-layer-dock obs-dock-glass mobile-nav-scrim fixed right-0 bottom-0 left-0 z-40 border-t border-white/[0.10] lg:hidden"
     >
-      <div className={`grid h-[58px] ${gridColsClass}`}>
+      <div className={`relative grid h-[58px] ${gridColsClass}`}>
+        {activeIndex >= 0 && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 left-0 flex justify-center transition-transform duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform"
+            style={{
+              width: `${100 / tabs.length}%`,
+              transform: `translate3d(${activeIndex * 100}%, 0, 0)`,
+            }}
+          >
+            <span className="h-[2px] w-8 rounded-full bg-[#FAFAFA]" />
+          </div>
+        )}
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -134,12 +154,6 @@ export const Navigation: React.FC<NavigationProps> = ({
                 isActive ? 'text-[#FAFAFA]' : 'text-[#A1A1AA]'
               }`}
             >
-              {isActive && (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-0 h-[2px] w-8 rounded-full bg-[#FAFAFA]"
-                />
-              )}
               <Icon
                 className="h-[18px] w-[18px] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-[1.5px] group-active:scale-90"
                 aria-hidden={true}

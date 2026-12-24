@@ -48,7 +48,15 @@ interface TopicsViewProps {
   questionStatuses: Record<string, QuestionStatus>;
   onGoHome: () => void;
   onGoDisciplineRoot: () => void;
-  onSelectTopic: (topicId: string | null) => void;
+  onSelectTopic: (
+    topicId: string | null,
+    options?: {
+      replace?: boolean;
+      fromList?: boolean;
+      preserveFromList?: boolean;
+      skipTransition?: boolean;
+    },
+  ) => void;
   onOpenQuestion: (questionId: string, highlightQuery?: string) => void;
   fontSize: FontSizeOption;
   onDecreaseFont: () => void;
@@ -61,6 +69,7 @@ interface TopicsViewProps {
   onReadProgressChange?: (progress: number | null) => void;
   bgAnimationEnabled?: boolean;
   onBeforeSwipeBack?: () => void;
+  onReturnToList?: (section: 'topics' | 'tickets', options?: { fromSwipe?: boolean }) => void;
 }
 
 const MODE_META: Array<{ id: TheoryMode; label: string; itemLabel: string }> = [
@@ -103,6 +112,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
   onReadProgressChange,
   bgAnimationEnabled = true,
   onBeforeSwipeBack,
+  onReturnToList,
 }) => {
   // Determine available explicit kind modes (excluding cheatsheet t33)
   const modeBuckets = useMemo(() => {
@@ -302,7 +312,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
     if (typeof window === 'undefined' || window.innerWidth < 1024) return;
     const isInMode = selectedTopicId && orderedAllTopics.some((t) => t.id === selectedTopicId);
     if (!selectedTopicId || !isInMode) {
-      onSelectTopic(orderedAllTopics[0].id);
+      onSelectTopic(orderedAllTopics[0].id, { replace: true, skipTransition: true });
     }
   }, [orderedAllTopics, selectedTopicId, onSelectTopic]);
 
@@ -442,25 +452,47 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
   };
 
   const handleOpenTopic = (topicId: string) => {
-    if (typeof window !== 'undefined' && window.innerWidth < 1024 && !mobileDetailOpen) {
-      listScrollMapRef.current.set(scrollKey, window.scrollY);
+    const isMobile = typeof window !== 'undefined' && window.innerWidth < 1024;
+    if (isMobile) {
+      if (!mobileDetailOpen) {
+        listScrollMapRef.current.set(scrollKey, window.scrollY);
+      }
+      onSelectTopic(topicId, { fromList: true, replace: false });
+    } else {
+      onSelectTopic(topicId, { replace: true, skipTransition: true });
     }
-    onSelectTopic(topicId);
     if (highlightQuery) onClearHighlight();
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+    if (isMobile) {
       setMobileDetailOpen(true);
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
   };
 
+  const handleStepTopic = (topicId: string) => {
+    onSelectTopic(topicId, { replace: true, preserveFromList: true, skipTransition: true });
+    if (highlightQuery) onClearHighlight();
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  };
+
   const handleBackToList = () => {
-    setMobileDetailOpen(false);
-    onSelectTopic(null);
+    if (onReturnToList) {
+      onReturnToList('topics');
+    } else {
+      setMobileDetailOpen(false);
+      onSelectTopic(null);
+    }
   };
 
   const handleSwipeBack = () => {
-    onBeforeSwipeBack?.();
-    handleBackToList();
+    if (onReturnToList) {
+      onReturnToList('topics', { fromSwipe: true });
+    } else {
+      onBeforeSwipeBack?.();
+      setMobileDetailOpen(false);
+      onSelectTopic(null);
+    }
   };
 
   const swipeBack = useInteractiveSwipeBack({
@@ -483,9 +515,9 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
     const firstTopic = nextGrouped[0]?.topics[0] ?? nextTopics[0] ?? null;
 
     if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
-      onSelectTopic(firstTopic ? firstTopic.id : null);
+      onSelectTopic(firstTopic ? firstTopic.id : null, { replace: true, skipTransition: true });
     } else {
-      onSelectTopic(null);
+      onSelectTopic(null, { replace: true, skipTransition: true });
       const nextKey = `${disciplineId}:${nextMode}`;
       const savedY = listScrollMapRef.current.get(nextKey) ?? 0;
       requestAnimationFrame(() => {
@@ -787,7 +819,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
         className={`${
           mobileDetailOpen
             ? swipeBack.isSwiping
-              ? 'flex flex-col bg-[#040406] lg:bg-transparent'
+              ? 'flex flex-col border-l border-white/[0.10] bg-[#040406] lg:border-l-0 lg:bg-transparent'
               : 'flex flex-col'
             : 'hidden lg:block'
         } min-w-0 flex-1 pb-4 lg:pb-16`}
@@ -1034,7 +1066,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                 <button
                   type="button"
                   disabled={!prevTopic}
-                  onClick={() => prevTopic && handleOpenTopic(prevTopic.id)}
+                  onClick={() => prevTopic && handleStepTopic(prevTopic.id)}
                   className="inline-flex min-h-[42px] items-center gap-2 rounded-md border border-white/[0.11] bg-white/[0.04] px-4 py-2 text-xs font-medium text-[#D4D4D8] transition-colors hover:border-white/[0.20] hover:bg-white/[0.08] hover:text-[#FAFAFA] disabled:cursor-not-allowed disabled:opacity-35 sm:text-sm"
                 >
                   <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -1044,7 +1076,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                 <button
                   type="button"
                   disabled={!nextTopic}
-                  onClick={() => nextTopic && handleOpenTopic(nextTopic.id)}
+                  onClick={() => nextTopic && handleStepTopic(nextTopic.id)}
                   className="inline-flex min-h-[42px] items-center gap-2 rounded-md bg-[#FAFAFA] px-4 py-2 text-xs font-medium text-[#09090B] transition-colors hover:bg-[#E4E4E7] disabled:cursor-not-allowed disabled:opacity-35 sm:text-sm"
                 >
                   <span>Следующий</span>
@@ -1061,7 +1093,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
             <button
               type="button"
               disabled={!prevTopic}
-              onClick={() => prevTopic && handleOpenTopic(prevTopic.id)}
+              onClick={() => prevTopic && handleStepTopic(prevTopic.id)}
               className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/[0.11] bg-white/[0.04] px-3 text-xs font-medium text-[#D4D4D8] transition-colors hover:bg-white/[0.09] hover:text-[#FAFAFA] disabled:opacity-35 active:scale-[0.98]"
             >
               <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -1075,7 +1107,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
             <button
               type="button"
               disabled={!nextTopic}
-              onClick={() => nextTopic && handleOpenTopic(nextTopic.id)}
+              onClick={() => nextTopic && handleStepTopic(nextTopic.id)}
               className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#FAFAFA] px-3 text-xs font-medium text-[#09090B] transition-colors hover:bg-[#E4E4E7] disabled:opacity-35 active:scale-[0.98]"
             >
               <span>След.</span>

@@ -116,6 +116,23 @@ export function useSwipeSheet({
     }
   }, []);
 
+  const clearSnapInlineStyles = useCallback(() => {
+    const sheet = sheetRef.current;
+    const backdrop = backdropRef.current;
+    if (sheet) {
+      sheet.style.transform = '';
+      sheet.style.transition = '';
+      sheet.style.willChange = '';
+      // Keep animation: 'none' after a cancelled drag so animate-sheet-up does not replay.
+      sheet.style.animation = 'none';
+    }
+    if (backdrop) {
+      backdrop.style.opacity = '';
+      backdrop.style.transition = '';
+      backdrop.style.animation = 'none';
+    }
+  }, []);
+
   useEffect(() => {
     if (isOpen) {
       closingRef.current = false;
@@ -186,9 +203,9 @@ export function useSwipeSheet({
     clearTimers();
     snapTimerRef.current = window.setTimeout(() => {
       snapTimerRef.current = null;
-      resetInlineStyles();
+      clearSnapInlineStyles();
     }, 310);
-  }, [clearTimers, resetInlineStyles]);
+  }, [clearTimers, clearSnapInlineStyles]);
 
   const finishDrag = useCallback(
     (timeStamp: number) => {

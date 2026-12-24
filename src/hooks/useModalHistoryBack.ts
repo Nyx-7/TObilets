@@ -13,6 +13,20 @@ function readModalMarker(): string | null {
 }
 
 /**
+ * Checks whether the current history entry is a modal/sheet overlay marker
+ * (e.g. SearchOverlay or DisciplinesMenu). If so, clears pending cleanup
+ * so App.navigate can replace the overlay entry with the destination route
+ * cleanly (avoiding dead modal entries underneath the new page).
+ */
+export function consumeActiveModalHistoryEntry(): boolean {
+  if (typeof window === 'undefined') return false;
+  const marker = readModalMarker();
+  if (!marker) return false;
+  pendingPopKeys.clear();
+  return true;
+}
+
+/**
  * Keeps mobile sheets and modals synchronized with the browser History API
  * so Android Predictive Back and iOS edge swipe close only the top overlay
  * instead of navigating away from the current page.

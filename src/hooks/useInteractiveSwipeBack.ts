@@ -75,6 +75,8 @@ export function useInteractiveSwipeBack({
   savedScrollRef.current = savedListScrollY;
 
   const finishTimerRef = useRef<number | null>(null);
+  const safetyResetTimerRef = useRef<number | null>(null);
+  const awaitingResetRef = useRef<boolean>(false);
   const pendingDragRef = useRef<{ dx: number; progress: number } | null>(null);
   const gestureRef = useRef<{
     active: boolean;
@@ -177,6 +179,11 @@ export function useInteractiveSwipeBack({
         window.clearTimeout(finishTimerRef.current);
         finishTimerRef.current = null;
       }
+      if (safetyResetTimerRef.current !== null) {
+        window.clearTimeout(safetyResetTimerRef.current);
+        safetyResetTimerRef.current = null;
+      }
+      awaitingResetRef.current = false;
       gestureRef.current.active = false;
       gestureRef.current.locked = false;
       gestureRef.current.animating = false;
@@ -312,10 +319,19 @@ export function useInteractiveSwipeBack({
         }
         finishTimerRef.current = window.setTimeout(() => {
           finishTimerRef.current = null;
-          gestureRef.current.animating = false;
-          clearInlineStyles();
-          setIsSwiping(false);
+          // Trigger back navigation while keeping reader pinned off-screen at translate3d(100%,0,0)
+          // so async history.back() never flashes the article back at x=0 for 1-2 frames.
+          awaitingResetRef.current = true;
           onBackRef.current();
+          // Safety cleanup if enabled somehow stays true.
+          safetyResetTimerRef.current = window.setTimeout(() => {
+            safetyResetTimerRef.current = null;
+            if (!awaitingResetRef.current) return;
+            awaitingResetRef.current = false;
+            gestureRef.current.animating = false;
+            clearInlineStyles();
+            setIsSwiping(false);
+          }, 320);
         }, 235);
       } else {
         if (readerEl) {
@@ -356,6 +372,10 @@ export function useInteractiveSwipeBack({
       if (finishTimerRef.current !== null) {
         window.clearTimeout(finishTimerRef.current);
         finishTimerRef.current = null;
+      }
+      if (safetyResetTimerRef.current !== null) {
+        window.clearTimeout(safetyResetTimerRef.current);
+        safetyResetTimerRef.current = null;
       }
     };
   }, [enabled, applyFrame, clearInlineStyles]);

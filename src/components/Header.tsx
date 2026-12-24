@@ -239,7 +239,7 @@ export const Header: React.FC<HeaderProps> = ({
     return (
       <>
         {/* Desktop Floating Glass Capsule (md+) */}
-        <header className="sticky top-3 z-40 mx-auto hidden h-11 max-w-[calc(100%-24px)] items-center gap-1 self-center rounded-full border border-white/[0.11] bg-[#09090D]/78 p-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.10)] backdrop-blur-2xl md:inline-flex">
+        <header className="vt-layer-header-desktop sticky top-3 z-40 mx-auto hidden h-11 max-w-[calc(100%-24px)] items-center gap-1 self-center rounded-full border border-white/[0.11] bg-[#09090D]/78 p-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.10)] backdrop-blur-2xl md:inline-flex">
           {/* 1) Дисциплины */}
           <div className="relative flex items-center">
             <button
@@ -321,7 +321,7 @@ export const Header: React.FC<HeaderProps> = ({
         </header>
 
         {/* Mobile compact top strip (< md) */}
-        <header className="sticky top-0 z-40 grid h-[52px] w-full grid-cols-[1fr_auto_1fr] items-center border-b border-white/[0.08] bg-[#07070A]/82 px-3 backdrop-blur-xl md:hidden">
+        <header className="vt-layer-header-mobile sticky top-0 z-40 grid h-[52px] w-full grid-cols-[1fr_auto_1fr] items-center border-b border-white/[0.08] bg-[#07070A]/82 px-3 backdrop-blur-xl md:hidden">
           <div className="flex items-center justify-start">
             <button
               ref={mobileSearchBtnRef}
@@ -351,7 +351,7 @@ export const Header: React.FC<HeaderProps> = ({
   }
 
   return (
-    <header className="sticky top-0 z-40 h-[52px] w-full border-b border-white/[0.08] bg-[#07070A]/84 backdrop-blur-xl md:h-[56px]">
+    <header className="vt-layer-header-single sticky top-0 z-40 h-[52px] w-full border-b border-white/[0.08] bg-[#07070A]/84 backdrop-blur-xl md:h-[56px]">
       <div className="flex h-full w-full items-center justify-between gap-2 px-3 sm:px-5 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-4 lg:px-6 xl:px-8">
         {/* Left: STUDIUM | Disciplines · Code */}
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
