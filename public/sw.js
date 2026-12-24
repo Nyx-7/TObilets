@@ -85,8 +85,12 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Sync API and version probe must always bypass cache
-  if (url.pathname.startsWith('/api/') || url.pathname === '/version.json') {
+  // Sync API, version probe, and Vite internal virtual module paths must always bypass cache
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname === '/version.json' ||
+    url.pathname.startsWith('/@')
+  ) {
     event.respondWith(fetch(request, { cache: 'no-store' }));
     return;
   }

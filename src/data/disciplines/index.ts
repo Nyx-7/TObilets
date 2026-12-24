@@ -1,6 +1,23 @@
-import type { DisciplineMeta, DisciplineSection } from '../../types/exam';
+import type { DisciplineMeta, DisciplineSection, ExamData } from '../../types/exam';
 
 export const DEFAULT_DISCIPLINE_ID = 'mdk-01-01';
+
+type DisciplineJsonModule = { default: ExamData };
+type DisciplineLoader = () => Promise<DisciplineJsonModule>;
+
+// Built-in Vite glob loaders keep lazy code-splitting and guarantee loaders exist
+// even if the virtual manifest import fails (e.g. proxy blocking /@id/__x00__ URLs or stale cache).
+let JSON_LOADERS: Record<string, DisciplineLoader> = {};
+try {
+  JSON_LOADERS = import.meta.glob<DisciplineJsonModule>('./*.json');
+} catch {
+  // Standalone Node unit tests executed outside Vite do not define import.meta.glob
+  JSON_LOADERS = {};
+}
+
+function getFallbackLoader(id: string): DisciplineLoader | undefined {
+  return JSON_LOADERS[`./${id}.json`];
+}
 
 const NODE_FALLBACK_DISCIPLINES: DisciplineMeta[] = [
   {
@@ -46,16 +63,25 @@ const NODE_FALLBACK_DISCIPLINES: DisciplineMeta[] = [
   },
 ];
 
+function attachLoader(item: DisciplineMeta): DisciplineMeta {
+  if (typeof item.loader === 'function') {
+    return item;
+  }
+  const fallbackLoader = getFallbackLoader(item.id);
+  return fallbackLoader ? { ...item, loader: fallbackLoader } : item;
+}
+
 async function resolveDisciplinesManifest(): Promise<DisciplineMeta[]> {
   try {
     const mod = await import('virtual:disciplines-manifest');
     if (Array.isArray(mod.DISCIPLINES_MANIFEST) && mod.DISCIPLINES_MANIFEST.length > 0) {
-      return mod.DISCIPLINES_MANIFEST;
+      return mod.DISCIPLINES_MANIFEST.map(attachLoader);
     }
   } catch {
-    // Fallback for standalone Node unit tests executed outside Vite
+    // Fallback when running outside Vite or if virtual module URL is blocked/stale
   }
-  return NODE_FALLBACK_DISCIPLINES;
+
+  return NODE_FALLBACK_DISCIPLINES.map(attachLoader);
 }
 
 export const DISCIPLINES: DisciplineMeta[] = await resolveDisciplinesManifest();
