@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   DEFAULT_DISCIPLINE_ID,
   DISCIPLINES,
@@ -40,6 +41,29 @@ import { WelcomeModal } from './components/WelcomeModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { UpdateToast } from './components/UpdateToast';
 import { BackToTop } from './components/BackToTop';
+
+interface NavigationApiEvent extends Event {
+  hasUAVisualTransition?: boolean;
+}
+
+interface NavigationApiLike {
+  addEventListener: (type: 'navigate', listener: (event: NavigationApiEvent) => void) => void;
+  removeEventListener: (type: 'navigate', listener: (event: NavigationApiEvent) => void) => void;
+}
+
+interface DocumentWithViewTransition {
+  documentElement: HTMLElement;
+  startViewTransition?: (updateCallback: () => void) => {
+    finished: Promise<void>;
+  };
+}
+
+function getRouteDepth(r: AppRoute): number {
+  if (r.page === 'home') return 0;
+  if (r.page === 'disciplines') return 1;
+  if (r.page === 'discipline') return r.itemId ? 3 : 2;
+  return 0;
+}
 
 export default function App() {
   const [route, setRoute] = useState<AppRoute>(() =>
@@ -343,23 +367,114 @@ export default function App() {
   const [scrollVersion, setScrollVersion] = useState(0);
   const routeItemIdRef = useRef<string | null>(route.itemId);
   routeItemIdRef.current = route.itemId;
+  const currentRouteRef = useRef<AppRoute>(route);
+  currentRouteRef.current = route;
+  const currentPathRef = useRef<string>(
+    typeof window !== 'undefined' ? window.location.pathname : buildRoutePath(route),
+  );
+  const bgAnimationEnabledRef = useRef<boolean>(bgAnimationEnabled);
+  bgAnimationEnabledRef.current = bgAnimationEnabled;
+  const hasUAVisualTransitionRef = useRef<boolean>(false);
+  const skipNextTransitionRef = useRef<boolean>(false);
+
+  const markSkipNextViewTransition = useCallback(() => {
+    skipNextTransitionRef.current = true;
+  }, []);
+
+  // Listen to Navigation API (Android Chrome 102+) so OS Predictive Back avoids double animation
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const nav = (window as unknown as { navigation?: NavigationApiLike }).navigation;
+    if (!nav || typeof nav.addEventListener !== 'function') return;
+    const onNavigate = (event: NavigationApiEvent) => {
+      if (event.hasUAVisualTransition) {
+        hasUAVisualTransitionRef.current = true;
+      }
+    };
+    nav.addEventListener('navigate', onNavigate);
+    return () => nav.removeEventListener('navigate', onNavigate);
+  }, []);
+
+  const commitRouteTransition = useCallback(
+    (
+      nextRoute: AppRoute,
+      options: { skipTransition?: boolean; direction?: 'forward' | 'back' } = {},
+    ) => {
+      const prevRoute = currentRouteRef.current;
+      const nextPath = buildRoutePath(nextRoute);
+      currentRouteRef.current = nextRoute;
+      currentPathRef.current = nextPath;
+
+      const skipFromSwipe = skipNextTransitionRef.current;
+      const skipFromUA = hasUAVisualTransitionRef.current;
+      skipNextTransitionRef.current = false;
+      hasUAVisualTransitionRef.current = false;
+
+      const doc =
+        typeof document !== 'undefined'
+          ? (document as unknown as DocumentWithViewTransition)
+          : null;
+      const shouldTransition = Boolean(
+        doc?.startViewTransition &&
+          bgAnimationEnabledRef.current &&
+          !options.skipTransition &&
+          !skipFromSwipe &&
+          !skipFromUA &&
+          buildRoutePath(prevRoute) !== nextPath,
+      );
+
+      if (!shouldTransition || !doc?.startViewTransition) {
+        setRoute(nextRoute);
+        return;
+      }
+
+      const prevDepth = getRouteDepth(prevRoute);
+      const nextDepth = getRouteDepth(nextRoute);
+      const direction = options.direction ?? (nextDepth < prevDepth ? 'back' : 'forward');
+      const rootEl = doc.documentElement;
+      rootEl.classList.remove('vt-forward', 'vt-back');
+      rootEl.classList.add(direction === 'back' ? 'vt-back' : 'vt-forward');
+
+      try {
+        const vt = doc.startViewTransition(() => {
+          flushSync(() => {
+            setRoute(nextRoute);
+          });
+        });
+        void vt.finished.finally(() => {
+          rootEl.classList.remove('vt-forward', 'vt-back');
+        });
+      } catch {
+        rootEl.classList.remove('vt-forward', 'vt-back');
+        setRoute(nextRoute);
+      }
+    },
+    [],
+  );
 
   const navigate = useCallback(
-    (nextRoute: AppRoute, options: { replace?: boolean } = {}) => {
+    (nextRoute: AppRoute, options: { replace?: boolean; skipTransition?: boolean } = {}) => {
       const nextPath = buildRoutePath(nextRoute);
-      setRoute(nextRoute);
-      if (typeof window !== 'undefined' && window.location.pathname !== nextPath) {
+      const prevPath = currentPathRef.current;
+      const pathChanged = typeof window !== 'undefined' && window.location.pathname !== nextPath;
+
+      if (typeof window !== 'undefined' && pathChanged) {
         if (options.replace) {
           window.history.replaceState({}, '', nextPath);
         } else {
           window.history.pushState({}, '', nextPath);
         }
       }
+
+      commitRouteTransition(nextRoute, {
+        skipTransition: options.skipTransition || options.replace || prevPath === nextPath,
+      });
+
       if (nextRoute.page === 'discipline' && nextRoute.disciplineId) {
         setLastStudyRoute(nextPath);
       }
     },
-    [setLastStudyRoute],
+    [commitRouteTransition, setLastStudyRoute],
   );
 
   const navigateByPath = useCallback(
@@ -372,14 +487,24 @@ export default function App() {
     [navigate],
   );
 
-  // Sync URL back/forward navigation (popstate)
+  // Sync URL back/forward navigation (popstate), ignoring modal-only history marker pops
   useEffect(() => {
     const onPopState = () => {
-      setRoute(parseRoute(window.location.pathname));
+      const nextPath = window.location.pathname;
+      if (nextPath === currentPathRef.current) {
+        hasUAVisualTransitionRef.current = false;
+        return;
+      }
+      const nextRoute = parseRoute(nextPath);
+      const prevDepth = getRouteDepth(currentRouteRef.current);
+      const nextDepth = getRouteDepth(nextRoute);
+      commitRouteTransition(nextRoute, {
+        direction: nextDepth <= prevDepth ? 'back' : 'forward',
+      });
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, []);
+  }, [commitRouteTransition]);
 
   // Redirect legacy /d/:id/priority to Tickets -> Extra Questions sub-tab
   useEffect(() => {
@@ -1027,6 +1152,8 @@ export default function App() {
               isModalOpen={anyModalOpen}
               onRegisterScrollRef={handleRegisterScrollRef}
               onReadProgressChange={setReadingProgress}
+              bgAnimationEnabled={bgAnimationEnabled}
+              onBeforeSwipeBack={markSkipNextViewTransition}
             />
           ) : (
             loadingFallback
@@ -1053,6 +1180,8 @@ export default function App() {
               onClearHighlight={clearHighlight}
               onRegisterScrollRef={handleRegisterScrollRef}
               onReadProgressChange={setReadingProgress}
+              bgAnimationEnabled={bgAnimationEnabled}
+              onBeforeSwipeBack={markSkipNextViewTransition}
             />
           ) : (
             loadingFallback

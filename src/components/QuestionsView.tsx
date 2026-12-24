@@ -39,6 +39,7 @@ import { ContentRenderer, HighlightedText } from './ContentRenderer';
 import { FlashcardsTrainer } from './FlashcardsTrainer';
 import { FontSizeControl } from './FontSizeControl';
 import { StatusToggle } from './StatusToggle';
+import { useInteractiveSwipeBack } from '../hooks/useInteractiveSwipeBack';
 
 export type TicketsSubTab = 'all' | 'priority' | 'cards';
 
@@ -70,6 +71,8 @@ interface QuestionsViewProps {
   isModalOpen: boolean;
   onRegisterScrollRef?: (ref: React.RefObject<HTMLElement | null>) => void;
   onReadProgressChange?: (progress: number | null) => void;
+  bgAnimationEnabled?: boolean;
+  onBeforeSwipeBack?: () => void;
 }
 
 interface OverviewBlockConfig {
@@ -159,6 +162,8 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   isModalOpen,
   onRegisterScrollRef,
   onReadProgressChange,
+  bgAnimationEnabled = true,
+  onBeforeSwipeBack,
 }) => {
   const [subTab, setSubTab] = useState<TicketsSubTab>(() => initialSubTab ?? 'all');
   const [category, setCategory] = useState<string>('all');
@@ -487,6 +492,18 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     onSelectQuestion(null);
   };
 
+  const handleSwipeBack = () => {
+    onBeforeSwipeBack?.();
+    handleBackToList();
+  };
+
+  const swipeBack = useInteractiveSwipeBack({
+    enabled: subTab === 'all' && mobileDetailOpen,
+    onBack: handleSwipeBack,
+    animEnabled: bgAnimationEnabled,
+    savedListScrollY: listScrollMapRef.current.get(scrollKey) ?? 0,
+  });
+
   const handleSwitchSubTab = (nextTab: TicketsSubTab) => {
     if (nextTab === subTab) return;
     if (typeof window !== 'undefined' && window.innerWidth < 1024 && !mobileDetailOpen) {
@@ -794,8 +811,15 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     >
       {/* Left Column: sticky ticket list + sub-tabs + progress gauge + filters */}
       <aside
+        ref={swipeBack.underlayRef}
         aria-label="Список билетов и фильтры"
-        className={`${mobileDetailOpen ? 'hidden lg:flex' : 'flex'} ${
+        className={`${
+          mobileDetailOpen
+            ? swipeBack.isSwiping
+              ? 'fixed inset-x-0 top-[52px] bottom-0 z-20 flex overflow-y-auto bg-[#040406] pb-24 md:top-[56px] lg:static lg:inset-auto lg:z-auto lg:overflow-visible lg:bg-transparent lg:pb-0'
+              : 'hidden lg:flex'
+            : 'flex'
+        } ${
           focusMode ? 'lg:hidden' : 'lg:w-[300px] xl:w-[336px] 2xl:w-[380px]'
         } shrink-0 flex-col border-white/[0.08] bg-[#0C0C0F]/60 backdrop-blur-md lg:sticky lg:top-14 lg:h-[calc(100vh-56px)] lg:border-r`}
       >
@@ -1005,16 +1029,43 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
         </div>
       </aside>
 
+      {/* Dim scrim over underlay list during interactive swipe-back */}
+      {mobileDetailOpen && swipeBack.isSwiping && (
+        <div
+          ref={swipeBack.dimRef}
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-[25] bg-black opacity-0 lg:hidden"
+        />
+      )}
+
+      {/* Subtle left-edge glass back arrow hint during swipe-back */}
+      {mobileDetailOpen && swipeBack.isSwiping && (
+        <div
+          ref={swipeBack.edgeHintRef}
+          aria-hidden="true"
+          className="pointer-events-none fixed top-1/2 left-0 z-40 flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.16] bg-[#0B0B10]/82 text-[#FAFAFA] opacity-0 shadow-[0_8px_24px_rgba(0,0,0,0.5)] backdrop-blur-xl lg:hidden"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </div>
+      )}
+
       {/* Center Column: calm monochrome document reading space */}
       <article
-        ref={readerPaneRef}
+        ref={(el) => {
+          readerPaneRef.current = el as HTMLDivElement | null;
+          swipeBack.readerRef.current = el;
+        }}
         aria-label={
           selectedQuestion
             ? `Ответ на билет ${formatQuestionNumber(selectedQuestion.number)}`
             : 'Просмотр билета'
         }
         className={`${
-          mobileDetailOpen ? 'flex flex-col' : 'hidden lg:block'
+          mobileDetailOpen
+            ? swipeBack.isSwiping
+              ? 'flex flex-col bg-[#040406] lg:bg-transparent'
+              : 'flex flex-col'
+            : 'hidden lg:block'
         } min-w-0 flex-1 pb-4 lg:pb-16`}
       >
         {/* Mobile sticky reader top bar (flush directly under 52px/56px header) */}

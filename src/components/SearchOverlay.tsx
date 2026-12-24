@@ -24,6 +24,8 @@ import {
 import { getDisciplineDefaultSection } from '../data/disciplines';
 import { BookshelfIcon, OpenBookIcon } from './AnimatedIcons';
 import { HighlightedText } from './ContentRenderer';
+import { useModalHistoryBack } from '../hooks/useModalHistoryBack';
+import { useSwipeSheet } from '../hooks/useSwipeSheet';
 
 interface SearchOverlayProps {
   isOpen: boolean;
@@ -115,6 +117,16 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
   onCloseRef.current = onClose;
   onRecordSearchRef.current = onRecordSearch;
   onSelectResultRef.current = onSelectResult;
+
+  useModalHistoryBack(isOpen, onClose, 'search');
+
+  const isMobileViewport =
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 639px)').matches : false;
+  const sheet = useSwipeSheet({
+    isOpen,
+    onClose,
+    enabled: isOpen && isMobileViewport,
+  });
 
   const activeDisciplines = useMemo(
     () => disciplines.filter((d) => d.status === 'active'),
@@ -250,63 +262,72 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
 
   return (
     <div
+      ref={sheet.backdropRef}
       className="animate-backdrop-in fixed inset-0 z-50 flex items-start justify-center bg-black/42 px-3 pt-[10vh] pb-6 backdrop-blur-[10px] sm:px-6 sm:pt-[12vh]"
       role="dialog"
       aria-modal="true"
       aria-label="Поиск по дисциплинам, лекциям, практикам и билетам"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
-          onClose();
+          sheet.handleAnimatedClose();
         }
       }}
     >
-      <div className="animate-palette-in flex max-h-[76vh] w-[min(680px,calc(100vw-24px))] flex-col rounded-2xl border border-white/[0.16] bg-[#0B0B10]/68 shadow-[0_24px_80px_rgba(0,0,0,0.62),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-2xl backdrop-saturate-150">
-        {/* Input row */}
-        <div className="group/input flex h-14 shrink-0 items-center gap-3 rounded-t-2xl border-b border-white/[0.08] px-4">
-          <Search
-            className="h-[18px] w-[18px] shrink-0 text-[#A1A1AA] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-focus-within/input:scale-110 group-focus-within/input:rotate-[12deg] group-focus-within/input:text-[#FAFAFA]"
-            aria-hidden="true"
-          />
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Поиск по дисциплинам, лекциям, практикам и билетам..."
-            aria-label="Поисковый запрос"
-            className="min-w-0 flex-1 bg-transparent text-sm text-[#FAFAFA] placeholder-[#71717A] focus:outline-none sm:text-base"
-          />
-          {loadingEntries && (
-            <span
-              aria-label="Загрузка базы"
-              className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-white/15 border-t-[#FAFAFA]"
+      <div
+        ref={sheet.sheetRef}
+        className="animate-palette-in flex max-h-[76vh] w-[min(680px,calc(100vw-24px))] flex-col rounded-2xl border border-white/[0.16] bg-[#0B0B10]/68 shadow-[0_24px_80px_rgba(0,0,0,0.62),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-2xl backdrop-saturate-150"
+      >
+        {/* Mobile grab handle + input row (swipe down here to dismiss) */}
+        <div {...sheet.dragHandleProps} className="group/handle shrink-0">
+          <div className="flex justify-center pt-2 pb-0.5 sm:hidden" aria-hidden="true">
+            <span className="h-1 w-9 rounded-full bg-white/20 transition-colors group-active/handle:bg-white/40" />
+          </div>
+          <div className="group/input flex h-12 items-center gap-3 rounded-t-2xl border-b border-white/[0.08] px-4 sm:h-14">
+            <Search
+              className="h-[18px] w-[18px] shrink-0 text-[#A1A1AA] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-focus-within/input:scale-110 group-focus-within/input:rotate-[12deg] group-focus-within/input:text-[#FAFAFA]"
+              aria-hidden="true"
             />
-          )}
-          {query && (
+            <input
+              ref={inputRef}
+              type="text"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Поиск по дисциплинам, лекциям, практикам и билетам..."
+              aria-label="Поисковый запрос"
+              className="min-w-0 flex-1 bg-transparent text-sm text-[#FAFAFA] placeholder-[#71717A] focus:outline-none sm:text-base"
+            />
+            {loadingEntries && (
+              <span
+                aria-label="Загрузка базы"
+                className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-white/15 border-t-[#FAFAFA]"
+              />
+            )}
+            {query && (
+              <button
+                type="button"
+                onClick={handleClear}
+                aria-label="Очистить поиск"
+                className="group inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#A1A1AA] transition-colors hover:bg-white/[0.08] hover:text-[#FAFAFA]"
+              >
+                <X
+                  className="h-4 w-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-90"
+                  aria-hidden="true"
+                />
+              </button>
+            )}
             <button
               type="button"
-              onClick={handleClear}
-              aria-label="Очистить поиск"
-              className="group inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#A1A1AA] transition-colors hover:bg-white/[0.08] hover:text-[#FAFAFA]"
+              onClick={sheet.handleAnimatedClose}
+              aria-label="Закрыть поиск"
+              title="Закрыть (Esc)"
+              className="group inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-[#A1A1AA] transition-all duration-200 hover:scale-105 hover:border-white/[0.22] hover:bg-white/[0.10] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-95"
             >
               <X
                 className="h-4 w-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-90"
                 aria-hidden="true"
               />
             </button>
-          )}
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Закрыть поиск"
-            title="Закрыть (Esc)"
-            className="group inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-[#A1A1AA] transition-all duration-200 hover:scale-105 hover:border-white/[0.22] hover:bg-white/[0.10] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-95"
-          >
-            <X
-              className="h-4 w-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-90"
-              aria-hidden="true"
-            />
-          </button>
+          </div>
         </div>
 
         {/* Single-row filter bar: discipline scope + material type chips */}

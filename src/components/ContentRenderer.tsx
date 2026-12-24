@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Maximize2, X } from 'lucide-react';
+import { Maximize2, Minus, Plus, X } from 'lucide-react';
 import type { ContentBlock, FontSizeOption } from '../types/exam';
 import {
   getFontSizeClass,
@@ -9,8 +9,58 @@ import {
   splitParagraphPrefix,
 } from '../utils/examHelpers';
 import { splitByHighlight } from '../utils/search';
+import { useModalHistoryBack } from '../hooks/useModalHistoryBack';
+import { useSwipeSheet } from '../hooks/useSwipeSheet';
 
 type TableBlock = Extract<ContentBlock, { type: 'table' }>;
+
+interface TableScalePreset {
+  label: string;
+  tableClass: string;
+  thClass: string;
+  tdClass: string;
+}
+
+const TABLE_SCALES: TableScalePreset[] = [
+  {
+    label: '70%',
+    tableClass: 'min-w-0 text-[0.38em]',
+    thClass: 'px-1 py-1 font-mono text-[6.5px] leading-tight font-medium tracking-normal text-[#F4F4F5] uppercase',
+    tdClass: 'px-1 py-1 align-top leading-tight text-[#D4D4D8] whitespace-pre-line break-words',
+  },
+  {
+    label: '85%',
+    tableClass: 'min-w-0 text-[0.45em]',
+    thClass: 'px-1.5 py-1 font-mono text-[7.5px] leading-tight font-medium tracking-normal text-[#F4F4F5] uppercase',
+    tdClass: 'px-1.5 py-1 align-top leading-snug text-[#D4D4D8] whitespace-pre-line break-words',
+  },
+  {
+    label: '100%',
+    tableClass: 'min-w-0 text-[0.52em]',
+    thClass: 'px-1.5 py-1.5 font-mono text-[8px] leading-tight font-medium tracking-normal text-[#F4F4F5] uppercase',
+    tdClass: 'px-1.5 py-1.5 align-top leading-snug text-[#D4D4D8] whitespace-pre-line break-words',
+  },
+  {
+    label: '125%',
+    tableClass: 'min-w-0 text-[0.64em]',
+    thClass: 'px-2 py-2 font-mono text-[9px] leading-tight font-medium tracking-wide text-[#F4F4F5] uppercase',
+    tdClass: 'px-2 py-2 align-top leading-snug text-[#D4D4D8] whitespace-pre-line break-words',
+  },
+  {
+    label: '150%',
+    tableClass: 'min-w-[340px] text-[0.76em]',
+    thClass: 'px-2.5 py-2 font-mono text-[10px] leading-snug font-medium tracking-wide text-[#F4F4F5] uppercase',
+    tdClass: 'px-2.5 py-2 align-top leading-normal text-[#D4D4D8] whitespace-pre-line',
+  },
+  {
+    label: '180%',
+    tableClass: 'min-w-[480px] text-[0.875em]',
+    thClass: 'px-4 py-3 font-mono text-[11px] font-medium tracking-wider text-[#F4F4F5] uppercase',
+    tdClass: 'px-4 py-3 align-top leading-relaxed text-[#D4D4D8] whitespace-pre-line',
+  },
+];
+
+const DEFAULT_TABLE_SCALE_INDEX = 2; // 100% (previous 55% baseline)
 
 export const HighlightedText: React.FC<{ text: string; query?: string }> = ({ text, query }) => {
   if (!query || !query.trim()) {
@@ -50,7 +100,39 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
 }) => {
   const sizeClass = getFontSizeClass(fontSize);
   const [expandedTable, setExpandedTable] = useState<TableBlock | null>(null);
+  const [tableScales, setTableScales] = useState<Record<number, number>>({});
   const tableTriggerRef = React.useRef<HTMLButtonElement | null>(null);
+
+  const changeTableScale = (tableIndex: number, delta: number) => {
+    setTableScales((prev) => {
+      const current = prev[tableIndex] ?? DEFAULT_TABLE_SCALE_INDEX;
+      const next = Math.max(0, Math.min(TABLE_SCALES.length - 1, current + delta));
+      if (next === current) return prev;
+      return { ...prev, [tableIndex]: next };
+    });
+  };
+
+  const resetTableScale = (tableIndex: number) => {
+    setTableScales((prev) => {
+      if (!(tableIndex in prev) || prev[tableIndex] === DEFAULT_TABLE_SCALE_INDEX) return prev;
+      const next = { ...prev };
+      delete next[tableIndex];
+      return next;
+    });
+  };
+
+  const finishCloseTableDrawer = () => {
+    setExpandedTable(null);
+    requestAnimationFrame(() => tableTriggerRef.current?.focus());
+  };
+
+  useModalHistoryBack(Boolean(expandedTable), finishCloseTableDrawer, 'table-drawer');
+
+  const tableSheet = useSwipeSheet({
+    isOpen: Boolean(expandedTable),
+    onClose: finishCloseTableDrawer,
+    enabled: Boolean(expandedTable),
+  });
 
   useEffect(() => {
     if (!expandedTable) return;
@@ -60,7 +142,7 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setExpandedTable(null);
+        tableSheet.handleAnimatedClose();
       }
     };
 
@@ -78,11 +160,10 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
       window.removeEventListener('keydown', onKeyDown);
       mediaQuery.removeEventListener('change', onViewportChange);
     };
-  }, [expandedTable]);
+  }, [expandedTable, tableSheet.handleAnimatedClose]);
 
   const closeTableDrawer = () => {
-    setExpandedTable(null);
-    requestAnimationFrame(() => tableTriggerRef.current?.focus());
+    tableSheet.handleAnimatedClose();
   };
 
   return (
@@ -160,42 +241,94 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
         }
 
         if (block.type === 'table') {
+          const scaleIndex = tableScales[index] ?? DEFAULT_TABLE_SCALE_INDEX;
+          const preset = TABLE_SCALES[scaleIndex];
+          const isMinScale = scaleIndex === 0;
+          const isMaxScale = scaleIndex === TABLE_SCALES.length - 1;
+          const isDefaultScale = scaleIndex === DEFAULT_TABLE_SCALE_INDEX;
+
           return (
             <div
               key={index}
               className="my-6 w-full max-w-full overflow-hidden rounded-lg border border-white/[0.08] bg-[#0C0C0F]/80"
             >
-              {/* Mobile-only header with compact Развернуть button so table text selects & scrolls freely */}
-              <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] bg-white/[0.025] px-3 py-1.5 md:hidden">
-                <span className="font-mono text-[10px] tracking-wider text-[#A1A1AA] uppercase">
+              {/* Compact table toolbar with per-table - / + scale controls and mobile-only Развернуть button */}
+              <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] bg-white/[0.025] px-2.5 py-1.5 sm:px-3">
+                <span className="truncate font-mono text-[10px] tracking-wider text-[#A1A1AA] uppercase">
                   Таблица · {block.rows.length}
                 </span>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    tableTriggerRef.current = e.currentTarget;
-                    setExpandedTable(block);
-                  }}
-                  aria-label={`Развернуть таблицу полностью (${block.rows.length} строк)`}
-                  className="group inline-flex min-h-[28px] items-center gap-1.5 rounded-md border border-white/[0.10] bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-[#E4E4E7] transition-colors hover:border-white/[0.20] hover:bg-white/[0.08] hover:text-[#FAFAFA] active:scale-[0.97]"
-                >
-                  <Maximize2
-                    className="h-3 w-3 shrink-0 text-[#A1A1AA] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:text-[#FAFAFA]"
-                    aria-hidden="true"
-                  />
-                  <span>Развернуть</span>
-                </button>
+
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <div
+                    role="group"
+                    aria-label="Масштаб таблицы"
+                    className="inline-flex items-center overflow-hidden rounded-md border border-white/[0.10] bg-white/[0.04]"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => changeTableScale(index, -1)}
+                      disabled={isMinScale}
+                      aria-label="Уменьшить масштаб таблицы"
+                      title="Уменьшить таблицу"
+                      className="inline-flex h-7 w-7 items-center justify-center text-[#D4D4D8] transition-colors hover:bg-white/[0.08] hover:text-[#FAFAFA] disabled:opacity-35 disabled:hover:bg-transparent"
+                    >
+                      <Minus className="h-3 w-3" aria-hidden="true" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => resetTableScale(index)}
+                      disabled={isDefaultScale}
+                      aria-label={isDefaultScale ? 'Масштаб 100%' : 'Сбросить масштаб таблицы к 100%'}
+                      title={isDefaultScale ? 'Масштаб 100%' : 'Нажмите для сброса к 100%'}
+                      className={`inline-flex h-7 min-w-[42px] items-center justify-center border-x border-white/[0.08] px-1 font-mono text-[10px] tabular-nums transition-colors ${
+                        isDefaultScale
+                          ? 'cursor-default text-[#71717A]'
+                          : 'text-[#FAFAFA] hover:bg-white/[0.08]'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => changeTableScale(index, 1)}
+                      disabled={isMaxScale}
+                      aria-label="Увеличить масштаб таблицы"
+                      title="Увеличить таблицу"
+                      className="inline-flex h-7 w-7 items-center justify-center text-[#D4D4D8] transition-colors hover:bg-white/[0.08] hover:text-[#FAFAFA] disabled:opacity-35 disabled:hover:bg-transparent"
+                    >
+                      <Plus className="h-3 w-3" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      tableTriggerRef.current = e.currentTarget;
+                      setExpandedTable(block);
+                    }}
+                    aria-label={`Развернуть таблицу полностью (${block.rows.length} строк)`}
+                    className="group inline-flex h-7 items-center gap-1.5 rounded-md border border-white/[0.10] bg-white/[0.04] px-2.5 text-[11px] font-medium text-[#E4E4E7] transition-colors hover:border-white/[0.20] hover:bg-white/[0.08] hover:text-[#FAFAFA] active:scale-[0.97] md:hidden"
+                  >
+                    <Maximize2
+                      className="h-3 w-3 shrink-0 text-[#A1A1AA] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:text-[#FAFAFA]"
+                      aria-hidden="true"
+                    />
+                    <span>Развернуть</span>
+                  </button>
+                </div>
               </div>
 
               <div className="space-scroll w-full overflow-x-auto">
-                <table className="w-full min-w-[480px] border-collapse text-left text-[0.875em]">
+                <table className={`w-full border-collapse text-left ${preset.tableClass}`}>
                   <thead>
                     <tr className="border-b border-white/[0.08] bg-white/[0.04]">
                       {block.headers.map((header, hIdx) => (
                         <th
                           key={hIdx}
                           scope="col"
-                          className="px-4 py-3 font-mono text-[11px] font-medium tracking-wider text-[#F4F4F5] uppercase"
+                          className={preset.thClass}
                         >
                           <HighlightedText text={header} query={highlightQuery} />
                         </th>
@@ -211,7 +344,7 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
                         {row.map((cell, cIdx) => (
                           <td
                             key={cIdx}
-                            className="px-4 py-3 align-top leading-relaxed text-[#D4D4D8] whitespace-pre-line"
+                            className={preset.tdClass}
                           >
                             <HighlightedText text={cell} query={highlightQuery} />
                           </td>
@@ -233,6 +366,7 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
         typeof document !== 'undefined' &&
         createPortal(
           <div
+            ref={tableSheet.backdropRef}
             className="animate-backdrop-in fixed inset-0 z-50 flex items-end bg-black/68 backdrop-blur-sm md:hidden"
             role="dialog"
             aria-modal="true"
@@ -240,14 +374,18 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
             onClick={closeTableDrawer}
           >
             <div
+              ref={tableSheet.sheetRef}
               onClick={(e) => e.stopPropagation()}
               className="animate-sheet-up flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-white/[0.15] bg-[#09090D]/96 shadow-[0_-18px_60px_rgba(0,0,0,0.75)] backdrop-blur-2xl"
             >
               {/* Grab handle + sticky drawer header */}
-              <div className="shrink-0 border-b border-white/[0.08] px-4 pt-2.5 pb-3">
+              <div
+                {...tableSheet.dragHandleProps}
+                className="group/handle shrink-0 border-b border-white/[0.08] px-4 pt-2.5 pb-3"
+              >
                 <div
                   aria-hidden="true"
-                  className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-white/[0.18]"
+                  className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-white/[0.18] transition-colors group-active/handle:bg-white/40"
                 />
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
@@ -285,7 +423,10 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
               </div>
 
               {/* Vertical card-per-row body (zero horizontal scroll) */}
-              <div className="space-scroll flex-1 space-y-3 overflow-y-auto overflow-x-hidden px-4 py-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+              <div
+                ref={tableSheet.scrollBodyRef}
+                className="space-scroll flex-1 space-y-3 overflow-y-auto overflow-x-hidden px-4 py-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+              >
                 {expandedTable.rows.map((row, rIdx) => {
                   const primaryHeader = expandedTable.headers[0];
                   const primaryCell = row[0] ?? '';

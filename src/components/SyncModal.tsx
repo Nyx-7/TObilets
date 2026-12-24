@@ -14,6 +14,8 @@ import {
 import type { ConsentState, QuestionStatus, SyncState } from '../types/exam';
 import { encodeProgressCode, normalizeSyncId } from '../utils/progressCodec';
 import { QrScannerView } from './QrScannerView';
+import { useModalHistoryBack } from '../hooks/useModalHistoryBack';
+import { useSwipeSheet } from '../hooks/useSwipeSheet';
 
 interface SyncModalProps {
   isOpen: boolean;
@@ -190,17 +192,28 @@ export const SyncModal: React.FC<SyncModalProps> = ({
     wasOpenRef.current = isOpen;
   }, [isOpen, syncState, triggerRef]);
 
+  useModalHistoryBack(isOpen, onClose, 'sync');
+  useModalHistoryBack(scannerOpen, () => setScannerOpen(false), 'qr-scanner');
+
+  const isMobileSheetViewport =
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 639px)').matches : false;
+  const sheet = useSwipeSheet({
+    isOpen,
+    onClose,
+    enabled: isOpen && isMobileSheetViewport && !scannerOpen,
+  });
+
   useEffect(() => {
     if (!isOpen || scannerOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onCloseRef.current();
+        sheet.handleAnimatedClose();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, scannerOpen]);
+  }, [isOpen, scannerOpen, sheet.handleAnimatedClose]);
 
   // Lazy-load qrcode only when QR is needed
   const shouldGenerateQr = isOpen && (!isMobileDevice || showQrOnMobile);
@@ -455,37 +468,44 @@ export const SyncModal: React.FC<SyncModalProps> = ({
   return (
     <>
       <div
-        className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-md sm:p-5"
-        onClick={onClose}
+        ref={sheet.backdropRef}
+        className="animate-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 backdrop-blur-md sm:items-center sm:p-5"
+        onClick={sheet.handleAnimatedClose}
         role="dialog"
         aria-modal="true"
         aria-label="Синхронизация прогресса"
       >
         <div
-          className="animate-surface-in flex max-h-[90vh] w-full max-w-[460px] flex-col overflow-hidden rounded-2xl border border-white/[0.12] bg-[#0D0D12]/92 shadow-[0_24px_80px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl"
+          ref={sheet.sheetRef}
+          className="animate-sheet-up sm:animate-surface-in flex max-h-[90vh] w-full max-w-[460px] flex-col overflow-hidden rounded-t-2xl border-t border-white/[0.12] bg-[#0D0D12]/92 pb-[env(safe-area-inset-bottom,0px)] shadow-[0_24px_80px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl sm:rounded-2xl sm:border sm:pb-0"
           onClick={(e) => e.stopPropagation()}
         >
-          {/* Header */}
-          <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-4">
-            <div>
-              <h2 className="font-display text-base font-semibold text-[#FAFAFA]">
-                Синхронизация
-              </h2>
-              <p className="mt-0.5 text-xs text-[#A1A1AA]">
-                Переносите прогресс между ПК и телефоном без аккаунтов.
-              </p>
+          {/* Header + mobile drag handle */}
+          <div {...sheet.dragHandleProps} className="group/handle">
+            <div className="flex justify-center pt-2.5 pb-1 sm:hidden" aria-hidden="true">
+              <span className="h-1 w-10 rounded-full bg-white/20 transition-colors group-active/handle:bg-white/40" />
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Закрыть окно синхронизации"
-              className="group inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#A1A1AA] transition-colors hover:bg-white/[0.07] hover:text-[#FAFAFA]"
-            >
-              <X
-                className="h-4 w-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-90"
-                aria-hidden="true"
-              />
-            </button>
+            <div className="flex items-start justify-between gap-3 px-5 pt-2.5 pb-4 sm:pt-5">
+              <div>
+                <h2 className="font-display text-base font-semibold text-[#FAFAFA]">
+                  Синхронизация
+                </h2>
+                <p className="mt-0.5 text-xs text-[#A1A1AA]">
+                  Переносите прогресс между ПК и телефоном без аккаунтов.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={sheet.handleAnimatedClose}
+                aria-label="Закрыть окно синхронизации"
+                className="group inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#A1A1AA] transition-colors hover:bg-white/[0.07] hover:text-[#FAFAFA]"
+              >
+                <X
+                  className="h-4 w-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-90"
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
           </div>
 
           {/* Segmented control */}
@@ -540,7 +560,10 @@ export const SyncModal: React.FC<SyncModalProps> = ({
           </div>
 
           {/* Body separated by subtle horizontal hairlines (zero nested boxes) */}
-          <div className="space-scroll flex-1 overflow-y-auto border-t border-white/[0.07]">
+          <div
+            ref={sheet.scrollBodyRef}
+            className="space-scroll flex-1 overflow-y-auto border-t border-white/[0.07]"
+          >
             {feedback && (
               <div
                 role="status"

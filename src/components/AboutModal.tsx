@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { Sparkles, X } from 'lucide-react';
 import { APP_NAME } from '../config/brand';
 import { InstallPwaButton } from './InstallPwaButton';
+import { useModalHistoryBack } from '../hooks/useModalHistoryBack';
+import { useSwipeSheet } from '../hooks/useSwipeSheet';
 
 interface AboutModalProps {
   isOpen: boolean;
@@ -41,17 +43,27 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, onRepla
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
+  useModalHistoryBack(isOpen, onClose, 'about');
+
+  const isMobileViewport =
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 639px)').matches : false;
+  const sheet = useSwipeSheet({
+    isOpen,
+    onClose,
+    enabled: isOpen && isMobileViewport,
+  });
+
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onCloseRef.current();
+        sheet.handleAnimatedClose();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen]);
+  }, [isOpen, sheet.handleAnimatedClose]);
 
   if (!isOpen || typeof document === 'undefined') {
     return null;
@@ -59,40 +71,47 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose, onRepla
 
   return createPortal(
     <div
+      ref={sheet.backdropRef}
       role="dialog"
       aria-modal="true"
       aria-label="О платформе"
-      className="animate-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-[#020204]/78 p-3 backdrop-blur-xl sm:items-center sm:p-4"
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-[#020204]/78 p-0 backdrop-blur-xl sm:items-center sm:p-4"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) sheet.handleAnimatedClose();
       }}
     >
       <div
+        ref={sheet.sheetRef}
         onClick={(e) => e.stopPropagation()}
-        className="animate-surface-in w-full max-w-md overflow-hidden rounded-3xl border border-white/[0.12] bg-[#0A0A0E]/88 shadow-[0_28px_80px_rgba(0,0,0,0.78),inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-2xl"
+        className="animate-sheet-up sm:animate-surface-in w-full max-w-md overflow-hidden rounded-t-2xl border-t border-white/[0.12] bg-[#0A0A0E]/88 pb-[env(safe-area-inset-bottom,0px)] shadow-[0_28px_80px_rgba(0,0,0,0.78),inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-2xl sm:rounded-3xl sm:border sm:pb-0"
       >
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-white/[0.08] px-6 py-5">
-          <div className="flex items-center gap-3.5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/[0.12] bg-white/[0.05]">
-              <FolioMark size={26} />
-            </div>
-            <div>
-              <h2 className="font-display text-base font-semibold tracking-[0.16em] text-[#FAFAFA] uppercase">
-                {APP_NAME}
-              </h2>
-              <p className="mt-0.5 text-xs text-[#A1A1AA]">Учебная база знаний</p>
-            </div>
+        {/* Header + mobile drag handle */}
+        <div {...sheet.dragHandleProps} className="group/handle border-b border-white/[0.08]">
+          <div className="flex justify-center pt-2.5 pb-1 sm:hidden" aria-hidden="true">
+            <span className="h-1 w-10 rounded-full bg-white/20 transition-colors group-active/handle:bg-white/40" />
           </div>
+          <div className="flex items-start justify-between gap-3 px-6 pt-3 pb-4 sm:py-5">
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/[0.12] bg-white/[0.05]">
+                <FolioMark size={26} />
+              </div>
+              <div>
+                <h2 className="font-display text-base font-semibold tracking-[0.16em] text-[#FAFAFA] uppercase">
+                  {APP_NAME}
+                </h2>
+                <p className="mt-0.5 text-xs text-[#A1A1AA]">Учебная база знаний</p>
+              </div>
+            </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Закрыть окно"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#A1A1AA] transition-colors hover:bg-white/[0.06] hover:text-[#FAFAFA]"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+            <button
+              type="button"
+              onClick={sheet.handleAnimatedClose}
+              aria-label="Закрыть окно"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#A1A1AA] transition-colors hover:bg-white/[0.06] hover:text-[#FAFAFA]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         {/* Body */}

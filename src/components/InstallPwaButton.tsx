@@ -2,6 +2,8 @@ import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, MoreVertical, PlusSquare, Share, X } from 'lucide-react';
 import { usePwaInstall } from '../hooks/usePwaInstall';
+import { useModalHistoryBack } from '../hooks/useModalHistoryBack';
+import { useSwipeSheet } from '../hooks/useSwipeSheet';
 
 interface InstallPwaButtonProps {
   compactOnly?: boolean;
@@ -166,17 +168,27 @@ const DesktopInstallIllustration: React.FC = () => (
 export const InstallGuideModal: React.FC = () => {
   const { guideOpen, closeInstallGuide, isIOS, isMobile } = usePwaInstall();
 
+  useModalHistoryBack(guideOpen, closeInstallGuide, 'install-guide');
+
+  const isMobileViewport =
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 639px)').matches : false;
+  const sheet = useSwipeSheet({
+    isOpen: guideOpen,
+    onClose: closeInstallGuide,
+    enabled: guideOpen && isMobileViewport,
+  });
+
   useEffect(() => {
     if (!guideOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        closeInstallGuide();
+        sheet.handleAnimatedClose();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [guideOpen, closeInstallGuide]);
+  }, [guideOpen, sheet.handleAnimatedClose]);
 
   if (!guideOpen || typeof document === 'undefined') {
     return null;
@@ -190,31 +202,38 @@ export const InstallGuideModal: React.FC = () => {
 
   return createPortal(
     <div
-      className="animate-backdrop-in fixed inset-0 z-[70] flex items-end justify-center bg-[#020204]/80 p-3 backdrop-blur-md sm:items-center sm:p-4"
-      onClick={closeInstallGuide}
+      ref={sheet.backdropRef}
+      className="animate-backdrop-in fixed inset-0 z-[70] flex items-end justify-center bg-[#020204]/80 p-0 backdrop-blur-md sm:items-center sm:p-4"
+      onClick={sheet.handleAnimatedClose}
       role="dialog"
       aria-modal="true"
       aria-label={guideTitle}
     >
       <div
-        className="obs-glass-strong animate-surface-in w-full max-w-sm rounded-2xl border border-white/[0.14] p-5"
+        ref={sheet.sheetRef}
+        className="obs-glass-strong animate-sheet-up sm:animate-surface-in w-full max-w-sm rounded-t-2xl border-t border-white/[0.14] px-5 pt-2.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-2xl sm:border sm:p-5"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="font-display text-base font-semibold text-[#FAFAFA]">{guideTitle}</h2>
-            <p className="mt-1 text-xs leading-relaxed text-[#A1A1AA]">
-              Открывается как отдельное окно и работает даже без интернета.
-            </p>
+        <div {...sheet.dragHandleProps} className="group/handle">
+          <div className="mb-3 flex justify-center sm:hidden" aria-hidden="true">
+            <span className="h-1 w-10 rounded-full bg-white/20 transition-colors group-active/handle:bg-white/40" />
           </div>
-          <button
-            type="button"
-            onClick={closeInstallGuide}
-            aria-label="Закрыть инструкцию"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#A1A1AA] transition-colors hover:bg-white/[0.06] hover:text-[#FAFAFA]"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="font-display text-base font-semibold text-[#FAFAFA]">{guideTitle}</h2>
+              <p className="mt-1 text-xs leading-relaxed text-[#A1A1AA]">
+                Открывается как отдельное окно и работает даже без интернета.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={sheet.handleAnimatedClose}
+              aria-label="Закрыть инструкцию"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#A1A1AA] transition-colors hover:bg-white/[0.06] hover:text-[#FAFAFA]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         <div className="mt-4">
@@ -296,7 +315,7 @@ export const InstallGuideModal: React.FC = () => {
 
         <button
           type="button"
-          onClick={closeInstallGuide}
+          onClick={sheet.handleAnimatedClose}
           className="mt-5 inline-flex min-h-[42px] w-full items-center justify-center rounded-xl bg-[#FAFAFA] px-4 text-sm font-semibold text-[#09090B] transition-colors hover:bg-[#E4E4E7]"
         >
           Понятно

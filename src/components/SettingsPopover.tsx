@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { ChevronRight, Cloud, CloudOff, Download, Info, Maximize2, Sparkles, Wifi, WifiOff, X } from 'lucide-react';
 import type { SyncState } from '../types/exam';
 import { usePwaInstall } from '../hooks/usePwaInstall';
+import { useModalHistoryBack } from '../hooks/useModalHistoryBack';
+import { useSwipeSheet } from '../hooks/useSwipeSheet';
 
 interface SettingsPopoverProps {
   isOpen: boolean;
@@ -87,6 +89,14 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
     mq.addEventListener('change', syncViewport);
     return () => mq.removeEventListener('change', syncViewport);
   }, []);
+
+  useModalHistoryBack(isOpen, onClose, 'settings');
+
+  const mobileSheetSwipe = useSwipeSheet({
+    isOpen: isOpen && !isDesktop,
+    onClose,
+    enabled: isOpen && !isDesktop,
+  });
 
   useEffect(() => {
     if (!isOpen) return;
@@ -338,37 +348,43 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
 
   const mobileSheet = (
     <div
+      ref={mobileSheetSwipe.backdropRef}
       className="animate-backdrop-in fixed inset-0 z-50 flex items-end bg-black/70 backdrop-blur-sm md:hidden"
       role="dialog"
       aria-modal="true"
       aria-label="Настройки"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
-          onClose();
+          mobileSheetSwipe.handleAnimatedClose();
         }
       }}
     >
       <div
-        ref={mobileSheetRef}
+        ref={(el) => {
+          mobileSheetRef.current = el;
+          mobileSheetSwipe.sheetRef.current = el;
+        }}
         onClick={(e) => e.stopPropagation()}
-        className="animate-surface-in w-full overflow-hidden rounded-t-2xl border-t border-white/[0.14] bg-[#0B0B0F]/96 shadow-2xl backdrop-blur-2xl"
+        className="animate-sheet-up w-full overflow-hidden rounded-t-2xl border-t border-white/[0.14] bg-[#0B0B0F]/96 shadow-2xl backdrop-blur-2xl"
       >
-        <div className="flex justify-center pt-2.5 pb-1" aria-hidden="true">
-          <span className="h-1 w-9 rounded-full bg-white/20" />
-        </div>
-        <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-2.5">
-          <span className="font-display text-sm font-semibold text-[#FAFAFA]">Настройки</span>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Закрыть настройки"
-            className="group inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#A1A1AA] hover:bg-white/[0.06] hover:text-[#FAFAFA]"
-          >
-            <X
-              className="h-4 w-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-90"
-              aria-hidden="true"
-            />
-          </button>
+        <div {...mobileSheetSwipe.dragHandleProps} className="group/handle">
+          <div className="flex justify-center pt-2.5 pb-1" aria-hidden="true">
+            <span className="h-1 w-9 rounded-full bg-white/20 transition-colors group-active/handle:bg-white/40" />
+          </div>
+          <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-2.5">
+            <span className="font-display text-sm font-semibold text-[#FAFAFA]">Настройки</span>
+            <button
+              type="button"
+              onClick={mobileSheetSwipe.handleAnimatedClose}
+              aria-label="Закрыть настройки"
+              className="group inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#A1A1AA] hover:bg-white/[0.06] hover:text-[#FAFAFA]"
+            >
+              <X
+                className="h-4 w-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-90"
+                aria-hidden="true"
+              />
+            </button>
+          </div>
         </div>
         {bodyContent}
         <div className="h-[env(safe-area-inset-bottom,0px)]" />

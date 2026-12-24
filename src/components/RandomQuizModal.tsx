@@ -12,6 +12,8 @@ import {
 import type { ExamData, ExamQuestion, ExamTopic, FontSizeOption, QuestionStatus } from '../types/exam';
 import { formatQuestionNumber, pickRandomQuestion } from '../utils/examHelpers';
 import { ContentRenderer } from './ContentRenderer';
+import { useModalHistoryBack } from '../hooks/useModalHistoryBack';
+import { useSwipeSheet } from '../hooks/useSwipeSheet';
 
 interface RandomQuizModalProps {
   isOpen: boolean;
@@ -70,17 +72,27 @@ export const RandomQuizModal: React.FC<RandomQuizModalProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, data]);
 
+  useModalHistoryBack(isOpen, onClose, 'random-quiz');
+
+  const isMobileViewport =
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 639px)').matches : false;
+  const sheet = useSwipeSheet({
+    isOpen,
+    onClose,
+    enabled: isOpen && isMobileViewport,
+  });
+
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onCloseRef.current();
+        sheet.handleAnimatedClose();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen]);
+  }, [isOpen, sheet.handleAnimatedClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -112,32 +124,39 @@ export const RandomQuizModal: React.FC<RandomQuizModalProps> = ({
 
   return (
     <div
-      className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-[#050507]/80 p-3 backdrop-blur-md sm:p-6"
-      onClick={onClose}
+      ref={sheet.backdropRef}
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-[#050507]/80 p-0 backdrop-blur-md sm:items-center sm:p-6"
+      onClick={sheet.handleAnimatedClose}
       role="dialog"
       aria-modal="true"
       aria-label="Случайный билет"
     >
       <div
-        className="obs-glass-strong animate-surface-in flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/[0.12] shadow-2xl"
+        ref={sheet.sheetRef}
+        className="obs-glass-strong animate-sheet-up sm:animate-surface-in flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border-t border-white/[0.12] pb-[env(safe-area-inset-bottom,0px)] shadow-2xl sm:rounded-2xl sm:border sm:pb-0"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-3.5 sm:px-7">
-          <div className="flex items-center gap-2 text-sm font-medium text-[#FAFAFA]">
-            <Dices className="h-4 w-4 text-[#A1A1AA]" aria-hidden="true" />
-            <span>Тренажёр: случайный билет</span>
+        <div {...sheet.dragHandleProps} className="group/handle border-b border-white/[0.08]">
+          <div className="flex justify-center pt-2.5 pb-1 sm:hidden" aria-hidden="true">
+            <span className="h-1 w-10 rounded-full bg-white/20 transition-colors group-active/handle:bg-white/40" />
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Закрыть окно случайного билета"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#A1A1AA] transition-colors hover:bg-white/[0.08] hover:text-[#FAFAFA]"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+          <div className="flex items-center justify-between gap-3 px-5 pt-2 pb-3 sm:px-7 sm:py-3.5">
+            <div className="flex items-center gap-2 text-sm font-medium text-[#FAFAFA]">
+              <Dices className="h-4 w-4 text-[#A1A1AA]" aria-hidden="true" />
+              <span>Тренажёр: случайный билет</span>
+            </div>
+            <button
+              type="button"
+              onClick={sheet.handleAnimatedClose}
+              aria-label="Закрыть окно случайного билета"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#A1A1AA] transition-colors hover:bg-white/[0.08] hover:text-[#FAFAFA]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
-        <div className="space-scroll flex-1 overflow-y-auto px-5 py-6 sm:px-8">
+        <div ref={sheet.scrollBodyRef} className="space-scroll flex-1 overflow-y-auto px-5 py-6 sm:px-8">
           {allMastered && (
             <div className="mb-5 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-200">
               Все билеты отмечены как «Знаю отлично» - случайное повторение.
