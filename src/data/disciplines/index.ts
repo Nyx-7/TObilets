@@ -18,7 +18,7 @@ const NODE_FALLBACK_DISCIPLINES: DisciplineMeta[] = [
     status: 'active',
     stats: {
       questions: 48,
-      topics: 36,
+      topics: 38,
       practices: 11,
       labs: 4,
     },

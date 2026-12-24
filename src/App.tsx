@@ -55,39 +55,100 @@ export default function App() {
   const [datasets, setDatasets] = useState<Record<string, ExamData>>({});
   const [loadingDiscipline, setLoadingDiscipline] = useState<boolean>(false);
   const [loadingAllDatasets, setLoadingAllDatasets] = useState<boolean>(false);
+  const [disciplineLoadError, setDisciplineLoadError] = useState<Record<string, string>>({});
   const datasetsRef = useRef<Record<string, ExamData>>({});
   datasetsRef.current = datasets;
+  const failedDisciplinesRef = useRef<Set<string>>(new Set());
+  const inFlightDisciplinesRef = useRef<Set<string>>(new Set());
   const activeData = datasets[activeDisciplineId] ?? null;
+  const activeLoadError = disciplineLoadError[activeDisciplineId] ?? null;
 
-  const loadDisciplineData = useCallback(async (disciplineId: string): Promise<ExamData | null> => {
-    const meta = getDisciplineById(disciplineId);
-    if (!meta || meta.status !== 'active' || !meta.loader) return null;
-
-    let loaded: ExamData | null = null;
-    setDatasets((prev) => {
-      if (prev[disciplineId]) {
-        loaded = prev[disciplineId];
+  const loadDisciplineData = useCallback(
+    async (
+      disciplineId: string,
+      options: { force?: boolean; clearCache?: boolean } = {},
+    ): Promise<ExamData | null> => {
+      const meta = getDisciplineById(disciplineId);
+      if (!meta || meta.status !== 'active' || !meta.loader) {
+        setDisciplineLoadError((prev) => ({
+          ...prev,
+          [disciplineId]: 'Материалы этой дисциплины недоступны.',
+        }));
+        return null;
       }
-      return prev;
-    });
-    if (loaded) return loaded;
 
-    setLoadingDiscipline(true);
-    try {
-      const mod = await meta.loader();
-      const data = mod.default;
-      setDatasets((prev) => ({ ...prev, [disciplineId]: data }));
-      return data;
-    } catch {
-      return null;
-    } finally {
-      setLoadingDiscipline(false);
-    }
-  }, []);
+      if (!options.force && datasetsRef.current[disciplineId]) {
+        return datasetsRef.current[disciplineId];
+      }
+
+      if (!options.force && failedDisciplinesRef.current.has(disciplineId)) {
+        return null;
+      }
+
+      if (inFlightDisciplinesRef.current.has(disciplineId)) {
+        return null;
+      }
+
+      inFlightDisciplinesRef.current.add(disciplineId);
+      setLoadingDiscipline(true);
+      setDisciplineLoadError((prev) => {
+        if (!(disciplineId in prev)) return prev;
+        const next = { ...prev };
+        delete next[disciplineId];
+        return next;
+      });
+
+      try {
+        if (options.clearCache && typeof window !== 'undefined' && 'caches' in window) {
+          try {
+            const keys = await window.caches.keys();
+            await Promise.all(
+              keys
+                .filter((key) => key.startsWith('baza-cache-'))
+                .map((key) => window.caches.delete(key)),
+            );
+          } catch {
+            // Ignore cache storage restrictions
+          }
+        }
+
+        const mod = await meta.loader();
+        const candidate = (mod?.default ?? mod) as ExamData | undefined;
+        if (
+          !candidate ||
+          !Array.isArray(candidate.questions) ||
+          !Array.isArray(candidate.topics)
+        ) {
+          throw new Error('Некорректный формат данных дисциплины');
+        }
+
+        failedDisciplinesRef.current.delete(disciplineId);
+        datasetsRef.current = { ...datasetsRef.current, [disciplineId]: candidate };
+        setDatasets((prev) => ({ ...prev, [disciplineId]: candidate }));
+        return candidate;
+      } catch {
+        failedDisciplinesRef.current.add(disciplineId);
+        setDisciplineLoadError((prev) => ({
+          ...prev,
+          [disciplineId]:
+            'Не удалось загрузить базу материалов. Возможно, обновилась версия сайта или пропала связь.',
+        }));
+        return null;
+      } finally {
+        inFlightDisciplinesRef.current.delete(disciplineId);
+        setLoadingDiscipline(inFlightDisciplinesRef.current.size > 0);
+      }
+    },
+    [],
+  );
 
   const loadAllActiveDisciplines = useCallback(async () => {
     const activeList = DISCIPLINES.filter(
-      (d) => d.status === 'active' && d.loader && !datasetsRef.current[d.id],
+      (d) =>
+        d.status === 'active' &&
+        d.loader &&
+        !datasetsRef.current[d.id] &&
+        !inFlightDisciplinesRef.current.has(d.id),
     );
     if (activeList.length === 0) return;
     setLoadingAllDatasets(true);
@@ -96,7 +157,15 @@ export default function App() {
         activeList.map(async (disc) => {
           try {
             const mod = await disc.loader!();
-            return [disc.id, mod.default] as const;
+            const candidate = (mod?.default ?? mod) as ExamData | undefined;
+            if (
+              !candidate ||
+              !Array.isArray(candidate.questions) ||
+              !Array.isArray(candidate.topics)
+            ) {
+              return null;
+            }
+            return [disc.id, candidate] as const;
           } catch {
             return null;
           }
@@ -106,6 +175,7 @@ export default function App() {
         const next = { ...prev };
         for (const pair of loadedPairs) {
           if (pair) {
+            failedDisciplinesRef.current.delete(pair[0]);
             next[pair[0]] = pair[1];
           }
         }
@@ -118,7 +188,7 @@ export default function App() {
 
   // Load active discipline dataset immediately (and warm default dataset on Home)
   useEffect(() => {
-    if (!datasets[activeDisciplineId]) {
+    if (!datasets[activeDisciplineId] && !failedDisciplinesRef.current.has(activeDisciplineId)) {
       void loadDisciplineData(activeDisciplineId);
     }
   }, [activeDisciplineId, datasets, loadDisciplineData]);
@@ -805,11 +875,43 @@ export default function App() {
     setQuizOpen(true);
   }, [activeData, activeDisciplineId, loadDisciplineData]);
 
-  const loadingFallback = (
+  const handleRetryLoadDiscipline = useCallback(() => {
+    void loadDisciplineData(activeDisciplineId, { force: true, clearCache: true });
+  }, [activeDisciplineId, loadDisciplineData]);
+
+  const loadingFallback = activeLoadError ? (
+    <div className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center px-4 py-20 text-center">
+      <div className="w-full rounded-2xl border border-white/[0.12] bg-[#0B0B0F]/82 p-6 shadow-[0_24px_64px_rgba(0,0,0,0.65)] backdrop-blur-xl">
+        <p className="font-mono text-[10px] font-medium tracking-[0.2em] text-[#71717A] uppercase">
+          {activeDiscipline.code}
+        </p>
+        <h2 className="font-display mt-2 text-lg font-semibold text-[#FAFAFA]">
+          Не удалось загрузить материалы
+        </h2>
+        <p className="mt-2 text-sm leading-relaxed text-[#A1A1AA]">{activeLoadError}</p>
+        <div className="mt-5 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
+          <button
+            type="button"
+            onClick={handleRetryLoadDiscipline}
+            className="inline-flex min-h-[42px] items-center justify-center rounded-xl bg-[#FAFAFA] px-4 text-xs font-semibold text-[#09090B] transition-colors hover:bg-[#E4E4E7]"
+          >
+            Повторить загрузку
+          </button>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="inline-flex min-h-[42px] items-center justify-center rounded-xl border border-white/[0.12] bg-white/[0.04] px-4 text-xs font-medium text-[#FAFAFA] transition-colors hover:border-white/[0.22] hover:bg-white/[0.09]"
+          >
+            Обновить страницу
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : (
     <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center gap-3 px-6 py-24 text-center">
       <div className="h-9 w-9 animate-spin rounded-full border-2 border-white/15 border-t-[#FAFAFA]" />
       <p className="text-sm text-[#A1A1AA]">
-        {loadingDiscipline ? 'Загрузка материалов дисциплины…' : 'Загрузка базы…'}
+        {loadingDiscipline ? 'Загрузка материалов дисциплины...' : 'Загрузка базы...'}
       </p>
     </div>
   );

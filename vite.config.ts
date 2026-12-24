@@ -129,7 +129,8 @@ function buildDisciplinesManifestCode(disciplinesDir: string): string {
     let parsed: RawDisciplineJson;
     try {
       parsed = JSON.parse(fs.readFileSync(fullPath, 'utf8')) as RawDisciplineJson;
-    } catch {
+    } catch (err) {
+      console.warn(`[studium-disciplines-manifest] Failed to parse ${fileName}:`, err);
       continue;
     }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -225,7 +226,7 @@ function collectDistAssets(distDir: string, currentDir = distDir): string[] {
       results.push(...collectDistAssets(distDir, fullPath));
     } else {
       const rel = '/' + path.relative(distDir, fullPath).replace(/\\/g, '/');
-      if (rel === '/sw.js' || rel.endsWith('.map')) {
+      if (rel === '/sw.js' || rel.endsWith('.map') || rel.startsWith('/assets/aistudio/')) {
         continue;
       }
       results.push(rel);

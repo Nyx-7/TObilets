@@ -35,7 +35,11 @@ async function precacheApp(cache) {
     const result = results[i];
     if (result.status === 'rejected') {
       const url = PRECACHE_URLS[i];
-      if (url === '/' || url === '/index.html' || url.startsWith('/assets/')) {
+      if (
+        url === '/' ||
+        url === '/index.html' ||
+        (url.startsWith('/assets/') && !url.startsWith('/assets/aistudio/'))
+      ) {
         throw result.reason;
       }
     }
@@ -159,12 +163,27 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Hashed Vite assets & remaining static files: cache-first, only storing 200 OK responses
+  // Hashed Vite assets & remaining static files: cache-first, never cache HTML fallbacks for code/data files
+  const isCodeOrDataAsset =
+    url.pathname.startsWith('/assets/') &&
+    /\.(js|mjs|css|json)$/i.test(url.pathname);
+
   event.respondWith(
     caches.match(request).then(async (cached) => {
-      if (cached) return cached;
+      if (cached) {
+        const cachedType = (cached.headers.get('content-type') || '').toLowerCase();
+        if (isCodeOrDataAsset && cachedType.includes('text/html')) {
+          caches.open(CACHE_NAME).then((cache) => cache.delete(request));
+        } else {
+          return cached;
+        }
+      }
       try {
         const response = await fetch(request);
+        const contentType = (response.headers.get('content-type') || '').toLowerCase();
+        if (isCodeOrDataAsset && contentType.includes('text/html')) {
+          return Response.error();
+        }
         if (response.ok) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
