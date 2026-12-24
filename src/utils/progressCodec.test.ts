@@ -5,6 +5,8 @@ import {
   decodeProgressCode,
   encodeProgressCode,
   generateSyncId,
+  getChangedDisciplineAreas,
+  getChangedDisciplineIds,
   hashDisciplinesPayload,
   isValidSyncId,
   mergeAllDisciplines,
@@ -113,6 +115,37 @@ test('mergeAllDisciplines merges multiple disciplines cleanly', () => {
   assert.deepEqual(merged['mdk-01-02'], {
     questionStatuses: { q03: 'learning' },
     masteredFlashcardIds: [],
+  });
+});
+
+test('getChangedDisciplineIds and getChangedDisciplineAreas detect exact dirty discipline and area', () => {
+  const local = {
+    'mdk-01-01': { questionStatuses: { q01: 'mastered' as QuestionStatus }, masteredFlashcardIds: ['fc01'] },
+    'op-09-ohrana-truda': { questionStatuses: { q02: 'learning' as QuestionStatus }, masteredFlashcardIds: [] },
+  };
+  const remote = {
+    'mdk-01-01': { questionStatuses: { q01: 'mastered' as QuestionStatus, q16: 'mastered' as QuestionStatus }, masteredFlashcardIds: ['fc01'] },
+    'op-09-ohrana-truda': { questionStatuses: { q02: 'learning' as QuestionStatus }, masteredFlashcardIds: [] },
+  };
+
+  assert.deepEqual(getChangedDisciplineIds(local, remote), ['mdk-01-01']);
+  assert.deepEqual(getChangedDisciplineAreas(local['mdk-01-01'], remote['mdk-01-01']), {
+    questions: true,
+    flashcards: false,
+  });
+  assert.deepEqual(getChangedDisciplineAreas(local['op-09-ohrana-truda'], remote['op-09-ohrana-truda']), {
+    questions: false,
+    flashcards: false,
+  });
+
+  const cardChanged = {
+    ...remote,
+    'op-09-ohrana-truda': { questionStatuses: { q02: 'learning' as QuestionStatus }, masteredFlashcardIds: ['fc09'] },
+  };
+  assert.deepEqual(getChangedDisciplineIds(local, cardChanged), ['mdk-01-01', 'op-09-ohrana-truda']);
+  assert.deepEqual(getChangedDisciplineAreas(local['op-09-ohrana-truda'], cardChanged['op-09-ohrana-truda']), {
+    questions: false,
+    flashcards: true,
   });
 });
 

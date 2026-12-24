@@ -324,7 +324,8 @@ function MainApp() {
     lastStudyRoute,
     toastMessage,
     pendingRemoteUpdate,
-    pendingBannerUpdate,
+    pendingDisciplineIds,
+    getPendingAreasForDiscipline,
     focusMode,
     setAutoApplyRemote,
     setLastStudyRoute,
@@ -349,6 +350,21 @@ function MainApp() {
     questionIds,
     flashcardIds: activeFlashcardIds,
   });
+
+  const activeDisciplinePending = pendingDisciplineIds.includes(activeDisciplineId);
+  const activePendingAreas = useMemo(
+    () => getPendingAreasForDiscipline(activeDisciplineId),
+    [getPendingAreasForDiscipline, activeDisciplineId],
+  );
+  const headerNeedsSync =
+    route.page === 'discipline' ? activeDisciplinePending : pendingDisciplineIds.length > 0;
+  const pendingDisciplineLabels = useMemo(
+    () =>
+      pendingDisciplineIds.map(
+        (id) => DISCIPLINES.find((d) => d.id === id)?.code ?? id,
+      ),
+    [pendingDisciplineIds],
+  );
 
   const [highlightQuery, setHighlightQuery] = useState<string>('');
   const [ticketsInitialSubTab, setTicketsInitialSubTab] = useState<TicketsSubTab | null>(null);
@@ -1264,8 +1280,10 @@ function MainApp() {
         totalTopics={headerTopicCount}
         availableTabs={availableTabs}
         syncId={syncId}
-        syncState={syncState}
-        hasPendingUpdate={Boolean(pendingRemoteUpdate)}
+        syncState={
+          syncState === 'conflict' && !headerNeedsSync ? 'saved' : syncState
+        }
+        hasPendingUpdate={headerNeedsSync}
         bgAnimationEnabled={bgAnimationEnabled}
         onToggleBgAnimation={handleToggleBgAnimation}
         focusMode={focusMode}
@@ -1350,6 +1368,10 @@ function MainApp() {
               bgAnimationEnabled={bgAnimationEnabled}
               onBeforeSwipeBack={markSkipNextViewTransition}
               onReturnToList={handleReturnToList}
+              needsQuestionsSync={activePendingAreas.questions}
+              needsFlashcardsSync={activePendingAreas.flashcards}
+              syncSource={pendingRemoteUpdate?.source ?? null}
+              onSyncDiscipline={() => applyPendingRemoteUpdate(activeDisciplineId)}
             />
           ) : (
             loadingFallback
@@ -1410,7 +1432,7 @@ function MainApp() {
           appUpdateAvailable={appUpdateAvailable}
           onConfirmAppUpdate={applyAppUpdate}
           onDismissAppUpdate={dismissAppUpdate}
-          pendingUpdate={pendingBannerUpdate}
+          pendingUpdate={null}
           toastMessage={appUpdatedToast ?? toastMessage}
           onApplyUpdate={applyPendingRemoteUpdate}
           onDismissUpdate={dismissPendingRemoteUpdate}
@@ -1464,11 +1486,18 @@ function MainApp() {
         onClose={closeSync}
         triggerRef={syncTriggerRef}
         syncId={syncId}
-        syncState={syncState}
+        syncState={
+          syncState === 'conflict' && !headerNeedsSync ? 'saved' : syncState
+        }
         syncError={syncError}
         lastSyncedAt={lastSyncedAt}
-        hasPendingUpdate={Boolean(pendingRemoteUpdate)}
-        onApplyPendingUpdate={applyPendingRemoteUpdate}
+        hasPendingUpdate={headerNeedsSync}
+        pendingDisciplineLabels={pendingDisciplineLabels}
+        onApplyPendingUpdate={() =>
+          applyPendingRemoteUpdate(
+            route.page === 'discipline' && activeDisciplinePending ? activeDisciplineId : undefined,
+          )
+        }
         autoApplyRemote={autoApplyRemote}
         onToggleAutoApplyRemote={setAutoApplyRemote}
         onCreateCloudSync={createCloudSync}

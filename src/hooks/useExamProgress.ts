@@ -12,6 +12,8 @@ import { DEFAULT_DISCIPLINE_ID } from '../data/disciplines';
 import {
   decodeProgressCode,
   generateSyncId,
+  getChangedDisciplineAreas,
+  getChangedDisciplineIds,
   hashDisciplinesPayload,
   isValidSyncId,
   mergeAllDisciplines,
@@ -46,8 +48,8 @@ const KEYS = {
 const CONSENT_COOKIE = 'mdk0101_consent';
 const VALID_FONT_SIZES: FontSizeOption[] = ['sm', 'md', 'lg'];
 const EMPTY_DISCIPLINE: DisciplineProgress = { questionStatuses: {}, masteredFlashcardIds: [] };
-const POLL_INTERVAL_MS = 60_000;
-const VISIBILITY_THROTTLE_MS = 10_000;
+const POLL_INTERVAL_MS = 4_000;
+const VISIBILITY_THROTTLE_MS = 2_000;
 const PUSH_DEBOUNCE_MS = 1_500;
 
 function hasConsentCookie(): boolean {
@@ -796,7 +798,7 @@ export function useExamProgress({
     void fetchFromCloud(syncId, { mode: 'auto-sync', silent: false });
   }, [syncId, canPersist, fetchFromCloud]);
 
-  // Background check for updates from other devices (visibility/focus throttled 10s + every 60s)
+  // Background check for updates from other devices (visibility/focus throttled 2s + every 4s)
   useEffect(() => {
     if (!syncId || !canPersist || isUnconfigured) return;
 
@@ -831,7 +833,7 @@ export function useExamProgress({
     };
   }, [syncId, canPersist, isUnconfigured, fetchFromCloud]);
 
-  const applyPendingRemoteUpdate = useCallback(() => {
+  const applyPendingRemoteUpdate = useCallback((targetDisciplineId?: string) => {
     const pending = pendingRemoteUpdateRef.current;
     if (!pending) return;
 
@@ -840,15 +842,90 @@ export function useExamProgress({
       pushTimerRef.current = null;
     }
 
-    const remoteHash = hashDisciplinesPayload(pending.disciplines);
-    const localHash = hashDisciplinesPayload(disciplinesRef.current);
-    const localDirty =
+    const remoteFullHash = hashDisciplinesPayload(pending.disciplines);
+    const localSnapshot = disciplinesRef.current;
+    const localFullHash = hashDisciplinesPayload(localSnapshot);
+    const localDirtyGlobal =
       pending.source === 'conflict' ||
       userMutatedRef.current ||
-      localHash !== lastSyncedPayloadHashRef.current;
+      localFullHash !== lastSyncedPayloadHashRef.current;
 
-    const nextDisciplines = localDirty
-      ? mergeAllDisciplines(disciplinesRef.current, pending.disciplines)
+    if (targetDisciplineId) {
+      const localDisc = localSnapshot[targetDisciplineId] ?? EMPTY_DISCIPLINE;
+      const remoteDisc = pending.disciplines[targetDisciplineId] ?? EMPTY_DISCIPLINE;
+      const discDirty =
+        pending.source === 'conflict' ||
+        userMutatedRef.current ||
+        localFullHash !== lastSyncedPayloadHashRef.current;
+
+      const nextTargetDisc = discDirty ? mergeProgress(localDisc, remoteDisc) : remoteDisc;
+      const nextLocalDisciplines: Record<string, DisciplineProgress> = {
+        ...localSnapshot,
+        [targetDisciplineId]: nextTargetDisc,
+      };
+      const remainingIds = getChangedDisciplineIds(nextLocalDisciplines, pending.disciplines);
+      const nextTargetHash = hashDisciplinesPayload({ [targetDisciplineId]: nextTargetDisc });
+      const remoteTargetHash = hashDisciplinesPayload({ [targetDisciplineId]: remoteDisc });
+
+      setDisciplines(nextLocalDisciplines);
+      disciplinesRef.current = nextLocalDisciplines;
+
+      if (nextTargetHash !== remoteTargetHash && syncIdRef.current) {
+        // Push only the synced discipline merged onto pending.disciplines so we never overwrite
+        // other disciplines that are still newer on the server!
+        const outgoingServerSnapshot: Record<string, DisciplineProgress> = {
+          ...pending.disciplines,
+          [targetDisciplineId]: nextTargetDisc,
+        };
+        if (remainingIds.length === 0) {
+          setSyncRev(pending.rev);
+          syncRevRef.current = pending.rev;
+          setLastSyncedAt(pending.updatedAt);
+          lastSyncedPayloadHashRef.current = remoteFullHash;
+          userMutatedRef.current = false;
+          setPendingRemoteUpdate(null);
+          pendingRemoteUpdateRef.current = null;
+          setPendingToastDismissed(false);
+        } else {
+          const nextPending: PendingRemoteUpdate = {
+            ...pending,
+            disciplines: outgoingServerSnapshot,
+          };
+          pendingRemoteUpdateRef.current = nextPending;
+          setPendingRemoteUpdate(nextPending);
+        }
+        void pushToCloud(syncIdRef.current, outgoingServerSnapshot, {
+          action: 'update',
+          baseRev: pending.rev,
+        }).then((res) => {
+          if (res.ok) {
+            showToast('Прогресс объединён и синхронизирован');
+          }
+        });
+        return;
+      }
+
+      if (remainingIds.length === 0) {
+        const nextHash = hashDisciplinesPayload(nextLocalDisciplines);
+        setSyncRev(pending.rev);
+        syncRevRef.current = pending.rev;
+        setLastSyncedAt(pending.updatedAt);
+        persistLastSyncedHash(nextHash);
+        userMutatedRef.current = false;
+        setPendingRemoteUpdate(null);
+        pendingRemoteUpdateRef.current = null;
+        setPendingToastDismissed(false);
+        setSyncState('saved');
+      } else {
+        setPendingRemoteUpdate({ ...pending });
+        setSyncState('conflict');
+      }
+      showToast('Билеты синхронизированы');
+      return;
+    }
+
+    const nextDisciplines = localDirtyGlobal
+      ? mergeAllDisciplines(localSnapshot, pending.disciplines)
       : pending.disciplines;
     const nextHash = hashDisciplinesPayload(nextDisciplines);
 
@@ -857,13 +934,13 @@ export function useExamProgress({
     setSyncRev(pending.rev);
     syncRevRef.current = pending.rev;
     setLastSyncedAt(pending.updatedAt);
-    lastSyncedPayloadHashRef.current = remoteHash;
+    lastSyncedPayloadHashRef.current = remoteFullHash;
     userMutatedRef.current = false;
     setPendingRemoteUpdate(null);
     pendingRemoteUpdateRef.current = null;
     setPendingToastDismissed(false);
 
-    if (nextHash !== remoteHash && syncIdRef.current) {
+    if (nextHash !== remoteFullHash && syncIdRef.current) {
       void pushToCloud(syncIdRef.current, nextDisciplines, {
         action: 'update',
         baseRev: pending.rev,
@@ -1121,6 +1198,25 @@ export function useExamProgress({
     [disciplines],
   );
 
+  const pendingDisciplineIds = useMemo(
+    () =>
+      pendingRemoteUpdate
+        ? getChangedDisciplineIds(disciplines, pendingRemoteUpdate.disciplines)
+        : [],
+    [disciplines, pendingRemoteUpdate],
+  );
+
+  const getPendingAreasForDiscipline = useCallback(
+    (disciplineId: string): { questions: boolean; flashcards: boolean } => {
+      if (!pendingRemoteUpdate) return { questions: false, flashcards: false };
+      return getChangedDisciplineAreas(
+        disciplines[disciplineId],
+        pendingRemoteUpdate.disciplines[disciplineId],
+      );
+    },
+    [disciplines, pendingRemoteUpdate],
+  );
+
   const dismissImportedNotice = useCallback(() => setImportedNotice(null), []);
   const dismissToast = useCallback(() => setToastMessage(null), []);
   const connectCloudSync = useCallback(
@@ -1147,6 +1243,8 @@ export function useExamProgress({
     toastMessage,
     pendingRemoteUpdate,
     pendingBannerUpdate: pendingToastDismissed ? null : pendingRemoteUpdate,
+    pendingDisciplineIds,
+    getPendingAreasForDiscipline,
     focusMode,
     setAutoApplyRemote,
     setLastStudyRoute,

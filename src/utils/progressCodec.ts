@@ -239,6 +239,46 @@ export function mergeAllDisciplines(
   return merged;
 }
 
+export function getChangedDisciplineIds(
+  local: Record<string, DisciplineProgress>,
+  remote: Record<string, DisciplineProgress>,
+): string[] {
+  const allIds = Array.from(new Set([...Object.keys(local), ...Object.keys(remote)])).sort();
+  const changed: string[] = [];
+  for (const id of allIds) {
+    const localDisc = local[id] ?? { questionStatuses: {}, masteredFlashcardIds: [] };
+    const remoteDisc = remote[id] ?? { questionStatuses: {}, masteredFlashcardIds: [] };
+    const areas = getChangedDisciplineAreas(localDisc, remoteDisc);
+    if (areas.questions || areas.flashcards) {
+      changed.push(id);
+    }
+  }
+  return changed;
+}
+
+export function getChangedDisciplineAreas(
+  local: DisciplineProgress | undefined,
+  remote: DisciplineProgress | undefined,
+): { questions: boolean; flashcards: boolean } {
+  const localQ = sanitizeQuestionStatuses(local?.questionStatuses);
+  const remoteQ = sanitizeQuestionStatuses(remote?.questionStatuses);
+  const qKeys = new Set([...Object.keys(localQ), ...Object.keys(remoteQ)]);
+  let questionsChanged = false;
+  for (const k of qKeys) {
+    if (localQ[k] !== remoteQ[k]) {
+      questionsChanged = true;
+      break;
+    }
+  }
+
+  const localF = sanitizeFlashcardIds(local?.masteredFlashcardIds).sort();
+  const remoteF = sanitizeFlashcardIds(remote?.masteredFlashcardIds).sort();
+  const flashcardsChanged =
+    localF.length !== remoteF.length || localF.some((id, idx) => id !== remoteF[idx]);
+
+  return { questions: questionsChanged, flashcards: flashcardsChanged };
+}
+
 function bytesToBase64Url(bytes: Uint8Array): string {
   let binary = '';
   for (let i = 0; i < bytes.length; i += 1) {

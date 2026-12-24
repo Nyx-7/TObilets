@@ -28,6 +28,7 @@ interface SyncModalProps {
   syncError: string | null;
   lastSyncedAt: number | null;
   hasPendingUpdate?: boolean;
+  pendingDisciplineLabels?: string[];
   onApplyPendingUpdate?: () => void;
   autoApplyRemote: boolean;
   onToggleAutoApplyRemote: (value: boolean) => void;
@@ -131,6 +132,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
   syncError,
   lastSyncedAt,
   hasPendingUpdate = false,
+  pendingDisciplineLabels = [],
   onApplyPendingUpdate,
   autoApplyRemote,
   onToggleAutoApplyRemote,
@@ -592,7 +594,9 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                     {needsSync && onApplyPendingUpdate && (
                       <div className="flex flex-wrap items-center justify-between gap-3 bg-[#EAB308]/[0.09] px-5 py-3 text-xs text-[#FEF08A]">
                         <span className="min-w-0 leading-relaxed">
-                          На другом устройстве есть новые данные. Нажмите, чтобы безопасно объединить изменения.
+                          {pendingDisciplineLabels.length > 0
+                            ? `Ожидают синхронизации: ${pendingDisciplineLabels.join(', ')}.`
+                            : 'На другом устройстве есть новые данные. Нажмите, чтобы безопасно объединить изменения.'}
                         </span>
                         <button
                           type="button"

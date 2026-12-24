@@ -7,6 +7,7 @@ import {
   List,
   Maximize2,
   Minimize2,
+  RefreshCw,
   RotateCcw,
   Shield,
   Star,
@@ -84,6 +85,10 @@ interface QuestionsViewProps {
   bgAnimationEnabled?: boolean;
   onBeforeSwipeBack?: () => void;
   onReturnToList?: (section: 'topics' | 'tickets', options?: { fromSwipe?: boolean }) => void;
+  needsQuestionsSync?: boolean;
+  needsFlashcardsSync?: boolean;
+  syncSource?: 'poll' | 'conflict' | null;
+  onSyncDiscipline?: () => void;
 }
 
 interface OverviewBlockConfig {
@@ -192,6 +197,10 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   bgAnimationEnabled = true,
   onBeforeSwipeBack,
   onReturnToList,
+  needsQuestionsSync = false,
+  needsFlashcardsSync = false,
+  syncSource = null,
+  onSyncDiscipline,
 }) => {
   const isDesktop = useIsDesktop();
   const [subTab, setSubTab] = useState<TicketsSubTab>(() => initialSubTab ?? 'all');
@@ -855,12 +864,41 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
           </p>
         </header>
 
-        <FlashcardsTrainer
-          disciplineId={disciplineId}
-          flashcards={flashcards}
-          masteredSet={masteredSet}
-          onSetFlashcardMastered={onSetFlashcardMastered}
-        />
+        <div className="relative">
+          <div className={needsFlashcardsSync ? 'pointer-events-none select-none opacity-35 grayscale-[0.5] blur-[2px]' : ''}>
+            <FlashcardsTrainer
+              disciplineId={disciplineId}
+              flashcards={flashcards}
+              masteredSet={masteredSet}
+              onSetFlashcardMastered={onSetFlashcardMastered}
+            />
+          </div>
+          {needsFlashcardsSync && onSyncDiscipline && (
+            <div className="absolute inset-0 z-20 flex items-center justify-center rounded-2xl bg-[#09090D]/55 p-4 backdrop-blur-[4px]">
+              <div className="w-full max-w-sm rounded-2xl border border-white/[0.14] bg-[#111116]/95 p-5 text-center shadow-2xl">
+                <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-[#EAB308]/30 bg-[#EAB308]/12 text-[#FACC15]">
+                  <RefreshCw className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <h2 className="font-display mt-3 text-base font-semibold text-[#FAFAFA]">
+                  Нужно синхронизировать
+                </h2>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#A1A1AA]">
+                  {syncSource === 'conflict'
+                    ? 'Есть изменения по карточкам и здесь, и на другом устройстве. Мы безопасно объединим их.'
+                    : 'На другом устройстве обновился прогресс по карточкам этой дисциплины.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={onSyncDiscipline}
+                  className="mt-4 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#FAFAFA] px-4 text-xs font-semibold text-[#09090B] transition-colors hover:bg-[#E4E4E7] active:scale-[0.98]"
+                >
+                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                  <span>Синхронизировать</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </section>
     );
   }
@@ -869,8 +907,39 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   return (
     <section
       aria-label="Экзаменационные билеты"
-      className="mx-auto flex w-full max-w-[1920px] flex-1 flex-col lg:flex-row"
+      className="relative mx-auto flex w-full max-w-[1920px] flex-1 flex-col lg:flex-row"
     >
+      {/* Mobile-adapted sync banner when viewing the tickets list */}
+      {needsQuestionsSync && onSyncDiscipline && !mobileDetailOpen && (
+        <div className="sticky top-[52px] z-30 border-b border-white/[0.1] bg-[#0F0F14]/95 px-3 py-3 backdrop-blur-xl md:top-[56px] lg:hidden">
+          <div className="flex flex-col gap-2.5 rounded-xl border border-white/[0.12] bg-white/[0.04] p-3.5">
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#EAB308]/30 bg-[#EAB308]/14 text-[#FACC15]">
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-[#FAFAFA]">
+                  Нужно синхронизировать
+                </p>
+                <p className="mt-0.5 text-xs leading-snug text-[#A1A1AA]">
+                  {syncSource === 'conflict'
+                    ? 'Есть изменения и здесь, и на другом устройстве. Объединим без потерь.'
+                    : 'Прогресс по билетам изменился на другом устройстве.'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onSyncDiscipline}
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#FAFAFA] px-4 text-xs font-semibold text-[#09090B] transition-colors active:scale-[0.98]"
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              <span>Синхронизировать</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Left Column: sticky ticket list + sub-tabs + progress gauge + filters */}
       <aside
         ref={swipeBack.underlayRef}
@@ -1038,7 +1107,13 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
         </div>
 
         {/* Dense hairline-divided ticket feed */}
-        <div className="space-scroll flex-1 overflow-visible pb-24 lg:overflow-y-auto lg:pb-6">
+        <div
+          className={`space-scroll flex-1 overflow-visible pb-24 lg:overflow-y-auto lg:pb-6 ${
+            needsQuestionsSync
+              ? 'pointer-events-none select-none opacity-40 grayscale-[0.5] lg:opacity-100 lg:grayscale-0'
+              : ''
+          }`}
+        >
           {filteredQuestions.length === 0 ? (
             <div className="px-5 py-12 text-center">
               <p className="text-sm font-medium text-[#FAFAFA]">Билеты не найдены</p>
@@ -1151,7 +1226,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               ? 'flex flex-col border-l border-white/[0.12] bg-transparent lg:border-l-0'
               : 'flex flex-col'
             : 'hidden lg:block'
-        } min-w-0 flex-1 pb-4 lg:pb-16`}
+        } relative min-w-0 flex-1 pb-4 lg:pb-16`}
       >
         {/* Mobile sticky reader top bar (flush directly under 52px/56px header) */}
         <div className="obs-header-glass sticky top-[52px] z-20 flex items-center justify-between gap-2 border-b border-white/[0.08] px-3 py-1.5 md:top-[56px] lg:hidden">
@@ -1680,6 +1755,65 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             </div>
           )}
         </aside>
+      )}
+
+      {/* Mobile-adapted sync panel inside single ticket reader (keeps back bar clickable!) */}
+      {needsQuestionsSync && onSyncDiscipline && mobileDetailOpen && (
+        <div className="fixed inset-x-0 top-[108px] bottom-[68px] z-30 flex items-center justify-center bg-[#09090D]/82 p-4 backdrop-blur-md md:top-[112px] lg:hidden">
+          <div className="w-full max-w-sm rounded-2xl border border-white/[0.14] bg-[#111116]/96 p-5 text-center shadow-2xl">
+            <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-[#EAB308]/30 bg-[#EAB308]/14 text-[#FACC15]">
+              <RefreshCw className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <h2 className="font-display mt-3 text-base font-semibold text-[#FAFAFA]">
+              Нужно синхронизировать
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-[#A1A1AA]">
+              {syncSource === 'conflict'
+                ? 'Есть изменения и здесь, и на другом устройстве. Мы безопасно объединим их.'
+                : 'На другом устройстве обновился прогресс по билетам этой дисциплины.'}
+            </p>
+            <button
+              type="button"
+              onClick={onSyncDiscipline}
+              className="mt-4 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#FAFAFA] px-4 text-sm font-semibold text-[#09090B] transition-colors active:scale-[0.98]"
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              <span>Синхронизировать</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Desktop scoped gray frosted overlay over ticket numbers + ticket text */}
+      {needsQuestionsSync && onSyncDiscipline && (
+        <div
+          role="region"
+          aria-live="polite"
+          aria-label="Требуется синхронизация билетов"
+          className="pointer-events-auto absolute inset-0 z-30 hidden items-start justify-center bg-[#09090D]/72 pt-28 backdrop-blur-[5px] grayscale-[0.4] lg:flex"
+        >
+          <div className="sticky top-28 mx-4 w-full max-w-md rounded-2xl border border-white/[0.14] bg-[#121218]/94 p-6 text-center shadow-[0_24px_64px_rgba(0,0,0,0.72)]">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-[#EAB308]/30 bg-[#EAB308]/12 text-[#FACC15]">
+              <RefreshCw className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <h2 className="font-display mt-3.5 text-lg font-semibold text-[#FAFAFA]">
+              Нужно синхронизировать
+            </h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-[#A1A1AA]">
+              {syncSource === 'conflict'
+                ? 'Есть изменения по билетам и на этом устройстве, и на другом. Нажмите, чтобы безопасно объединить прогресс.'
+                : 'На другом устройстве изменился прогресс по билетам этой дисциплины. Синхронизируйте, чтобы увидеть актуальные отметки.'}
+            </p>
+            <button
+              type="button"
+              onClick={onSyncDiscipline}
+              className="mt-5 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#FAFAFA] px-5 text-sm font-semibold text-[#09090B] transition-colors hover:bg-[#E4E4E7] active:scale-[0.98]"
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              <span>Синхронизировать</span>
+            </button>
+          </div>
+        </div>
       )}
     </section>
   );
