@@ -36,6 +36,7 @@ import {
 import { ContentRenderer, HighlightedText } from './ContentRenderer';
 import { FontSizeControl } from './FontSizeControl';
 import { useInteractiveSwipeBack } from '../hooks/useInteractiveSwipeBack';
+import { getListScroll, saveListScroll } from '../utils/scrollMemory';
 
 type TheoryMode = Exclude<TopicKind, 'cheatsheet'>;
 
@@ -172,25 +173,14 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
   const [mobileTocOpen, setMobileTocOpen] = useState<boolean>(false);
   const [readProgress, setReadProgress] = useState<number>(0);
   const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
-  const [mobileDetailOpen, setMobileDetailOpen] = useState<boolean>(() =>
-    typeof window !== 'undefined'
-      ? Boolean(selectedTopicId && window.location.pathname.includes('/topics/'))
-      : false,
-  );
+  const mobileDetailOpen = !isDesktop && Boolean(selectedTopicId);
 
   const readerPaneRef = useRef<HTMLElement>(null);
   const lastProgressRef = useRef<number | null>(null);
-  const listScrollMapRef = useRef<Map<string, number>>(new Map());
   const prevMobileDetailRef = useRef<boolean>(mobileDetailOpen);
-  const scrollKey = hasKindModes ? `${disciplineId}:${activeMode}` : `${disciplineId}:all`;
-  const [expandedCats, setExpandedCats] = useState<Record<string, boolean>>(
-    () => expandedCatsCache.get(scrollKey) ?? {},
-  );
-
-  // Sync expanded categories from module cache when discipline or mode changes
-  useEffect(() => {
-    setExpandedCats(expandedCatsCache.get(scrollKey) ?? {});
-  }, [scrollKey]);
+  const scrollKey = hasKindModes ? `${disciplineId}:topics:${activeMode}` : `${disciplineId}:topics:all`;
+  const [, setExpandedVersion] = useState<number>(0);
+  const expandedCats = expandedCatsCache.get(scrollKey) ?? {};
 
   // Reset mode on discipline switch
   useEffect(() => {
@@ -301,42 +291,38 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
     return flat;
   }, [allGroupedTopics]);
 
-  const lastSelectedRef = useRef<string | null>(selectedTopicId);
-  useLayoutEffect(() => {
-    if (selectedTopicId && selectedTopicId !== lastSelectedRef.current) {
-      if (window.innerWidth < 1024) {
-        setMobileDetailOpen(true);
-      }
-      lastSelectedRef.current = selectedTopicId;
-    } else if (!selectedTopicId) {
-      setMobileDetailOpen(false);
-      lastSelectedRef.current = null;
-    }
-  }, [selectedTopicId]);
-
   // Synchronously restore saved mobile list scroll position before paint (button, swipe, or popstate)
   useLayoutEffect(() => {
     const wasDetail = prevMobileDetailRef.current;
     prevMobileDetailRef.current = mobileDetailOpen;
     if (typeof window === 'undefined' || window.innerWidth >= 1024) return;
     if (wasDetail && !mobileDetailOpen) {
-      const savedY = listScrollMapRef.current.get(scrollKey) ?? 0;
+      const savedY = getListScroll(scrollKey);
       window.scrollTo({ top: savedY, behavior: 'auto' });
+      const rafId = window.requestAnimationFrame(() => {
+        if (Math.abs(window.scrollY - savedY) > 2) {
+          window.scrollTo({ top: savedY, behavior: 'auto' });
+        }
+      });
+      return () => window.cancelAnimationFrame(rafId);
     }
   }, [mobileDetailOpen, scrollKey]);
 
-  // Auto-expand the category containing an explicitly selected topic (direct link / search / cross-link)
-  useEffect(() => {
-    if (!selectedTopicId) return;
+  // Synchronously know the category containing an explicitly selected topic (direct link / search / cross-link)
+  const autoExpandedCategory = useMemo(() => {
+    if (!selectedTopicId) return null;
     const ownerGroup = allGroupedTopics.find((g) => g.topics.some((t) => t.id === selectedTopicId));
-    if (!ownerGroup) return;
-    setExpandedCats((prev) => {
-      if (prev[ownerGroup.category]) return prev;
-      const next = { ...prev, [ownerGroup.category]: true };
-      expandedCatsCache.set(scrollKey, next);
-      return next;
-    });
-  }, [selectedTopicId, allGroupedTopics, scrollKey]);
+    return ownerGroup ? ownerGroup.category : null;
+  }, [selectedTopicId, allGroupedTopics]);
+
+  // Persist auto-expanded category synchronously before paint so returning to the list keeps full height
+  useLayoutEffect(() => {
+    if (!autoExpandedCategory) return;
+    const prev = expandedCatsCache.get(scrollKey) ?? {};
+    if (prev[autoExpandedCategory]) return;
+    expandedCatsCache.set(scrollKey, { ...prev, [autoExpandedCategory]: true });
+    setExpandedVersion((v) => v + 1);
+  }, [autoExpandedCategory, scrollKey]);
 
   // Always keep a topic open on desktop (lg+) matching Tickets workspace
   useEffect(() => {
@@ -475,11 +461,10 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
   };
 
   const toggleCategoryExpand = (cat: string) => {
-    setExpandedCats((prev) => {
-      const next = { ...prev, [cat]: !prev[cat] };
-      expandedCatsCache.set(scrollKey, next);
-      return next;
-    });
+    const prev = expandedCatsCache.get(scrollKey) ?? {};
+    const next = { ...prev, [cat]: !prev[cat] };
+    expandedCatsCache.set(scrollKey, next);
+    setExpandedVersion((v) => v + 1);
   };
 
   const allGroupsExpanded =
@@ -488,22 +473,21 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
   const handleToggleAllCategories = () => {
     if (allGroupsExpanded) {
       expandedCatsCache.set(scrollKey, {});
-      setExpandedCats({});
     } else {
       const next: Record<string, boolean> = {};
       for (const g of groupedTopics) {
         next[g.category] = true;
       }
       expandedCatsCache.set(scrollKey, next);
-      setExpandedCats(next);
     }
+    setExpandedVersion((v) => v + 1);
   };
 
   const handleOpenTopic = (topicId: string) => {
     const isMobile = typeof window !== 'undefined' && window.innerWidth < 1024;
     if (isMobile) {
       if (!mobileDetailOpen) {
-        listScrollMapRef.current.set(scrollKey, window.scrollY);
+        saveListScroll(scrollKey, window.scrollY);
       }
       onSelectTopic(topicId, { fromList: true, replace: false });
     } else {
@@ -521,7 +505,6 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
     if (onReturnToList) {
       onReturnToList('topics');
     } else {
-      setMobileDetailOpen(false);
       onSelectTopic(null);
     }
   };
@@ -531,7 +514,6 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
       onReturnToList('topics', { fromSwipe: true });
     } else {
       onBeforeSwipeBack?.();
-      setMobileDetailOpen(false);
       onSelectTopic(null);
     }
   };
@@ -540,13 +522,13 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
     enabled: mobileDetailOpen,
     onBack: handleSwipeBack,
     animEnabled: bgAnimationEnabled,
-    savedListScrollY: listScrollMapRef.current.get(scrollKey) ?? 0,
+    savedListScrollY: getListScroll(scrollKey),
   });
 
   const handleSwitchMode = (nextMode: TheoryMode) => {
     if (nextMode === activeMode) return;
     if (typeof window !== 'undefined' && window.innerWidth < 1024 && !mobileDetailOpen) {
-      listScrollMapRef.current.set(scrollKey, window.scrollY);
+      saveListScroll(scrollKey, window.scrollY);
     }
     setActiveMode(nextMode);
     setLocalQuery('');
@@ -558,8 +540,8 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
       onSelectTopic(firstTopic ? firstTopic.id : null, { replace: true, skipTransition: true });
     } else {
       onSelectTopic(null, { replace: true, skipTransition: true });
-      const nextKey = `${disciplineId}:${nextMode}`;
-      const savedY = listScrollMapRef.current.get(nextKey) ?? 0;
+      const nextKey = `${disciplineId}:topics:${nextMode}`;
+      const savedY = getListScroll(nextKey);
       window.scrollTo({ top: savedY, behavior: 'auto' });
     }
   };
@@ -590,14 +572,14 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
         className={`${
           mobileDetailOpen
             ? swipeBack.isSwiping
-              ? 'fixed inset-x-0 top-[52px] bottom-0 z-20 flex overflow-y-auto bg-[#040406] pb-24 md:top-[56px] lg:static lg:inset-auto lg:z-auto lg:overflow-visible lg:bg-transparent lg:pb-0'
+              ? 'fixed inset-x-0 top-[52px] bottom-0 z-20 block overflow-y-auto bg-[#040406] pb-24 md:top-[56px] lg:static lg:inset-auto lg:z-auto lg:flex lg:overflow-visible lg:bg-transparent lg:pb-0'
               : 'hidden lg:flex'
             : 'flex'
         } ${
           focusMode ? 'lg:hidden' : 'lg:w-[360px] 2xl:w-[400px]'
-        } shrink-0 flex-col border-white/[0.08] bg-[#0A0A0D]/60 backdrop-blur-md lg:sticky lg:top-14 lg:h-[calc(100vh-56px)] lg:border-r`}
+        } shrink-0 flex-col border-white/[0.08] bg-transparent lg:sticky lg:top-14 lg:h-[calc(100vh-56px)] lg:border-r lg:bg-[#09090D]/44 lg:backdrop-blur-[6px]`}
       >
-        <div className="space-y-2.5 border-b border-white/[0.08] px-3 py-3">
+        <div className="space-y-2.5 border-b border-white/[0.08] bg-[#09090D]/55 px-3 py-3 backdrop-blur-md lg:bg-transparent lg:backdrop-blur-none">
           {/* Mobile breadcrumbs on list view */}
           <nav
             aria-label="Хлебные крошки"
@@ -739,7 +721,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
         </div>
 
         {/* Smooth CSS Grid accordion category tree (collapsed by default on both mobile & desktop) */}
-        <div className="space-scroll flex-1 overflow-y-auto pb-24 lg:pb-6">
+        <div className="space-scroll flex-1 overflow-visible pb-24 lg:overflow-y-auto lg:pb-6">
           {groupedTopics.length === 0 ? (
             <div className="px-5 py-12 text-center">
               <p className="text-sm font-medium text-[#FAFAFA]">Подходящих материалов не найдено</p>
@@ -755,14 +737,17 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
           ) : (
             <div className="divide-y divide-white/[0.06]">
               {groupedTopics.map((group) => {
-                const isExpanded = Boolean(localQuery.trim()) || Boolean(expandedCats[group.category]);
+                const isExpanded =
+                  Boolean(localQuery.trim()) ||
+                  Boolean(expandedCats[group.category]) ||
+                  group.category === autoExpandedCategory;
                 return (
                   <div key={group.category}>
                     <button
                       type="button"
                       onClick={() => toggleCategoryExpand(group.category)}
                       aria-expanded={isExpanded}
-                      className={`flex min-h-[42px] w-full items-center justify-between gap-2 bg-white/[0.02] px-3.5 py-2 text-left text-[11px] font-medium transition-colors hover:bg-white/[0.045] hover:text-[#FAFAFA] ${
+                      className={`flex min-h-[42px] w-full items-center justify-between gap-2 bg-white/[0.025] px-3.5 py-2 text-left text-[11px] font-medium transition-colors hover:bg-white/[0.045] hover:text-[#FAFAFA] ${
                         isExpanded ? 'text-[#E4E4E7]' : 'text-[#A1A1AA]'
                       }`}
                     >
@@ -1199,7 +1184,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
       {activeTopic && !focusMode && (
         <aside
           aria-label="Содержание и связанные билеты"
-          className="space-scroll hidden w-[300px] shrink-0 flex-col overflow-y-auto border-l border-white/[0.08] bg-[#0A0A0D]/50 px-5 py-6 backdrop-blur-md 2xl:sticky 2xl:top-14 2xl:flex 2xl:h-[calc(100vh-56px)]"
+          className="space-scroll hidden w-[300px] shrink-0 flex-col overflow-y-auto border-l border-white/[0.08] px-5 py-6 lg:bg-[#09090D]/44 lg:backdrop-blur-[6px] 2xl:sticky 2xl:top-14 2xl:flex 2xl:h-[calc(100vh-56px)]"
         >
           <button
             type="button"

@@ -116,6 +116,7 @@ export function useInteractiveSwipeBack({
       underlay.style.transform = '';
       underlay.style.transition = '';
       underlay.style.willChange = '';
+      underlay.style.visibility = '';
     }
     if (dim) {
       dim.style.opacity = '';
@@ -160,12 +161,13 @@ export function useInteractiveSwipeBack({
     }
   }, []);
 
-  // Restore saved list scroll offset and apply the first locked frame right when underlay mounts.
+  // Restore saved list scroll offset before exposing underlay so it never flashes scrollTop=0.
   useLayoutEffect(() => {
     if (!isSwiping) return;
     const underlay = underlayRef.current;
     if (underlay) {
       underlay.scrollTop = Math.max(0, savedScrollRef.current);
+      underlay.style.visibility = 'visible';
     }
     if (pendingDragRef.current) {
       applyFrame(pendingDragRef.current.dx, pendingDragRef.current.progress);
@@ -251,6 +253,9 @@ export function useInteractiveSwipeBack({
           g.locked = true;
           const clampedDx = Math.max(0, Math.min(dx, g.width));
           pendingDragRef.current = { dx: clampedDx, progress: clampedDx / g.width };
+          if (underlayRef.current) {
+            underlayRef.current.style.visibility = 'hidden';
+          }
           setIsSwiping(true);
         } else {
           return;

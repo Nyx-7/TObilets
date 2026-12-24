@@ -40,6 +40,7 @@ import { FlashcardsTrainer } from './FlashcardsTrainer';
 import { FontSizeControl } from './FontSizeControl';
 import { StatusToggle } from './StatusToggle';
 import { useInteractiveSwipeBack } from '../hooks/useInteractiveSwipeBack';
+import { getListScroll, saveListScroll } from '../utils/scrollMemory';
 
 export type TicketsSubTab = 'all' | 'priority' | 'cards';
 
@@ -197,20 +198,15 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   const [category, setCategory] = useState<string>('all');
   const [priorityOnly, setPriorityOnly] = useState<boolean>(false);
   const [statusFilter, setStatusFilter] = useState<LearnStatusFilter>('all');
-  const [mobileDetailOpen, setMobileDetailOpen] = useState<boolean>(() =>
-    typeof window !== 'undefined'
-      ? Boolean(selectedQuestionId && window.location.pathname.includes('/tickets/'))
-      : false,
-  );
+  const mobileDetailOpen = !isDesktop && Boolean(selectedQuestionId);
   const [activeTopicFilter, setActiveTopicFilter] = useState<string>('all');
   const [readProgress, setReadProgress] = useState<number>(0);
 
   const readerPaneRef = useRef<HTMLDivElement>(null);
   const lastProgressRef = useRef<number | null>(null);
-  const listScrollMapRef = useRef<Map<string, number>>(new Map());
   const prevMobileDetailRef = useRef<boolean>(mobileDetailOpen);
   const returnSubTabRef = useRef<TicketsSubTab | null>(null);
-  const scrollKey = `${disciplineId}:${subTab}`;
+  const scrollKey = `${disciplineId}:tickets:${subTab}`;
 
   const isMdk = disciplineId === 'mdk-01-01';
   const cheatSheetTopic = useMemo(() => getCheatSheetTopic(data.topics), [data.topics]);
@@ -360,43 +356,25 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     };
   }, [onReadProgressChange]);
 
-  const lastSelectedRef = useRef<string | null>(selectedQuestionId);
-  useLayoutEffect(() => {
-    if (selectedQuestionId && selectedQuestionId !== lastSelectedRef.current) {
-      if (window.innerWidth < 1024) {
-        if (returnSubTabRef.current === 'priority') {
-          setSubTab('all');
-          setPriorityOnly(false);
-          setCategory('all');
-          setStatusFilter('all');
-        }
-        setMobileDetailOpen(true);
-      }
-      lastSelectedRef.current = selectedQuestionId;
-    } else if (!selectedQuestionId) {
-      setMobileDetailOpen(false);
-      lastSelectedRef.current = null;
-      if (returnSubTabRef.current === 'priority') {
-        const savedPriorityY = listScrollMapRef.current.get(`${disciplineId}:priority`) ?? 0;
-        returnSubTabRef.current = null;
-        setSubTab('priority');
-        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-          window.scrollTo({ top: savedPriorityY, behavior: 'auto' });
-        }
-      }
-    }
-  }, [selectedQuestionId, disciplineId]);
-
   // Synchronously restore saved mobile list scroll position before paint (button, swipe, or popstate)
   useLayoutEffect(() => {
     const wasDetail = prevMobileDetailRef.current;
     prevMobileDetailRef.current = mobileDetailOpen;
     if (typeof window === 'undefined' || window.innerWidth >= 1024) return;
-    if (subTab === 'all' && wasDetail && !mobileDetailOpen) {
-      const savedY = listScrollMapRef.current.get(scrollKey) ?? 0;
+    if (wasDetail && !mobileDetailOpen) {
+      const targetTab = returnSubTabRef.current ?? subTab;
+      returnSubTabRef.current = null;
+      const restoreKey = `${disciplineId}:tickets:${targetTab}`;
+      const savedY = getListScroll(restoreKey);
       window.scrollTo({ top: savedY, behavior: 'auto' });
+      const rafId = window.requestAnimationFrame(() => {
+        if (Math.abs(window.scrollY - savedY) > 2) {
+          window.scrollTo({ top: savedY, behavior: 'auto' });
+        }
+      });
+      return () => window.cancelAnimationFrame(rafId);
     }
-  }, [mobileDetailOpen, subTab, scrollKey]);
+  }, [mobileDetailOpen, subTab, disciplineId]);
 
   useEffect(() => {
     if (subTab !== 'all' || filteredQuestions.length === 0) return;
@@ -504,7 +482,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     const isMobile = typeof window !== 'undefined' && window.innerWidth < 1024;
     if (isMobile) {
       if (!mobileDetailOpen && subTab === 'all') {
-        listScrollMapRef.current.set(scrollKey, window.scrollY);
+        saveListScroll(scrollKey, window.scrollY);
       }
       returnSubTabRef.current = 'all';
       onSelectQuestion(question.id, { fromList: true, replace: false });
@@ -526,7 +504,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   const handleOpenPriorityTicket = (questionId: string) => {
     const isMobile = typeof window !== 'undefined' && window.innerWidth < 1024;
     if (isMobile) {
-      listScrollMapRef.current.set(`${disciplineId}:priority`, window.scrollY);
+      saveListScroll(`${disciplineId}:tickets:priority`, window.scrollY);
       returnSubTabRef.current = 'priority';
       onSelectQuestion(questionId, { fromList: true, replace: false });
     } else {
@@ -543,7 +521,6 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     if (onReturnToList) {
       onReturnToList('tickets');
     } else {
-      setMobileDetailOpen(false);
       onSelectQuestion(null);
     }
   };
@@ -553,7 +530,6 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
       onReturnToList('tickets', { fromSwipe: true });
     } else {
       onBeforeSwipeBack?.();
-      setMobileDetailOpen(false);
       onSelectQuestion(null);
     }
   };
@@ -562,25 +538,33 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     enabled: subTab === 'all' && mobileDetailOpen,
     onBack: handleSwipeBack,
     animEnabled: bgAnimationEnabled,
-    savedListScrollY: listScrollMapRef.current.get(scrollKey) ?? 0,
+    savedListScrollY:
+      returnSubTabRef.current === 'priority'
+        ? getListScroll(`${disciplineId}:tickets:priority`)
+        : getListScroll(scrollKey),
   });
 
   const handleSwitchSubTab = (nextTab: TicketsSubTab) => {
     if (nextTab === subTab) return;
     returnSubTabRef.current = null;
     if (typeof window !== 'undefined' && window.innerWidth < 1024 && !mobileDetailOpen) {
-      listScrollMapRef.current.set(scrollKey, window.scrollY);
+      saveListScroll(scrollKey, window.scrollY);
     }
     setSubTab(nextTab);
     if (nextTab !== 'all') {
-      setMobileDetailOpen(false);
+      if (typeof window !== 'undefined' && window.innerWidth < 1024 && selectedQuestionId) {
+        onSelectQuestion(null, { replace: true, skipTransition: true });
+      }
       if (typeof window !== 'undefined') {
         window.scrollTo({ top: 0, behavior: 'auto' });
       }
     } else if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-      const savedY = listScrollMapRef.current.get(`${disciplineId}:all`) ?? 0;
-      requestAnimationFrame(() => {
-        window.scrollTo({ top: savedY, behavior: 'auto' });
+      const savedY = getListScroll(`${disciplineId}:tickets:all`);
+      window.scrollTo({ top: savedY, behavior: 'auto' });
+      window.requestAnimationFrame(() => {
+        if (Math.abs(window.scrollY - savedY) > 2) {
+          window.scrollTo({ top: savedY, behavior: 'auto' });
+        }
       });
     }
   };
@@ -634,7 +618,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   ) : null;
 
   // Sub-tab: Доп. вопросы (Priority questions + Overview blocks + Cheatsheet t33)
-  if (subTab === 'priority') {
+  if (subTab === 'priority' && !mobileDetailOpen) {
     return (
       <section
         aria-label="Дополнительные вопросы и шпаргалка"
@@ -815,7 +799,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   }
 
   // Sub-tab: Карточки (Flashcards trainer)
-  if (subTab === 'cards') {
+  if (subTab === 'cards' && !mobileDetailOpen) {
     return (
       <section
         aria-label="Карточки для самопроверки"
@@ -894,14 +878,14 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
         className={`${
           mobileDetailOpen
             ? swipeBack.isSwiping
-              ? 'fixed inset-x-0 top-[52px] bottom-0 z-20 flex overflow-y-auto bg-[#040406] pb-24 md:top-[56px] lg:static lg:inset-auto lg:z-auto lg:overflow-visible lg:bg-transparent lg:pb-0'
+              ? 'fixed inset-x-0 top-[52px] bottom-0 z-20 block overflow-y-auto bg-[#040406] pb-24 md:top-[56px] lg:static lg:inset-auto lg:z-auto lg:flex lg:overflow-visible lg:bg-transparent lg:pb-0'
               : 'hidden lg:flex'
             : 'flex'
         } ${
           focusMode ? 'lg:hidden' : 'lg:w-[300px] xl:w-[336px] 2xl:w-[380px]'
-        } shrink-0 flex-col border-white/[0.08] bg-[#0C0C0F]/60 backdrop-blur-md lg:sticky lg:top-14 lg:h-[calc(100vh-56px)] lg:border-r`}
+        } shrink-0 flex-col border-white/[0.08] bg-transparent lg:sticky lg:top-14 lg:h-[calc(100vh-56px)] lg:border-r lg:bg-[#09090D]/44 lg:backdrop-blur-[6px]`}
       >
-        <div className="space-y-2.5 border-b border-white/[0.08] px-3 py-3">
+        <div className="space-y-2.5 border-b border-white/[0.08] bg-[#09090D]/55 px-3 py-3 backdrop-blur-md lg:bg-transparent lg:backdrop-blur-none">
           {/* Mobile breadcrumbs on tickets list */}
           <nav
             aria-label="Хлебные крошки"
@@ -1054,7 +1038,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
         </div>
 
         {/* Dense hairline-divided ticket feed */}
-        <div className="space-scroll flex-1 overflow-y-auto pb-24 lg:pb-6">
+        <div className="space-scroll flex-1 overflow-visible pb-24 lg:overflow-y-auto lg:pb-6">
           {filteredQuestions.length === 0 ? (
             <div className="px-5 py-12 text-center">
               <p className="text-sm font-medium text-[#FAFAFA]">Билеты не найдены</p>
@@ -1615,7 +1599,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
       {selectedQuestion && !focusMode && (
         <aside
           aria-label="Контекстная панель билета"
-          className="space-scroll hidden w-[276px] shrink-0 flex-col overflow-y-auto border-l border-white/[0.08] bg-[#0C0C0F]/45 px-5 py-6 backdrop-blur-md xl:sticky xl:top-14 xl:flex xl:h-[calc(100vh-56px)] 2xl:w-[310px]"
+          className="space-scroll hidden w-[276px] shrink-0 flex-col overflow-y-auto border-l border-white/[0.08] px-5 py-6 lg:bg-[#09090D]/44 lg:backdrop-blur-[6px] xl:sticky xl:top-14 xl:flex xl:h-[calc(100vh-56px)] 2xl:w-[310px]"
         >
           <div>
             <p className="font-mono text-[11px] font-medium tracking-wider text-[#A1A1AA] uppercase">

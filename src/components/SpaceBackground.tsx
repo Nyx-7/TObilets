@@ -60,7 +60,7 @@ function pickDustStarColor(rng: () => number): string {
 }
 
 function buildStars3D(width: number): Star3D[] {
-  const count = width >= 1800 ? 420 : width >= 1200 ? 310 : width >= 768 ? 220 : 140;
+  const count = width >= 1800 ? 420 : width >= 1200 ? 310 : width >= 768 ? 220 : 190;
   const rng = mulberry32(20261224);
   const stars: Star3D[] = [];
 
@@ -278,13 +278,27 @@ export const SpaceBackground: React.FC<SpaceBackgroundProps> = ({
   const starsRef = useRef<HTMLCanvasElement>(null);
   const animationEnabledRef = useRef<boolean>(animationEnabled);
   const impulseBoostRef = useRef<number>(0);
+  const prevImpulseKeyRef = useRef<string>(impulseKey);
 
   useEffect(() => {
     animationEnabledRef.current = animationEnabled;
   }, [animationEnabled]);
 
   useEffect(() => {
-    if (!impulseKey || !animationEnabledRef.current) return;
+    const prevKey = prevImpulseKeyRef.current;
+    prevImpulseKeyRef.current = impulseKey;
+    if (!impulseKey || !animationEnabledRef.current || prevKey === impulseKey) return;
+
+    const prevParts = prevKey.split(':');
+    const nextParts = impulseKey.split(':');
+    const isTheoryTicketsSwitch =
+      prevParts[0] === 'discipline' &&
+      nextParts[0] === 'discipline' &&
+      prevParts[1] === nextParts[1] &&
+      (prevParts[2] === 'topics' || prevParts[2] === 'tickets') &&
+      (nextParts[2] === 'topics' || nextParts[2] === 'tickets');
+
+    if (isTheoryTicketsSwitch) return;
     impulseBoostRef.current = 0.35;
   }, [impulseKey]);
 
@@ -521,12 +535,12 @@ export const SpaceBackground: React.FC<SpaceBackgroundProps> = ({
           'radial-gradient(ellipse 75% 45% at 50% 0%, rgba(255, 255, 255, 0.022) 0%, rgba(255, 255, 255, 0) 100%)',
       }}
     >
-      {/* Distant 1:1 full-res Milky Way band: bright on Home, subdued 30% inside reading */}
+      {/* Distant 1:1 full-res Milky Way band: bright on Home, calm 42% inside reading */}
       <canvas
         ref={milkyWayRef}
         className="absolute -top-[14px] -left-[14px] block will-change-transform"
         style={{
-          opacity: isHome ? 0.96 : 0.3,
+          opacity: isHome ? 0.96 : 0.42,
           transition: 'opacity 500ms ease',
         }}
       />

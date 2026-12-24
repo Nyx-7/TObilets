@@ -1,0 +1,125 @@
+# Studium
+
+Офлайн-платформа для учёбы и подготовки к экзаменам с конспектами, билетами, карточками и кросс-девайс синхронизацией прогресса в тёмном монохромном оформлении.
+
+## Ключевые возможности
+
+- **Drop-in дисциплины:** автоматический подхват JSON-файлов из `src/data/disciplines/*.json` без правки кода и ленивая загрузка чанков.
+- **Теория:** режимы `Темы`, `Лекции`, `Практики`, `ЛР`, свёрнутые по умолчанию категории с плавным CSS Grid аккордеоном, фильтрами, содержанием и обратными ссылками на билеты.
+- **Билеты и самопроверка:** 3-статусный прогресс (`Не учил` / `Повторить` / `Знаю`), подвкладки `Доп. вопросы` (с шпаргалкой) и `Карточки` (`FlashcardsTrainer`), случайный билет (`RandomQuizModal`).
+- **Глобальный поиск (`Ctrl+K` / `Cmd+K`):** работает и на русской раскладке, ищет по темам, терминам и номерам билетов с учётом `ё/е`.
+- **Облачная синхронизация и офлайн-перенос:** синхронизация v2 по Sync ID через `/api/sync`, QR-код и встроенный сканер камеры, компактный офлайн-кодек прогресса.
+- **Мобильная навигация и жесты:** морфинг нижнего дока (2 / 3 / 4 кнопки), интерактивный свайп назад с восстановлением точного скролла списка, шторки drag-to-dismiss, учёт Android Predictive Back (`hasUAVisualTransition`).
+- **Атмосфера и PWA:** 3D-космос с Млечным Путём (отключаемая анимация), установка PWA с SVG-инструкцией, полноценный офлайн-режим и уведомления об обновлениях.
+
+## Технологический стек
+
+- **Frontend:** React 19, TypeScript, Vite 8, Tailwind CSS v4, Lucide Icons
+- **Backend / API:** Vercel Serverless Functions (`api/sync.ts`)
+- **Хранилище и защита:** Upstash Redis, Cloudflare Turnstile, клиентский PoW
+
+## Структура проекта
+
+```text
+.
+├── api/
+│   ├── sync.ts                  # Serverless API облачной синхронизации v2 (Redis, PoW, Turnstile)
+│   └── tsconfig.json            # TypeScript-конфигурация для API
+├── public/
+│   ├── sw.js                    # Service Worker (офлайн-кэш и авто-обновления)
+│   ├── manifest.webmanifest     # Манифест PWA
+│   ├── icon.svg                 # Векторная иконка приложения
+│   └── pwa-*.png                # Иконки PWA и apple-touch-icon.png
+├── src/
+│   ├── App.tsx                  # Роутер, переходы экранов, загрузка дисциплин и модалки
+│   ├── main.tsx                 # Точка входа React
+│   ├── index.css                # Tailwind v4, тема, аккордеон, морфинг дока, скроллбары
+│   ├── config/brand.ts          # Название и константы бренда
+│   ├── types/exam.ts            # Типы дисциплин, тем, билетов, блоков и синхронизации
+│   ├── data/
+│   │   ├── flashcards.ts        # Карточки для повторения
+│   │   └── disciplines/
+│   │       ├── index.ts         # Реестр дисциплин поверх virtual:disciplines-manifest
+│   │       ├── mdk-01-01.json   # База МДК 01.01
+│   │       └── op-09-ohrana-truda.json # База ОП.9 Охрана труда
+│   ├── hooks/
+│   │   ├── useExamProgress.ts       # Прогресс, автосохранение и облачная синхронизация
+│   │   ├── useInteractiveSwipeBack.ts # Интерактивный свайп назад на мобильных
+│   │   ├── useModalHistoryBack.ts   # Закрытие модалок через History API Back
+│   │   ├── usePwaInstall.ts         # Установка PWA и определение iOS/mobile
+│   │   └── useSwipeSheet.ts         # Drag-to-dismiss для мобильных шторок
+│   ├── utils/
+│   │   ├── examHelpers.ts       # Фильтры, группировка, оглавление, обратные ссылки
+│   │   ├── pow.ts               # Клиентский Proof-of-Work для создания Sync ID
+│   │   ├── progressCodec.ts     # Компактное кодирование/декодирование прогресса
+│   │   ├── recentHistory.ts     # История недавних материалов и поисков
+│   │   ├── router.ts            # Парсинг и построение URL-маршрутов
+│   │   ├── scrollMemory.ts      # Модульный кэш скролла списков по дисциплинам
+│   │   ├── search.ts            # Мульти-дисциплинарный поиск и подсветка совпадений
+│   │   ├── swUpdater.ts         # Проверка новых билдов и обновление SW
+│   │   └── *.test.ts            # Unit-тесты (node:test через tsx)
+│   └── components/
+│       ├── Header.tsx, Navigation.tsx, Footer.tsx, DisciplinesMenu.tsx
+│       ├── HomeView.tsx, DisciplinesView.tsx
+│       ├── TopicsView.tsx, QuestionsView.tsx, ContentRenderer.tsx
+│       ├── FlashcardsTrainer.tsx, RandomQuizModal.tsx
+│       ├── SearchOverlay.tsx, SyncModal.tsx, QrScannerView.tsx
+│       ├── WelcomeModal.tsx, AboutModal.tsx, SettingsPopover.tsx
+│       ├── InstallPwaButton.tsx, UpdateToast.tsx, OfflineIndicator.tsx
+│       ├── SpaceBackground.tsx, BrandLogo.tsx, AnimatedIcons.tsx
+│       └── BackToTop.tsx, FontSizeControl.tsx, StatusToggle.tsx
+├── AGENTS.md                    # Компактная карта проекта и правила для ИИ-агентов
+├── .aiignore                    # Исключения тяжёлых файлов из ИИ-индексации
+├── vite.config.ts               # Vite + плагин манифеста дисциплин + precache в sw.js
+└── vercel.json                  # Заголовки безопасности и SPA-роутинг
+```
+
+## Архитектура в 5 пунктах
+
+1. **Автоподхват дисциплин:** Vite-плагин `studium-disciplines-manifest` в `vite.config.ts` сканирует `src/data/disciplines/*.json` и формирует `virtual:disciplines-manifest` для ленивой загрузки каждой дисциплины отдельным чанком.
+2. **Маршрутизация и скролл:** клиентский History API роутер (`/`, `/disciplines`, `/d/:id/topics/:itemId?`, `/d/:id/tickets/:itemId?`), `history.scrollRestoration = 'manual'`, модульная память скролла `src/utils/scrollMemory.ts` и закрытие модалок через `useModalHistoryBack.ts`.
+3. **Локальное хранение и синхронизация v2:** прогресс сохраняется на устройстве автоматически; при подключённом Sync ID объединяется с облаком через `api/sync.ts` (проверка схемы, rate-limit, PoW + Turnstile при создании ключа).
+4. **Офлайн PWA:** `public/sw.js` кэширует статику и ленивые чанки дисциплин на основе precache-манифеста, автоматически подставляемого при сборке в `vite.config.ts`, а `src/utils/swUpdater.ts` безопасно обновляет версию.
+5. **Связанная документация:** `AGENTS.md`, `DESIGN.md`, `SECURITY.md`, `SPACE_REALISTIC_3D.md`, `DISCIPLINE_GENERATOR_RULES.md`.
+
+## Локальный запуск, сборка и тесты
+
+```bash
+npm install
+npm run dev
+```
+
+Проверки перед коммитом или деплоем:
+
+```bash
+npm run lint                                 # tsc --noEmit
+npx tsc -p api/tsconfig.json --noEmit        # проверка API
+npm run build                                # сборка production-бандла в dist/
+node --check dist/sw.js                      # синтаксис собранного Service Worker
+npx tsx --test src/utils/*.test.ts           # unit-тесты
+```
+
+Локальный предпросмотр собранного приложения:
+
+```bash
+npm run preview
+# или на порту 3000:
+npm run start
+```
+
+## Переменные окружения
+
+Без переменных окружения приложение полностью работает локально и офлайн. Переменные нужны только для облачной синхронизации (`/api/sync`):
+
+| Переменная | Назначение | Обязательность |
+| --- | --- | --- |
+| `UPSTASH_REDIS_REST_URL` | URL базы Upstash Redis (или `KV_REST_API_URL`) | Для облачной синхронизации |
+| `UPSTASH_REDIS_REST_TOKEN` | Токен доступа Upstash Redis (или `KV_REST_API_TOKEN`) | Для облачной синхронизации |
+| `SYNC_PEPPER` | Серверная соль для SHA-256 хеширования Sync ID | Рекомендуется в production |
+| `TURNSTILE_SECRET_KEY` | Секретный ключ Cloudflare Turnstile (антиспам на `create`) | Опционально |
+
+## Добавление новой дисциплины (без правки кода)
+
+1. Подготовь JSON-файл дисциплины по спецификации в `DISCIPLINE_GENERATOR_RULES.md` (схема типов - в `src/types/exam.ts`).
+2. Положи файл в `src/data/disciplines/<slug>.json`.
+3. Пересобери проект (`npm run build`) - Vite автоматически добавит дисциплину в каталог, поиск, навигацию, роутинг и офлайн-кэш.

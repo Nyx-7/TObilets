@@ -1,0 +1,14 @@
+# Heavy build & dependency directories
+node_modules/
+dist/
+build/
+coverage/
+
+# Lockfile & binary assets
+bun.lock
+public/pwa-*.png
+public/apple-touch-icon.png
+
+# Large curriculum datasets (> 1.7 MB total).
+# Inspect schema via src/types/exam.ts; open these only when explicitly editing course content.
+src/data/disciplines/*.json

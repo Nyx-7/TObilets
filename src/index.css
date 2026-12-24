@@ -319,6 +319,33 @@ body,
   color: #fafafa;
 }
 
+/* Morphing mobile dock slots (smooth 2 <-> 3 <-> 4 tabs without grid snapping) */
+.dock-slot {
+  display: flex;
+  min-width: 0;
+  align-items: stretch;
+  justify-content: center;
+  flex: 1 1 0%;
+  max-width: 100%;
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition:
+    flex-grow 300ms var(--ease-ui),
+    flex-basis 300ms var(--ease-ui),
+    max-width 300ms var(--ease-ui),
+    opacity 220ms var(--ease-ui),
+    transform 300ms var(--ease-ui);
+}
+
+.dock-slot[data-visible="false"] {
+  flex: 0 0 0%;
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transform: translate3d(12px, 0, 0) scale(0.86);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-backdrop-in,
   .animate-surface-in,
@@ -333,7 +360,8 @@ body,
     transition-duration: 0.01ms !important;
   }
 
-  .accordion-panel {
+  .accordion-panel,
+  .dock-slot {
     transition-duration: 0.01ms !important;
   }
 

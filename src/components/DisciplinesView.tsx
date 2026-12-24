@@ -65,7 +65,7 @@ export const DisciplinesView: React.FC<DisciplinesViewProps> = ({
   const isSingleCard = filtered.length === 1;
 
   return (
-    <div className="flex min-h-[calc(100dvh-52px)] w-full flex-col justify-between pb-[58px] md:min-h-[calc(100dvh-68px)] lg:pb-0">
+    <div className="flex w-full flex-1 flex-col justify-between pb-[58px] lg:pb-0">
       <div className="mx-auto w-full max-w-[1200px] flex-1 px-4 pt-6 pb-10 sm:px-6 md:pt-12 lg:pb-16">
         {/* Breadcrumbs */}
         <nav aria-label="Навигация" className="flex items-center gap-1.5 text-xs text-[#A1A1AA]">

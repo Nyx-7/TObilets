@@ -63,7 +63,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   };
 
   return (
-    <div className="flex min-h-[calc(100dvh-52px)] w-full flex-col justify-between md:min-h-[calc(100dvh-68px)]">
+    <div className="flex w-full flex-1 flex-col justify-between">
       {/* Centered cinematic single-screen menu sized to fit 100dvh on mobile without scroll */}
       <div className="flex flex-1 flex-col items-center justify-center px-4 py-5 sm:px-6 sm:py-12 lg:py-16">
         <div className="mx-auto w-full max-w-[680px] text-center">

@@ -69,6 +69,10 @@ function getRouteDepth(r: AppRoute): number {
   return 0;
 }
 
+if (typeof window !== 'undefined' && 'scrollRestoration' in window.history) {
+  window.history.scrollRestoration = 'manual';
+}
+
 export default function App() {
   const [route, setRoute] = useState<AppRoute>(() =>
     typeof window !== 'undefined'
@@ -1193,7 +1197,7 @@ export default function App() {
         impulseKey={impulseKey}
         isHome={activeTab === 'home'}
       />
-      <div className="relative z-10 flex min-h-screen flex-col bg-transparent">
+      <div className="relative z-10 flex min-h-dvh flex-col bg-transparent">
       <Header
         activeTab={activeTab}
         disciplines={DISCIPLINES}
@@ -1333,6 +1337,7 @@ export default function App() {
 
       <Navigation
         activeTab={activeTab}
+        isInDiscipline={route.page === 'discipline'}
         availableTabs={availableTabs}
         onSelectTab={handleTabChange}
       />
