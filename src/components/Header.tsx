@@ -11,7 +11,7 @@ import type {
   DisciplineSection,
   SyncState,
 } from '../types/exam';
-import type { ThemeMode } from '../hooks/useTheme';
+import type { ThemeMode, ThemePreference } from '../hooks/useTheme';
 import { APP_NAME } from '../config/brand';
 import { BookshelfIcon, OpenBookIcon } from './AnimatedIcons';
 import { DisciplinesMenu } from './DisciplinesMenu';
@@ -38,7 +38,8 @@ interface HeaderProps {
   bgAnimationEnabled: boolean;
   onToggleBgAnimation: (enabled: boolean) => void;
   theme: ThemeMode;
-  onChangeTheme: (next: ThemeMode) => void;
+  themePreference: ThemePreference;
+  onChangeThemePreference: (next: ThemePreference) => void;
   winterAvailable: boolean;
   winterEnabled: boolean;
   onToggleWinter: (next: boolean) => void;
@@ -127,7 +128,8 @@ export const Header: React.FC<HeaderProps> = ({
   bgAnimationEnabled,
   onToggleBgAnimation,
   theme,
-  onChangeTheme,
+  themePreference,
+  onChangeThemePreference,
   winterAvailable,
   winterEnabled,
   onToggleWinter,
@@ -240,7 +242,8 @@ export const Header: React.FC<HeaderProps> = ({
       bgAnimationEnabled={bgAnimationEnabled}
       onToggleBgAnimation={onToggleBgAnimation}
       theme={theme}
-      onChangeTheme={onChangeTheme}
+      themePreference={themePreference}
+      onChangeThemePreference={onChangeThemePreference}
       winterAvailable={winterAvailable}
       winterEnabled={winterEnabled}
       onToggleWinter={onToggleWinter}

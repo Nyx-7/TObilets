@@ -101,14 +101,14 @@ function buildStars3D(width: number): Star3D[] {
 
 function pickLightStarColor(rng: () => number): string {
   const r = rng();
-  if (r < 0.48) return '#1E293B';
-  if (r < 0.72) return '#2563EB';
-  if (r < 0.90) return '#4F46E5';
-  return '#B45309';
+  if (r < 0.55) return '#1E293B';
+  if (r < 0.80) return '#334155';
+  if (r < 0.93) return '#1D4ED8';
+  return '#64748B';
 }
 
 function buildLightStars3D(width: number): Star3D[] {
-  const count = width >= 1800 ? 380 : width >= 1200 ? 310 : width >= 768 ? 270 : 260;
+  const count = width >= 1800 ? 360 : width >= 1200 ? 300 : width >= 768 ? 260 : 240;
   const rng = mulberry32(20261229);
   const stars: Star3D[] = [];
 
@@ -116,21 +116,21 @@ function buildLightStars3D(width: number): Star3D[] {
     const tier = rng();
     const isSuperBright = tier > 0.945;
     const isBright = tier > 0.86;
-    const twinkle = isBright || rng() < 0.17; // ~28% softly twinkle
+    const twinkle = isBright || rng() < 0.19;
     stars.push({
       x: (rng() - 0.5) * 2.6,
       y: (rng() - 0.5) * 2.0,
       z: 0.09 + rng() * 0.91,
       baseRadius: isSuperBright
-        ? 1.1 + rng() * 0.3
+        ? 1.15 + rng() * 0.3
         : isBright
           ? 0.82 + rng() * 0.3
-          : 0.46 + rng() * 0.46,
+          : 0.46 + rng() * 0.45,
       baseAlpha: isSuperBright
-        ? 0.44 + rng() * 0.12
+        ? 0.48 + rng() * 0.14
         : isBright
           ? 0.34 + rng() * 0.16
-          : 0.2 + rng() * 0.22,
+          : 0.18 + rng() * 0.2,
       color: pickLightStarColor(rng),
       twinkle,
       twinkleAmp: isSuperBright ? 0.25 + rng() * 0.1 : 0.2 + rng() * 0.14,
@@ -142,6 +142,148 @@ function buildLightStars3D(width: number): Star3D[] {
 
   return stars;
 }
+
+interface ConstellationStar {
+  x: number; // normalized desktop viewport 0..1
+  y: number;
+  r: number; // 2.0..3.2
+  blue?: boolean;
+  glint?: boolean;
+  phase: number;
+}
+
+interface ConstellationDef {
+  stars: ConstellationStar[];
+  edges: Array<[number, number]>;
+  parallaxFactor: number;
+}
+
+/**
+ * 6 recognizable constellations anchored along open desktop margins & mobile corners
+ * so they never collide with centered headings/cards and stay crisp at 1280..2560px.
+ */
+const LIGHT_CONSTELLATIONS: ConstellationDef[] = [
+  // 1. Ursa Major (Big Dipper) - upper-left open margin
+  {
+    parallaxFactor: 1.0,
+    stars: [
+      { x: 0.035, y: 0.155, r: 2.3, phase: 0.2 },
+      { x: 0.082, y: 0.132, r: 2.5, blue: true, phase: 1.1 },
+      { x: 0.118, y: 0.168, r: 2.2, phase: 2.3 },
+      { x: 0.152, y: 0.205, r: 2.6, glint: true, phase: 0.7 },
+      { x: 0.158, y: 0.285, r: 2.3, phase: 3.1 },
+      { x: 0.222, y: 0.278, r: 2.8, blue: true, glint: true, phase: 1.8 },
+      { x: 0.214, y: 0.198, r: 2.9, glint: true, phase: 2.7 },
+    ],
+    edges: [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 4],
+      [4, 5],
+      [5, 6],
+      [6, 3],
+    ],
+  },
+  // 2. Cassiopeia (W-shape) - upper-right open margin
+  {
+    parallaxFactor: 1.15,
+    stars: [
+      { x: 0.785, y: 0.145, r: 2.7, blue: true, glint: true, phase: 0.6 },
+      { x: 0.822, y: 0.215, r: 2.4, phase: 1.9 },
+      { x: 0.865, y: 0.158, r: 3.0, glint: true, phase: 2.9 },
+      { x: 0.908, y: 0.222, r: 2.4, blue: true, phase: 0.3 },
+      { x: 0.952, y: 0.142, r: 2.6, glint: true, phase: 4.1 },
+    ],
+    edges: [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 4],
+    ],
+  },
+  // 3. Lyra (Vega + parallelogram) - upper-center-left open sky
+  {
+    parallaxFactor: 0.85,
+    stars: [
+      { x: 0.275, y: 0.115, r: 3.2, blue: true, glint: true, phase: 1.4 }, // Vega
+      { x: 0.245, y: 0.152, r: 2.1, phase: 2.2 },
+      { x: 0.218, y: 0.138, r: 2.0, phase: 3.6 },
+      { x: 0.232, y: 0.088, r: 2.2, phase: 0.9 },
+      { x: 0.258, y: 0.102, r: 2.1, phase: 2.7 },
+    ],
+    edges: [
+      [0, 4],
+      [4, 3],
+      [3, 2],
+      [2, 1],
+      [1, 0],
+      [1, 4],
+    ],
+  },
+  // 4. Orion (hourglass + crisp 3-star belt) - bottom-left open zone
+  {
+    parallaxFactor: 1.2,
+    stars: [
+      { x: 0.058, y: 0.54, r: 2.9, glint: true, phase: 0.4 }, // Betelgeuse
+      { x: 0.152, y: 0.56, r: 2.7, blue: true, glint: true, phase: 1.7 }, // Bellatrix
+      { x: 0.088, y: 0.655, r: 2.4, blue: true, phase: 2.6 }, // Belt 1
+      { x: 0.108, y: 0.648, r: 2.5, glint: true, phase: 3.4 }, // Belt 2
+      { x: 0.128, y: 0.641, r: 2.4, blue: true, phase: 0.9 }, // Belt 3
+      { x: 0.064, y: 0.785, r: 2.4, phase: 2.1 }, // Saiph
+      { x: 0.158, y: 0.768, r: 3.1, blue: true, glint: true, phase: 1.2 }, // Rigel
+    ],
+    edges: [
+      [0, 1],
+      [0, 2],
+      [1, 4],
+      [2, 3],
+      [3, 4],
+      [2, 5],
+      [4, 6],
+      [5, 6],
+    ],
+  },
+  // 5. Cygnus (Northern Cross) - mid-right open zone
+  {
+    parallaxFactor: 1.1,
+    stars: [
+      { x: 0.892, y: 0.365, r: 3.1, blue: true, glint: true, phase: 0.8 }, // Deneb
+      { x: 0.874, y: 0.445, r: 2.5, glint: true, phase: 2.1 }, // Sadr
+      { x: 0.848, y: 0.545, r: 2.4, blue: true, phase: 3.3 }, // Albireo
+      { x: 0.805, y: 0.418, r: 2.2, phase: 1.5 }, // Wing L
+      { x: 0.944, y: 0.474, r: 2.3, phase: 2.8 }, // Wing R
+    ],
+    edges: [
+      [0, 1],
+      [1, 2],
+      [3, 1],
+      [1, 4],
+    ],
+  },
+  // 6. Ursa Minor (Polaris + Little Dipper) - bottom-right open corner
+  {
+    parallaxFactor: 0.95,
+    stars: [
+      { x: 0.935, y: 0.71, r: 3.0, blue: true, glint: true, phase: 0.5 }, // Polaris
+      { x: 0.892, y: 0.742, r: 2.1, phase: 1.6 },
+      { x: 0.862, y: 0.785, r: 2.1, phase: 2.9 },
+      { x: 0.822, y: 0.812, r: 2.3, glint: true, phase: 3.8 },
+      { x: 0.772, y: 0.835, r: 2.2, phase: 0.9 },
+      { x: 0.784, y: 0.888, r: 2.5, blue: true, glint: true, phase: 2.4 },
+      { x: 0.835, y: 0.868, r: 2.4, phase: 1.3 },
+    ],
+    edges: [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 4],
+      [4, 5],
+      [5, 6],
+      [6, 3],
+    ],
+  },
+];
 
 /**
  * Renders one large, crystal-clear, monochrome Milky Way band 1:1 in native
@@ -351,9 +493,9 @@ function drawFourPointGlint(
 }
 
 /**
- * Renders the Light Cosmos ("Светлый космос / Полярная туманность"):
- * Visible diagonal nebula band (azure, indigo, silver, warm gold core),
- * dense colored micro-star dust field, and delicate edge constellations.
+ * Renders the Light Cosmos ("Светлый космос"):
+ * Noble pearl-silver gradient and delicate, nearly monochrome silver-ice diagonal Milky Way haze
+ * (strictly free of heavy purple/blue blotches), plus crisp micro-star dust.
  */
 function renderLightCosmosFullRes(
   canvas: HTMLCanvasElement,
@@ -388,25 +530,25 @@ function renderLightCosmosFullRes(
 
   const bandPoint = (t: number, lateral: number): { x: number; y: number } => {
     const s = (t - 0.5) * 2 * halfLen;
-    const curve = Math.sin(t * Math.PI * 1.15 - 0.35) * (minSide * 0.05);
+    const curve = Math.sin(t * Math.PI * 1.15 - 0.35) * (minSide * 0.045);
     return {
       x: bulgeX + ux * s + nx * (curve + lateral),
       y: bulgeY + uy * s + ny * (curve + lateral),
     };
   };
 
-  // Layer A: Broad silver-pearl base band
-  const baseRadius = Math.max(w, h) * 0.23;
+  // Layer A: Nearly monochrome pearl-silver & cool slate-ice Milky Way haze
+  const baseRadius = Math.max(w, h) * 0.21;
   for (let i = 0; i < 16; i += 1) {
     const t = i / 15;
     const dist = Math.abs(t - 0.5) * 2;
     const coreWeight = Math.exp(-dist * dist * 1.9);
-    const p = bandPoint(t, (rng() - 0.5) * baseRadius * 0.22);
-    const r = baseRadius * (0.76 + coreWeight * 0.5 + rng() * 0.14);
+    const p = bandPoint(t, (rng() - 0.5) * baseRadius * 0.2);
+    const r = baseRadius * (0.76 + coreWeight * 0.48 + rng() * 0.14);
     const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-    const aSilver = 0.065 + coreWeight * 0.065;
-    grad.addColorStop(0, `rgba(148, 163, 184, ${aSilver.toFixed(4)})`);
-    grad.addColorStop(0.5, `rgba(203, 213, 225, ${(aSilver * 0.45).toFixed(4)})`);
+    const aMain = 0.042 + coreWeight * 0.045;
+    grad.addColorStop(0, `rgba(148, 163, 184, ${aMain.toFixed(4)})`);
+    grad.addColorStop(0.5, `rgba(203, 213, 225, ${(aMain * 0.48).toFixed(4)})`);
     grad.addColorStop(1, 'rgba(203, 213, 225, 0)');
     ctx.fillStyle = grad;
     ctx.beginPath();
@@ -414,63 +556,20 @@ function renderLightCosmosFullRes(
     ctx.fill();
   }
 
-  // Layer B: Luminous azure sky-blue nebula clouds along upper ridge
-  for (let i = 0; i < 10; i += 1) {
-    const t = 0.08 + (i / 9) * 0.84 + (rng() - 0.5) * 0.05;
-    const p = bandPoint(t, -minSide * (0.04 + rng() * 0.09));
-    const r = baseRadius * (0.58 + rng() * 0.36);
-    const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-    const a = 0.075 + rng() * 0.04;
-    grad.addColorStop(0, `rgba(56, 189, 248, ${a.toFixed(4)})`);
-    grad.addColorStop(0.45, `rgba(125, 211, 252, ${(a * 0.42).toFixed(4)})`);
-    grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Layer C: Soft indigo-violet nebula clouds along lower ridge
-  for (let i = 0; i < 10; i += 1) {
-    const t = 0.1 + (i / 9) * 0.82 + (rng() - 0.5) * 0.05;
-    const p = bandPoint(t, minSide * (0.03 + rng() * 0.1));
-    const r = baseRadius * (0.62 + rng() * 0.38);
-    const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-    const a = 0.068 + rng() * 0.038;
-    grad.addColorStop(0, `rgba(99, 102, 241, ${a.toFixed(4)})`);
-    grad.addColorStop(0.45, `rgba(129, 140, 248, ${(a * 0.42).toFixed(4)})`);
-    grad.addColorStop(1, 'rgba(99, 102, 241, 0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Layer D: Subtle warm amber-gold galactic core glow
-  const coreR = Math.max(w, h) * 0.28;
-  const coreGrad = ctx.createRadialGradient(bulgeX, bulgeY, 0, bulgeX, bulgeY, coreR);
-  coreGrad.addColorStop(0, 'rgba(245, 158, 11, 0.088)');
-  coreGrad.addColorStop(0.42, 'rgba(251, 191, 36, 0.038)');
-  coreGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
-  ctx.fillStyle = coreGrad;
+  // Layer B: Soft pure-white pearl luminescence along the center ridge (no colored blotches)
+  const coreHaloR = Math.max(w, h) * 0.32;
+  const coreHalo = ctx.createRadialGradient(bulgeX, bulgeY, 0, bulgeX, bulgeY, coreHaloR);
+  coreHalo.addColorStop(0, 'rgba(255, 255, 255, 0.55)');
+  coreHalo.addColorStop(0.45, 'rgba(226, 232, 240, 0.18)');
+  coreHalo.addColorStop(1, 'rgba(226, 232, 240, 0)');
+  ctx.fillStyle = coreHalo;
   ctx.beginPath();
-  ctx.arc(bulgeX, bulgeY, coreR, 0, Math.PI * 2);
+  ctx.arc(bulgeX, bulgeY, coreHaloR, 0, Math.PI * 2);
   ctx.fill();
 
-  // Secondary upper-left airy azure pocket so wide 1920x1080 feels balanced
-  const pocketR = Math.max(w, h) * 0.26;
-  const pocket = ctx.createRadialGradient(w * 0.14, h * 0.22, 0, w * 0.14, h * 0.22, pocketR);
-  pocket.addColorStop(0, 'rgba(56, 189, 248, 0.068)');
-  pocket.addColorStop(1, 'rgba(56, 189, 248, 0)');
-  ctx.fillStyle = pocket;
-  ctx.beginPath();
-  ctx.arc(w * 0.14, h * 0.22, pocketR, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Layer E: Fine galactic micro-star dust field (900-1400 crisp stars)
-  const microCount = vw >= 1800 ? 1400 : vw >= 1200 ? 1200 : vw >= 768 ? 1000 : 900;
-  const spread = minSide * 0.21;
-  const dustPalette = ['#1E293B', '#3B82F6', '#6366F1', '#B45309'];
+  // Layer C: Crisp micro-star dust field (mostly graphite-slate with delicate ice-blue specks)
+  const microCount = vw >= 1800 ? 1200 : vw >= 1200 ? 980 : vw >= 768 ? 780 : 620;
+  const spread = minSide * 0.19;
   for (let i = 0; i < microCount; i += 1) {
     const t = rng();
     const lateral = gaussianRand(rng) * spread;
@@ -478,125 +577,19 @@ function renderLightCosmosFullRes(
     if (p.x < -2 || p.x > w + 2 || p.y < -2 || p.y > h + 2) continue;
     const edgeFade = Math.exp(-Math.pow(lateral / (spread * 1.9), 2));
     const coreBoost = 0.72 + 0.45 * Math.exp(-Math.pow((t - 0.5) * 2.2, 2));
-    const alpha = Math.min(0.34, Math.max(0.08, (0.08 + Math.pow(rng(), 1.9) * 0.26) * edgeFade * coreBoost));
-    const size = 0.45 + Math.pow(rng(), 2.2) * 0.95;
+    const alpha = Math.min(0.28, Math.max(0.06, (0.06 + Math.pow(rng(), 2.0) * 0.22) * edgeFade * coreBoost));
+    const size = 0.4 + Math.pow(rng(), 2.2) * 0.85;
     const cPick = rng();
-    ctx.fillStyle = cPick < 0.48 ? dustPalette[0] : cPick < 0.74 ? dustPalette[1] : cPick < 0.92 ? dustPalette[2] : dustPalette[3];
+    ctx.fillStyle = cPick < 0.62 ? '#1E293B' : cPick < 0.88 ? '#475569' : '#1D4ED8';
     ctx.globalAlpha = alpha;
-    if (size <= 0.75) {
+    if (size <= 0.72) {
       ctx.fillRect(p.x - size * 0.5, p.y - size * 0.5, size, size);
     } else {
       ctx.beginPath();
-      ctx.arc(p.x, p.y, size * 0.62, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, size * 0.58, 0, Math.PI * 2);
       ctx.fill();
     }
   }
-  ctx.globalAlpha = 1;
-
-  // Layer F: 4 delicate constellations tucked into the corners/edges away from center text
-  const constellations: Array<{
-    pts: Array<[number, number]>;
-    edges: Array<[number, number]>;
-  }> = [
-    // Top-left cluster
-    {
-      pts: [
-        [0.06, 0.14],
-        [0.11, 0.11],
-        [0.16, 0.16],
-        [0.13, 0.24],
-        [0.08, 0.29],
-      ],
-      edges: [
-        [0, 1],
-        [1, 2],
-        [2, 3],
-        [3, 4],
-      ],
-    },
-    // Top-right cluster
-    {
-      pts: [
-        [0.82, 0.13],
-        [0.88, 0.09],
-        [0.93, 0.17],
-        [0.87, 0.23],
-        [0.95, 0.27],
-      ],
-      edges: [
-        [0, 1],
-        [1, 2],
-        [2, 3],
-        [3, 0],
-        [2, 4],
-      ],
-    },
-    // Bottom-left cluster
-    {
-      pts: [
-        [0.05, 0.72],
-        [0.10, 0.66],
-        [0.15, 0.73],
-        [0.12, 0.84],
-        [0.19, 0.87],
-      ],
-      edges: [
-        [0, 1],
-        [1, 2],
-        [2, 3],
-        [3, 4],
-      ],
-    },
-    // Bottom-right cluster
-    {
-      pts: [
-        [0.83, 0.74],
-        [0.89, 0.68],
-        [0.94, 0.75],
-        [0.88, 0.85],
-      ],
-      edges: [
-        [0, 1],
-        [1, 2],
-        [2, 3],
-        [3, 0],
-      ],
-    },
-  ];
-
-  ctx.save();
-  for (let c = 0; c < constellations.length; c += 1) {
-    const group = constellations[c];
-    ctx.strokeStyle = 'rgba(51, 65, 85, 0.11)';
-    ctx.lineWidth = 0.75;
-    for (let e = 0; e < group.edges.length; e += 1) {
-      const [aIdx, bIdx] = group.edges[e];
-      const ax = group.pts[aIdx][0] * w;
-      const ay = group.pts[aIdx][1] * h;
-      const bx = group.pts[bIdx][0] * w;
-      const by = group.pts[bIdx][1] * h;
-      ctx.beginPath();
-      ctx.moveTo(ax, ay);
-      ctx.lineTo(bx, by);
-      ctx.stroke();
-    }
-
-    for (let k = 0; k < group.pts.length; k += 1) {
-      const px = group.pts[k][0] * w;
-      const py = group.pts[k][1] * h;
-      const isNodeAccent = k === 1 || k === 2;
-      const nodeColor = c % 2 === 0 ? '#3B82F6' : '#4F46E5';
-      ctx.globalAlpha = isNodeAccent ? 0.42 : 0.28;
-      ctx.fillStyle = isNodeAccent ? nodeColor : '#1E293B';
-      ctx.beginPath();
-      ctx.arc(px, py, isNodeAccent ? 1.85 : 1.35, 0, Math.PI * 2);
-      ctx.fill();
-      if (isNodeAccent) {
-        drawFourPointGlint(ctx, px, py, 5.2, nodeColor, 0.28);
-      }
-    }
-  }
-  ctx.restore();
   ctx.globalAlpha = 1;
 }
 
@@ -611,10 +604,10 @@ export const SpaceBackground: React.FC<SpaceBackgroundProps> = ({
   const resolvedOpacityMode = opacityMode ?? (isHome ? 'home' : 'reading');
   const milkyWayOpacity = isLight
     ? resolvedOpacityMode === 'home'
-      ? 0.95
+      ? 0.96
       : resolvedOpacityMode === 'studio'
-        ? 0.78
-        : 0.56
+        ? 0.82
+        : 0.76
     : resolvedOpacityMode === 'home'
       ? 0.96
       : resolvedOpacityMode === 'studio'
@@ -623,6 +616,8 @@ export const SpaceBackground: React.FC<SpaceBackgroundProps> = ({
   const milkyWayRef = useRef<HTMLCanvasElement>(null);
   const starsRef = useRef<HTMLCanvasElement>(null);
   const animationEnabledRef = useRef<boolean>(animationEnabled);
+  const opacityModeRef = useRef<'home' | 'studio' | 'reading'>(resolvedOpacityMode);
+  opacityModeRef.current = resolvedOpacityMode;
   const impulseBoostRef = useRef<number>(0);
   const prevImpulseKeyRef = useRef<string>(impulseKey);
 
@@ -687,6 +682,30 @@ export const SpaceBackground: React.FC<SpaceBackgroundProps> = ({
     if (!ctx) return;
 
     const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+
+    const createHaloSprite = (rgb: string): HTMLCanvasElement => {
+      const spriteSize = 32;
+      const off = document.createElement('canvas');
+      off.width = spriteSize;
+      off.height = spriteSize;
+      const octx = off.getContext('2d');
+      if (octx) {
+        const half = spriteSize * 0.5;
+        const grad = octx.createRadialGradient(half, half, 0, half, half, half);
+        grad.addColorStop(0, `rgba(${rgb}, 1)`);
+        grad.addColorStop(0.35, `rgba(${rgb}, 0.42)`);
+        grad.addColorStop(1, `rgba(${rgb}, 0)`);
+        octx.fillStyle = grad;
+        octx.fillRect(0, 0, spriteSize, spriteSize);
+      }
+      return off;
+    };
+
+    const haloSprites = {
+      white: createHaloSprite('255, 255, 255'),
+      slate: createHaloSprite('30, 41, 59'),
+      blue: createHaloSprite('29, 78, 216'),
+    };
 
     let width = window.innerWidth;
     let height = window.innerHeight;
@@ -801,14 +820,9 @@ export const SpaceBackground: React.FC<SpaceBackgroundProps> = ({
         // Top ~5% brightest stars get a delicate soft halo + subtle 4-ray glint
         if (s.isSuperBright && depthFadeIn > 0.35) {
           const haloR = radius * (isLight ? 3.2 : 3.8);
-          const haloGrad = ctx.createRadialGradient(sx, sy, 0, sx, sy, haloR);
-          haloGrad.addColorStop(0, s.color);
-          haloGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-          ctx.globalAlpha = alpha * (isLight ? 0.22 : 0.28);
-          ctx.fillStyle = haloGrad;
-          ctx.beginPath();
-          ctx.arc(sx, sy, haloR, 0, Math.PI * 2);
-          ctx.fill();
+          const haloImg = isLight ? haloSprites.slate : haloSprites.white;
+          ctx.globalAlpha = alpha * (isLight ? 0.2 : 0.28);
+          ctx.drawImage(haloImg, sx - haloR, sy - haloR, haloR * 2, haloR * 2);
 
           drawFourPointGlint(ctx, sx, sy, radius * 3.6, s.color, alpha * (isLight ? 0.42 : 0.52));
         }
@@ -823,6 +837,72 @@ export const SpaceBackground: React.FC<SpaceBackgroundProps> = ({
           ctx.arc(sx, sy, radius, 0, Math.PI * 2);
           ctx.fill();
         }
+      }
+
+      // In Light Cosmos mode, draw the 6 live constellations on the foreground canvas with cursor parallax + twinkle
+      if (isLight) {
+        const layerVis =
+          opacityModeRef.current === 'home'
+            ? 1.0
+            : opacityModeRef.current === 'studio'
+              ? 0.85
+              : 0.78;
+        const breatheX = Math.sin(nowSec * 0.22) * 2.2;
+        const breatheY = Math.cos(nowSec * 0.18) * 1.6;
+        const scrollShift = (curScrollY % 4000) * 0.015;
+
+        ctx.save();
+        for (let c = 0; c < LIGHT_CONSTELLATIONS.length; c += 1) {
+          const group = LIGHT_CONSTELLATIONS[c];
+          const pxOffset = -camX * 13 * group.parallaxFactor + breatheX;
+          const pyOffset = -camY * 10 * group.parallaxFactor + breatheY - scrollShift;
+
+          const projected = group.stars.map((st) => ({
+            x: st.x * width + pxOffset,
+            y: st.y * height + pyOffset,
+            r: width < 640 ? st.r * 0.85 : st.r,
+            blue: st.blue,
+            glint: st.glint,
+            phase: st.phase,
+          }));
+
+          // Crisp thin connecting lines
+          ctx.strokeStyle = `rgba(30, 41, 59, ${(0.22 * layerVis).toFixed(3)})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          for (let e = 0; e < group.edges.length; e += 1) {
+            const [aIdx, bIdx] = group.edges[e];
+            ctx.moveTo(projected[aIdx].x, projected[aIdx].y);
+            ctx.lineTo(projected[bIdx].x, projected[bIdx].y);
+          }
+          ctx.stroke();
+
+          // Vertex stars with cached radial halo, 4-ray glint, and smooth twinkle
+          for (let k = 0; k < projected.length; k += 1) {
+            const p = projected[k];
+            const twinkle = animate
+              ? 0.78 + 0.22 * Math.sin(nowSec * 1.55 + p.phase)
+              : 1;
+            const alpha = layerVis * twinkle;
+            const color = p.blue ? '#1D4ED8' : '#1E293B';
+
+            const haloR = p.r * 3.4;
+            const haloImg = p.blue ? haloSprites.blue : haloSprites.slate;
+            ctx.globalAlpha = (p.blue ? 0.28 : 0.24) * alpha;
+            ctx.drawImage(haloImg, p.x - haloR, p.y - haloR, haloR * 2, haloR * 2);
+
+            if (p.glint) {
+              drawFourPointGlint(ctx, p.x, p.y, p.r * 3.1, color, 0.52 * alpha);
+            }
+
+            ctx.globalAlpha = 0.88 * alpha;
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
       }
 
       ctx.globalAlpha = 1;
@@ -899,9 +979,9 @@ export const SpaceBackground: React.FC<SpaceBackgroundProps> = ({
       style={
         isLight
           ? {
-              backgroundColor: '#F3F6FB',
+              backgroundColor: '#F3F5F9',
               backgroundImage:
-                'radial-gradient(ellipse 78% 48% at 50% 0%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0) 70%), linear-gradient(155deg, #EEF2FA 0%, #F7F9FC 45%, #EAF0F9 100%)',
+                'radial-gradient(ellipse 80% 50% at 50% 0%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0) 70%), linear-gradient(155deg, #F3F5F9 0%, #F9FAFC 48%, #EDF1F7 100%)',
             }
           : {
               backgroundColor: '#040406',

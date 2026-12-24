@@ -137,7 +137,7 @@ export default function App() {
 }
 
 function MainApp() {
-  const { theme, setTheme } = useTheme();
+  const { theme, themePreference, setThemePreference } = useTheme();
   const {
     available: winterAvailable,
     enabled: winterEnabled,
@@ -1305,7 +1305,7 @@ function MainApp() {
         enabled={winterEnabled}
         theme={theme}
         animationEnabled={bgAnimationEnabled}
-        showGarland={activeTab === 'home'}
+        showGarland={true}
       />
       <div className="relative z-10 flex min-h-dvh flex-col bg-transparent">
       <Header
@@ -1330,7 +1330,8 @@ function MainApp() {
         bgAnimationEnabled={bgAnimationEnabled}
         onToggleBgAnimation={handleToggleBgAnimation}
         theme={theme}
-        onChangeTheme={setTheme}
+        themePreference={themePreference}
+        onChangeThemePreference={setThemePreference}
         winterAvailable={winterAvailable}
         winterEnabled={winterEnabled}
         onToggleWinter={setWinterEnabled}

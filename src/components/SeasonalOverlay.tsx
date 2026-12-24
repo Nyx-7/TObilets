@@ -273,18 +273,18 @@ const PerimeterGarland: React.FC<{ theme: ThemeMode; animated: boolean }> = ({
 
   const { width, height } = viewport;
   const isCompact = width < 480;
-  const bulbR = isCompact ? 2.6 : 3.2;
-  const haloR = isCompact ? 13 : 17;
+  const bulbR = isCompact ? 2.5 : 3.0;
+  const haloR = isCompact ? 12 : 15;
 
   const { paths, bulbs } = useMemo(() => {
-    const padX = isCompact ? 3 : 6;
-    const padY = isCompact ? 3 : 5;
-    const topSegs = isCompact ? 3 : width < 1100 ? 4 : 6;
+    const padX = isCompact ? 2 : 3;
+    const padY = isCompact ? 1.5 : 2;
+    const topSegs = isCompact ? 4 : width < 1100 ? 6 : 8;
     const sideSegs = isCompact ? 3 : height < 800 ? 4 : 5;
-    const topSag = isCompact ? 9 : 14;
-    const bottomSag = isCompact ? 8 : 11;
-    const sideSag = isCompact ? 5 : 8;
-    const topBulbsPerSeg = isCompact ? 3 : 4;
+    const topSag = isCompact ? 3.5 : 4.5;
+    const bottomSag = isCompact ? 3.5 : 4.5;
+    const sideSag = isCompact ? 4 : 6;
+    const topBulbsPerSeg = isCompact ? 2 : 3;
     const sideBulbsPerSeg = isCompact ? 2 : 3;
 
     const topEdge = buildEdgePathAndBulbs(
@@ -332,7 +332,7 @@ const PerimeterGarland: React.FC<{ theme: ThemeMode; animated: boolean }> = ({
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-30 overflow-hidden select-none"
+      className="pointer-events-none fixed inset-0 z-[45] overflow-hidden select-none"
     >
       <svg
         viewBox={`0 0 ${width} ${height}`}

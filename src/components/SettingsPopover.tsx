@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronRight, Cloud, CloudOff, Download, Info, Maximize2, Moon, Snowflake, Sparkles, Sun, Wifi, WifiOff, Wrench, X } from 'lucide-react';
+import { ChevronRight, Cloud, CloudOff, Download, Info, Maximize2, Monitor, Moon, Snowflake, Sparkles, Sun, Wifi, WifiOff, Wrench, X } from 'lucide-react';
 import type { SyncState } from '../types/exam';
-import type { ThemeMode } from '../hooks/useTheme';
+import type { ThemeMode, ThemePreference } from '../hooks/useTheme';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 import { useModalHistoryBack } from '../hooks/useModalHistoryBack';
 import { useSwipeSheet } from '../hooks/useSwipeSheet';
@@ -18,7 +18,8 @@ interface SettingsPopoverProps {
   bgAnimationEnabled: boolean;
   onToggleBgAnimation: (enabled: boolean) => void;
   theme: ThemeMode;
-  onChangeTheme: (next: ThemeMode) => void;
+  themePreference: ThemePreference;
+  onChangeThemePreference: (next: ThemePreference) => void;
   winterAvailable: boolean;
   winterEnabled: boolean;
   onToggleWinter: (next: boolean) => void;
@@ -69,7 +70,8 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
   bgAnimationEnabled,
   onToggleBgAnimation,
   theme,
-  onChangeTheme,
+  themePreference,
+  onChangeThemePreference,
   winterAvailable,
   winterEnabled,
   onToggleWinter,
@@ -294,37 +296,57 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
         <div
           role="radiogroup"
           aria-label="Тема оформления"
-          className="grid grid-cols-2 gap-1 rounded-xl border border-white/[0.09] bg-white/[0.03] p-1"
+          className="grid grid-cols-3 gap-1 rounded-xl border border-white/[0.09] bg-white/[0.03] p-1"
         >
           <button
             type="button"
             role="radio"
-            aria-checked={theme === 'dark'}
-            onClick={() => onChangeTheme('dark')}
-            className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
-              theme === 'dark'
+            aria-checked={themePreference === 'system'}
+            onClick={() => onChangeThemePreference('system')}
+            className={`inline-flex h-8 items-center justify-center gap-1 rounded-lg px-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
+              themePreference === 'system'
                 ? 'bg-[#FAFAFA] text-[#09090B] shadow-sm'
                 : 'text-[#A1A1AA] hover:bg-white/[0.05] hover:text-[#FAFAFA]'
             }`}
           >
-            <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+            <Monitor className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Авто</span>
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={themePreference === 'dark'}
+            onClick={() => onChangeThemePreference('dark')}
+            className={`inline-flex h-8 items-center justify-center gap-1 rounded-lg px-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
+              themePreference === 'dark'
+                ? 'bg-[#FAFAFA] text-[#09090B] shadow-sm'
+                : 'text-[#A1A1AA] hover:bg-white/[0.05] hover:text-[#FAFAFA]'
+            }`}
+          >
+            <Moon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>Тёмная</span>
           </button>
           <button
             type="button"
             role="radio"
-            aria-checked={theme === 'light'}
-            onClick={() => onChangeTheme('light')}
-            className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
-              theme === 'light'
+            aria-checked={themePreference === 'light'}
+            onClick={() => onChangeThemePreference('light')}
+            className={`inline-flex h-8 items-center justify-center gap-1 rounded-lg px-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
+              themePreference === 'light'
                 ? 'bg-[#FAFAFA] text-[#09090B] shadow-sm'
                 : 'text-[#A1A1AA] hover:bg-white/[0.05] hover:text-[#FAFAFA]'
             }`}
           >
-            <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+            <Sun className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>Светлая</span>
           </button>
         </div>
+
+        {themePreference === 'system' && (
+          <p className="text-[11px] text-[#71717A]">
+            {`По теме устройства (сейчас ${theme === 'dark' ? 'тёмная' : 'светлая'})`}
+          </p>
+        )}
 
         {winterAvailable && (
           <div className="group flex items-center justify-between gap-3 pt-0.5">
