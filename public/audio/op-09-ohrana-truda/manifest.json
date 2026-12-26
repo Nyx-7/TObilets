@@ -1,0 +1,14 @@
+{
+  "disciplineId": "op-09-ohrana-truda",
+  "voice": "gemini-3.8-flash-tts (Kore, ru-RU)",
+  "updatedAt": "2026-12-26T01:32:50.188Z",
+  "items": {
+    "q01": {
+      "src": "/audio/op-09-ohrana-truda/q01.mp3",
+      "timingsSrc": "/audio/op-09-ohrana-truda/q01.timings.json",
+      "durationMs": 330072,
+      "sizeBytes": 2640813,
+      "textHash": "a439d9ab581c0f55"
+    }
+  }
+}

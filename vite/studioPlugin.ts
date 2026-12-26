@@ -1,4 +1,4 @@
-import {execFileSync} from 'child_process';
+import {execFile, execFileSync} from 'child_process';
 import crypto from 'crypto';
 import fs from 'fs';
 import type {IncomingMessage, ServerResponse} from 'http';
@@ -87,7 +87,7 @@ interface DisciplineListItem {
 interface GitChangedFile {
   status: string;
   path: string;
-  area: 'disciplines' | 'images';
+  area: 'disciplines' | 'images' | 'audio';
 }
 
 interface GitStatusInfo {
@@ -577,6 +577,12 @@ export function createStudioPlugin(options: StudioPluginOptions): Plugin {
             status: entry.status,
             path: entry.filePath,
             area: 'images',
+          });
+        } else if (entry.filePath.startsWith('public/audio/')) {
+          changedFiles.push({
+            status: entry.status,
+            path: entry.filePath,
+            area: 'audio',
           });
         } else {
           hasOtherCodeChanges = true;
@@ -1659,6 +1665,194 @@ export function createStudioPlugin(options: StudioPluginOptions): Plugin {
             });
           }
 
+          // 10b. GET /__studio_api/audio/status/:disciplineId & POST /__studio_api/audio/generate/:disciplineId
+          const execFileAsync = (
+            bin: string,
+            args: string[],
+            timeoutMs: number,
+          ): Promise<{stdout: string; stderr: string}> =>
+            new Promise((resolve, reject) => {
+              execFile(
+                bin,
+                args,
+                {
+                  cwd: rootDir,
+                  shell: false,
+                  timeout: timeoutMs,
+                  maxBuffer: 4 * 1024 * 1024,
+                  encoding: 'utf8',
+                },
+                (err, stdout, stderr) => {
+                  if (err) {
+                    const wrapped = err as Error & {stdout?: string; stderr?: string};
+                    wrapped.stdout = String(stdout ?? '');
+                    wrapped.stderr = String(stderr ?? '');
+                    reject(wrapped);
+                    return;
+                  }
+                  resolve({stdout: String(stdout ?? ''), stderr: String(stderr ?? '')});
+                },
+              );
+            });
+
+          const probePythonEnv = async (): Promise<{
+            pythonAvailable: boolean;
+            pythonBin: string | null;
+            edgeTtsInstalled: boolean;
+          }> => {
+            for (const candidate of ['python3', 'python']) {
+              try {
+                await execFileAsync(candidate, ['--version'], 5000);
+                let edgeTtsInstalled = false;
+                try {
+                  await execFileAsync(candidate, ['-c', 'import edge_tts'], 6000);
+                  edgeTtsInstalled = true;
+                } catch {
+                  edgeTtsInstalled = false;
+                }
+                return {pythonAvailable: true, pythonBin: candidate, edgeTtsInstalled};
+              } catch {
+                // try next candidate
+              }
+            }
+            return {pythonAvailable: false, pythonBin: null, edgeTtsInstalled: false};
+          };
+
+          const readAudioStatusForDiscipline = async (disciplineId: string) => {
+            if (!STUDIO_DISCIPLINE_ID_RE.test(disciplineId)) {
+              throw new HttpError(400, 'Некорректный ID дисциплины.');
+            }
+            const env = await probePythonEnv();
+            let totalQuestions = 0;
+            try {
+              const loc = getDisciplineLocation(disciplineId);
+              if (loc.format === 'folder') {
+                const assembled = loadDisciplineFromDirectory(loc.targetPath, disciplineId);
+                totalQuestions = Array.isArray(assembled?.questions)
+                  ? (assembled.questions as unknown[]).length
+                  : 0;
+              } else {
+                const parsed = JSON.parse(fs.readFileSync(loc.targetPath, 'utf8')) as {
+                  questions?: unknown;
+                };
+                totalQuestions = Array.isArray(parsed.questions) ? parsed.questions.length : 0;
+              }
+            } catch {
+              totalQuestions = 0;
+            }
+
+            let voicedIds: string[] = [];
+            let voice: string | null = null;
+            let updatedAt: string | null = null;
+            try {
+              const manifestPath = resolveSafeChild(
+                rootDir,
+                'public',
+                'audio',
+                disciplineId,
+                'manifest.json',
+              );
+              if (fs.existsSync(manifestPath)) {
+                const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as {
+                  voice?: unknown;
+                  updatedAt?: unknown;
+                  items?: Record<string, unknown>;
+                };
+                if (manifest.items && typeof manifest.items === 'object') {
+                  voicedIds = Object.keys(manifest.items);
+                }
+                voice = typeof manifest.voice === 'string' ? manifest.voice : null;
+                updatedAt = typeof manifest.updatedAt === 'string' ? manifest.updatedAt : null;
+              }
+            } catch {
+              voicedIds = [];
+            }
+
+            return {
+              disciplineId,
+              pythonAvailable: env.pythonAvailable,
+              pythonBin: env.pythonBin,
+              edgeTtsInstalled: env.edgeTtsInstalled,
+              voicedCount: voicedIds.length,
+              totalQuestions,
+              voicedIds,
+              voice,
+              updatedAt,
+            };
+          };
+
+          const audioStatusMatch = /^\/__studio_api\/audio\/status\/([^/]+)$/.exec(pathname);
+          if (method === 'GET' && audioStatusMatch) {
+            const disciplineId = decodeURIComponent(audioStatusMatch[1]);
+            const status = await readAudioStatusForDiscipline(disciplineId);
+            return sendJson(res, 200, status);
+          }
+
+          const audioGenMatch = /^\/__studio_api\/audio\/generate\/([^/]+)$/.exec(pathname);
+          if (method === 'POST' && audioGenMatch) {
+            const disciplineId = decodeURIComponent(audioGenMatch[1]);
+            if (!STUDIO_DISCIPLINE_ID_RE.test(disciplineId)) {
+              throw new HttpError(400, 'Некорректный ID дисциплины.');
+            }
+            const body = await readJsonBody<{questionId?: unknown}>(req, 4096);
+            const rawQid = asCleanString(body.questionId);
+            if (rawQid && !/^[a-zA-Z0-9_-]{1,64}$/.test(rawQid)) {
+              throw new HttpError(400, 'Некорректный ID билета.');
+            }
+
+            const statusBefore = await readAudioStatusForDiscipline(disciplineId);
+            if (!statusBefore.pythonAvailable || !statusBefore.pythonBin) {
+              return sendJson(res, 400, {
+                ok: false,
+                error: 'Python не найден в системе.',
+                installHint: 'Установите Python 3.9+ и выполните: pip install edge-tts',
+                output: '',
+                status: statusBefore,
+              });
+            }
+            if (!statusBefore.edgeTtsInstalled) {
+              return sendJson(res, 400, {
+                ok: false,
+                error: 'Пакет edge-tts не установлен.',
+                installHint: 'Установите один раз: pip install edge-tts',
+                output: '',
+                status: statusBefore,
+              });
+            }
+
+            const scriptPath = resolveSafeChild(rootDir, 'scripts', 'generate-audio.py');
+            if (!fs.existsSync(scriptPath)) {
+              throw new HttpError(500, 'Не найден scripts/generate-audio.py.');
+            }
+            const args = [scriptPath, disciplineId];
+            if (rawQid) {
+              args.push('--only', rawQid);
+            }
+
+            try {
+              const result = await execFileAsync(statusBefore.pythonBin, args, 180000);
+              const statusAfter = await readAudioStatusForDiscipline(disciplineId);
+              return sendJson(res, 200, {
+                ok: true,
+                output: [result.stdout, result.stderr].filter(Boolean).join('\n').trim(),
+                status: statusAfter,
+              });
+            } catch (err) {
+              const statusAfter = await readAudioStatusForDiscipline(disciplineId);
+              const e = err as {stdout?: string; stderr?: string; message?: string};
+              const detail = [e.stderr, e.stdout, e.message].filter(Boolean).join('\n').trim();
+              return sendJson(res, 500, {
+                ok: false,
+                error: detail || 'Ошибка генерации аудио.',
+                installHint: detail.includes('edge_tts') || detail.includes('edge-tts')
+                  ? 'Установите один раз: pip install edge-tts'
+                  : undefined,
+                output: detail,
+                status: statusAfter,
+              });
+            }
+          }
+
           // 11a. GET /__studio_api/git/status
           if (method === 'GET' && pathname === '/__studio_api/git/status') {
             return sendJson(res, 200, getGitStatus());
@@ -1717,10 +1911,11 @@ export function createStudioPlugin(options: StudioPluginOptions): Plugin {
               !(
                 rel === 'src/data/library.json' ||
                 rel.startsWith('src/data/disciplines/') ||
-                rel.startsWith('public/images/')
+                rel.startsWith('public/images/') ||
+                rel.startsWith('public/audio/')
               )
             ) {
-              throw new HttpError(400, 'Восстановление разрешено только для src/data/library.json, src/data/disciplines/ и public/images/.');
+              throw new HttpError(400, 'Восстановление разрешено только для src/data/library.json, src/data/disciplines/, public/images/ и public/audio/.');
             }
             const absPath = resolveSafeChild(rootDir, rel);
             if (fs.existsSync(absPath) && fs.statSync(absPath).isFile()) {
@@ -1749,7 +1944,7 @@ export function createStudioPlugin(options: StudioPluginOptions): Plugin {
               throw new HttpError(400, 'Комментарий к коммиту должен содержать от 1 до 120 символов.');
             }
 
-            const stageTargets = ['src/data/disciplines', 'src/data/library.json', 'public/images'].filter((p) =>
+            const stageTargets = ['src/data/disciplines', 'src/data/library.json', 'public/images', 'public/audio'].filter((p) =>
               fs.existsSync(path.join(rootDir, p)),
             );
             if (stageTargets.length > 0) {

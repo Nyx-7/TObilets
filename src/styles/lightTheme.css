@@ -375,3 +375,22 @@ html[data-theme="light"] .welcome-backdrop {
 html[data-theme="light"] .katex {
   color: #111116;
 }
+
+/* Ticket audio karaoke highlight in light mode */
+html[data-theme="light"] .audio-block-active {
+  border-left-color: rgba(17, 17, 22, 0.55);
+}
+
+html[data-theme="light"] .audio-word-active {
+  background-color: rgba(17, 17, 22, 0.14);
+  color: #111116;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+html[data-theme="light"] [data-audio-bar="true"]:not([data-theme-keep-dark="true"]):not([data-theme-keep-dark="true"] *) {
+  background-color: rgba(255, 255, 255, 0.98);
+  border-color: rgba(15, 23, 42, 0.14);
+  box-shadow: 0 20px 56px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+

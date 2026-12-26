@@ -560,7 +560,8 @@ function collectDistAssets(distDir: string, currentDir = distDir): string[] {
         rel === '/sw.js' ||
         rel.endsWith('.map') ||
         rel.startsWith('/assets/aistudio/') ||
-        rel.startsWith('/images/')
+        rel.startsWith('/images/') ||
+        rel.startsWith('/audio/')
       ) {
         continue;
       }

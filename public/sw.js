@@ -2,6 +2,7 @@
 const CACHE_NAME = 'baza-cache-__BUILD_HASH__';
 const FONT_CACHE_NAME = 'baza-fonts-v1';
 const IMAGE_CACHE_NAME = 'baza-images-v1';
+const AUDIO_CACHE_NAME = 'baza-audio-v1';
 const MAX_IMAGE_CACHE_ENTRIES = 300;
 const PRECACHE_URLS = __PRECACHE_URLS__;
 
@@ -74,7 +75,8 @@ self.addEventListener('activate', (event) => {
               (key) =>
                 key !== CACHE_NAME &&
                 key !== FONT_CACHE_NAME &&
-                key !== IMAGE_CACHE_NAME,
+                key !== IMAGE_CACHE_NAME &&
+                key !== AUDIO_CACHE_NAME,
             )
             .map((key) => caches.delete(key)),
         ),
@@ -154,6 +156,114 @@ self.addEventListener('fetch', (event) => {
           const contentType = (response.headers.get('content-type') || '').toLowerCase();
           if (response.ok && !contentType.includes('text/html')) {
             await putImageWithLimit(cache, request, response.clone());
+          }
+          return response;
+        } catch {
+          return Response.error();
+        }
+      }),
+    );
+    return;
+  }
+
+  // Audio assets under /audio/*: never precached; JSON manifests/timings use network-first with cache fallback;
+  // MP3/OPUS/OGG support Range 206 responses served cleanly from full cached entries.
+  if (url.pathname.startsWith('/audio/')) {
+    if (url.pathname.endsWith('.json')) {
+      event.respondWith(
+        caches.open(AUDIO_CACHE_NAME).then(async (cache) => {
+          try {
+            const response = await fetch(request, { cache: 'no-store' });
+            const contentType = (response.headers.get('content-type') || '').toLowerCase();
+            if (response.ok && !contentType.includes('text/html')) {
+              await cache.put(request, response.clone());
+            }
+            return response;
+          } catch {
+            const cached = await cache.match(request);
+            return cached || Response.error();
+          }
+        }),
+      );
+      return;
+    }
+
+    const rangeHeader = request.headers.get('range');
+    event.respondWith(
+      caches.open(AUDIO_CACHE_NAME).then(async (cache) => {
+        const cacheKey = new Request(url.origin + url.pathname);
+        const cached = await cache.match(cacheKey);
+
+        if (rangeHeader && cached) {
+          const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
+          if (!match) {
+            return new Response(null, { status: 416 });
+          }
+          const buffer = await cached.arrayBuffer();
+          const total = buffer.byteLength;
+          if (total === 0) {
+            return new Response(null, {
+              status: 416,
+              headers: { 'Content-Range': 'bytes */0' },
+            });
+          }
+          const startRaw = match[1];
+          const endRaw = match[2];
+          let start = startRaw ? Number.parseInt(startRaw, 10) : 0;
+          let end = endRaw ? Number.parseInt(endRaw, 10) : total - 1;
+          if (!startRaw && endRaw) {
+            const suffixLength = Number.parseInt(endRaw, 10);
+            if (!Number.isFinite(suffixLength) || suffixLength <= 0) {
+              return new Response(null, {
+                status: 416,
+                headers: { 'Content-Range': `bytes */${total}` },
+              });
+            }
+            start = Math.max(0, total - suffixLength);
+            end = total - 1;
+          }
+          if (
+            !Number.isFinite(start) ||
+            !Number.isFinite(end) ||
+            start < 0 ||
+            start >= total ||
+            end < start
+          ) {
+            return new Response(null, {
+              status: 416,
+              headers: { 'Content-Range': `bytes */${total}` },
+            });
+          }
+          end = Math.min(end, total - 1);
+          const sliced = buffer.slice(start, end + 1);
+          const contentType =
+            cached.headers.get('content-type') || 'audio/mpeg';
+          return new Response(sliced, {
+            status: 206,
+            statusText: 'Partial Content',
+            headers: {
+              'Content-Type': contentType,
+              'Content-Length': String(sliced.byteLength),
+              'Content-Range': `bytes ${start}-${end}/${total}`,
+              'Accept-Ranges': 'bytes',
+            },
+          });
+        }
+
+        if (rangeHeader && !cached) {
+          // Pass Range requests directly to network; never cache 206 responses
+          return fetch(request);
+        }
+
+        if (cached) {
+          return cached;
+        }
+
+        try {
+          const response = await fetch(request);
+          const contentType = (response.headers.get('content-type') || '').toLowerCase();
+          if (response.status === 200 && !contentType.includes('text/html')) {
+            await cache.put(cacheKey, response.clone());
           }
           return response;
         } catch {

@@ -58,7 +58,27 @@ export interface StudioDisciplineFull {
 export interface StudioGitChangedFile {
   status: string;
   path: string;
-  area: 'disciplines' | 'images';
+  area: 'disciplines' | 'images' | 'audio';
+}
+
+export interface StudioAudioStatus {
+  disciplineId: string;
+  pythonAvailable: boolean;
+  pythonBin: string | null;
+  edgeTtsInstalled: boolean;
+  voicedCount: number;
+  totalQuestions: number;
+  voicedIds: string[];
+  voice: string | null;
+  updatedAt: string | null;
+}
+
+export interface StudioAudioGenerateResult {
+  ok: boolean;
+  output: string;
+  status: StudioAudioStatus;
+  error?: string;
+  installHint?: string;
 }
 
 export interface StudioGitStatus {
@@ -326,6 +346,31 @@ export const studioApi = {
       });
     } catch (err) {
       const payload = (err as { payload?: StudioGitCommitResponse }).payload;
+      if (payload && payload.status) return payload;
+      throw err;
+    }
+  },
+
+  getAudioStatus(disciplineId: string): Promise<StudioAudioStatus> {
+    return requestJson<StudioAudioStatus>(
+      `/__studio_api/audio/status/${encodeURIComponent(disciplineId)}`,
+    );
+  },
+
+  async generateAudio(
+    disciplineId: string,
+    questionId?: string,
+  ): Promise<StudioAudioGenerateResult> {
+    try {
+      return await requestJson<StudioAudioGenerateResult>(
+        `/__studio_api/audio/generate/${encodeURIComponent(disciplineId)}`,
+        {
+          method: 'POST',
+          body: JSON.stringify(questionId ? { questionId } : {}),
+        },
+      );
+    } catch (err) {
+      const payload = (err as { payload?: StudioAudioGenerateResult }).payload;
       if (payload && payload.status) return payload;
       throw err;
     }

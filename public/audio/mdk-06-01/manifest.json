@@ -1,0 +1,116 @@
+{
+  "disciplineId": "mdk-06-01",
+  "voice": "gemini-3.8-flash-tts (Kore, ru-RU)",
+  "engine": "hybrid",
+  "updatedAt": "2026-12-26T21:56:39.318364Z",
+  "items": {
+    "t01": {
+      "src": "/audio/mdk-06-01/t01.mp3",
+      "timingsSrc": "/audio/mdk-06-01/t01.timings.json",
+      "durationMs": 120816,
+      "sizeBytes": 966765,
+      "textHash": "35b08f3cf68f4d07",
+      "engine": "gemini",
+      "voice": "gemini-3.8-flash-tts (Kore, ru-RU)"
+    },
+    "t02": {
+      "src": "/audio/mdk-06-01/t02.mp3",
+      "timingsSrc": "/audio/mdk-06-01/t02.timings.json",
+      "durationMs": 98904,
+      "sizeBytes": 791469,
+      "textHash": "95dea5316fe6691c",
+      "engine": "gemini",
+      "voice": "gemini-3.8-flash-tts (Kore, ru-RU)"
+    },
+    "t03": {
+      "src": "/audio/mdk-06-01/t03.mp3",
+      "timingsSrc": "/audio/mdk-06-01/t03.timings.json",
+      "durationMs": 139824,
+      "sizeBytes": 1118829,
+      "textHash": "a0701e6192d7eced",
+      "engine": "gemini",
+      "voice": "gemini-3.8-flash-tts (Kore, ru-RU)"
+    },
+    "t04": {
+      "src": "/audio/mdk-06-01/t04.mp3",
+      "timingsSrc": "/audio/mdk-06-01/t04.timings.json",
+      "durationMs": 148128,
+      "sizeBytes": 1185261,
+      "textHash": "2f91df05cd95be0f",
+      "engine": "gemini",
+      "voice": "gemini-3.8-flash-tts (Kore, ru-RU)"
+    },
+    "t05": {
+      "src": "/audio/mdk-06-01/t05.mp3",
+      "timingsSrc": "/audio/mdk-06-01/t05.timings.json",
+      "durationMs": 128400,
+      "sizeBytes": 1027437,
+      "textHash": "5d3fab939f3d9eaf",
+      "engine": "gemini",
+      "voice": "gemini-3.8-flash-tts (Kore, ru-RU)"
+    },
+    "t06": {
+      "src": "/audio/mdk-06-01/t06.mp3",
+      "timingsSrc": "/audio/mdk-06-01/t06.timings.json",
+      "durationMs": 93936,
+      "sizeBytes": 751725,
+      "textHash": "8cecb96a126cfc10",
+      "engine": "gemini",
+      "voice": "gemini-3.8-flash-tts (Kore, ru-RU)"
+    },
+    "t07": {
+      "src": "/audio/mdk-06-01/t07.mp3",
+      "timingsSrc": "/audio/mdk-06-01/t07.timings.json",
+      "durationMs": 60432,
+      "sizeBytes": 483693,
+      "textHash": "25e250862b48a462",
+      "engine": "gemini",
+      "voice": "gemini-3.8-flash-tts (Kore, ru-RU)"
+    },
+    "t08": {
+      "src": "/audio/mdk-06-01/t08.mp3",
+      "timingsSrc": "/audio/mdk-06-01/t08.timings.json",
+      "durationMs": 70128,
+      "sizeBytes": 561261,
+      "textHash": "e2982cea958755f1",
+      "engine": "gemini",
+      "voice": "gemini-3.8-flash-tts (Kore, ru-RU)"
+    },
+    "t09": {
+      "src": "/audio/mdk-06-01/t09.mp3",
+      "timingsSrc": "/audio/mdk-06-01/t09.timings.json",
+      "durationMs": 85320,
+      "sizeBytes": 682797,
+      "textHash": "1b124388ab54070b",
+      "engine": "gemini",
+      "voice": "gemini-3.8-flash-tts (Kore, ru-RU)"
+    },
+    "t10": {
+      "src": "/audio/mdk-06-01/t10.mp3",
+      "timingsSrc": "/audio/mdk-06-01/t10.timings.json",
+      "durationMs": 83904,
+      "sizeBytes": 671469,
+      "textHash": "b4b89ec24fb4ea8d",
+      "engine": "gemini",
+      "voice": "gemini-3.8-flash-tts (Kore, ru-RU)"
+    },
+    "t11": {
+      "src": "/audio/mdk-06-01/t11.mp3",
+      "timingsSrc": "/audio/mdk-06-01/t11.timings.json",
+      "durationMs": 61800,
+      "sizeBytes": 494637,
+      "textHash": "f3e93de1373a85ee",
+      "engine": "gemini",
+      "voice": "gemini-3.8-flash-tts (Kore, ru-RU)"
+    },
+    "t12": {
+      "src": "/audio/mdk-06-01/t12.mp3",
+      "timingsSrc": "/audio/mdk-06-01/t12.timings.json",
+      "durationMs": 88776,
+      "sizeBytes": 710445,
+      "textHash": "d6b13e9b1b58996c",
+      "engine": "gemini",
+      "voice": "gemini-3.8-flash-tts (Kore, ru-RU)"
+    }
+  }
+}

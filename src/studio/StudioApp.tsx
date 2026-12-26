@@ -13,6 +13,7 @@ import {
   EyeOff,
   FolderTree,
   GitBranch,
+  Headphones,
   KeyRound,
   Loader2,
   Moon,
@@ -42,6 +43,7 @@ import { getFlattenedFolderOptions } from '../utils/libraryTree';
 import { useTheme } from '../hooks/useTheme';
 import { ContentRenderer } from '../components/ContentRenderer';
 import { ArchiveModal } from './ArchiveModal';
+import { AudioGenModal } from './AudioGenModal';
 import { BlockEditor } from './BlockEditor';
 import { analyzeDisciplineHealth, type ContentHealthIssue } from './contentHealth';
 import { ContentHealthModal } from './ContentHealthModal';
@@ -267,6 +269,8 @@ export default function StudioApp() {
   const [savingLibrary, setSavingLibrary] = useState(false);
   const [libraryModalOpen, setLibraryModalOpen] = useState(false);
   const [healthModalOpen, setHealthModalOpen] = useState(false);
+  const [audioModalOpen, setAudioModalOpen] = useState(false);
+  const [audioScriptOpen, setAudioScriptOpen] = useState(false);
   const [pendingCreateFolderId, setPendingCreateFolderId] = useState<string | null>(null);
   const [createFormOpenSignal, setCreateFormOpenSignal] = useState(0);
   const [activeDisciplineId, setActiveDisciplineId] = useState<string | null>(
@@ -1804,18 +1808,28 @@ export default function StudioApp() {
             ) : activeTab === 'tickets' ? (
               selectedQuestion && activeDisciplineId ? (
                 <div key={contentAnimKey} className="animate-studio-fade-in space-y-4">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="font-display text-lg font-semibold text-[#FAFAFA]">
                       Билет #{String(selectedQuestion.number).padStart(2, '0')}
                     </h2>
-                    <button
-                      type="button"
-                      onClick={deleteSelectedQuestion}
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#F87171]/30 bg-[#F87171]/10 px-3 text-xs text-[#FCA5A5] transition-all hover:bg-[#F87171]/20 active:scale-[0.97]"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Удалить</span>
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setAudioModalOpen(true)}
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/[0.14] bg-white/[0.05] px-3 text-xs font-medium text-[#FAFAFA] transition-all hover:bg-white/[0.12] active:scale-[0.97]"
+                      >
+                        <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Озвучка ИИ</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={deleteSelectedQuestion}
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#F87171]/30 bg-[#F87171]/10 px-3 text-xs text-[#FCA5A5] transition-all hover:bg-[#F87171]/20 active:scale-[0.97]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Удалить</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
@@ -1922,6 +1936,49 @@ export default function StudioApp() {
                         );
                       })}
                     </div>
+                  </div>
+
+                  <div className="rounded-xl border border-white/[0.08] bg-white/[0.02]">
+                    <button
+                      type="button"
+                      onClick={() => setAudioScriptOpen((prev) => !prev)}
+                      className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs font-medium text-[#D4D4D8] transition-colors hover:text-[#FAFAFA]"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Headphones className="h-3.5 w-3.5 text-[#A1A1AA]" aria-hidden="true" />
+                        <span>Сценарий озвучки (необязательно)</span>
+                        {selectedQuestion.audioScript?.trim() && (
+                          <span className="rounded bg-white/[0.10] px-1.5 py-0.5 font-mono text-[10px] text-[#FAFAFA]">
+                            Задан
+                          </span>
+                        )}
+                      </span>
+                      <ChevronDown
+                        className={`h-3.5 w-3.5 text-[#71717A] transition-transform ${
+                          audioScriptOpen ? 'rotate-180' : ''
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                    {audioScriptOpen && (
+                      <div className="space-y-1.5 border-t border-white/[0.06] px-3.5 pt-2.5 pb-3">
+                        <textarea
+                          rows={4}
+                          value={selectedQuestion.audioScript ?? ''}
+                          onChange={(e) =>
+                            updateSelectedQuestion((q) => ({
+                              ...q,
+                              audioScript: e.target.value || undefined,
+                            }))
+                          }
+                          placeholder="Оставьте пустым, чтобы озвучивался текст билета. Или напишите свободный пересказ с примерами для диктора."
+                          className="w-full rounded-xl border border-white/[0.12] bg-[#07070B]/55 p-3 text-xs leading-relaxed text-[#FAFAFA] outline-none transition-all focus:border-white/[0.28] focus:bg-[#09090F]/75"
+                        />
+                        <p className="text-[11px] text-[#71717A]">
+                          После сохранения запустите «Озвучка ИИ», чтобы пересобрать аудиофайл.
+                        </p>
+                      </div>
+                    )}
                   </div>
 
                   <div className="space-y-2 border-t border-white/[0.08] pt-4">
@@ -2766,6 +2823,19 @@ export default function StudioApp() {
         report={healthReport}
         onClose={() => setHealthModalOpen(false)}
         onJumpToIssue={handleJumpToHealthIssue}
+      />
+
+      <AudioGenModal
+        isOpen={audioModalOpen}
+        disciplineId={activeDisciplineId}
+        disciplineLabel={
+          activeDisciplineSummary
+            ? `${activeDisciplineSummary.code} · ${activeDisciplineSummary.title}`
+            : 'Курс не выбран'
+        }
+        selectedQuestionId={selectedQuestion?.id ?? null}
+        selectedQuestionNumber={selectedQuestion?.number ?? null}
+        onClose={() => setAudioModalOpen(false)}
       />
     </div>
   );

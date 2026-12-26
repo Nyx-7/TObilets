@@ -1,8 +1,10 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
   ChevronDown,
+  Headphones,
   List,
   Maximize2,
   Minimize2,
@@ -36,7 +38,9 @@ import {
 } from '../utils/examHelpers';
 import { ContentRenderer, HighlightedText } from './ContentRenderer';
 import { FontSizeControl } from './FontSizeControl';
+import { TicketAudioBar } from './TicketAudioBar';
 import { useInteractiveSwipeBack } from '../hooks/useInteractiveSwipeBack';
+import { useStudyAudioPlayer } from '../hooks/useStudyAudioPlayer';
 import { getListScroll, saveListScroll } from '../utils/scrollMemory';
 
 type TheoryMode = 'theme' | 'lecture' | 'practicum';
@@ -82,6 +86,14 @@ const MODE_META: Array<{ id: TheoryMode; label: string; itemLabel: string }> = [
   { id: 'lecture', label: 'Лекции', itemLabel: 'ЛЕКЦИЯ' },
   { id: 'practicum', label: 'Практикум', itemLabel: 'ПРАКТИКУМ' },
 ];
+
+const LECTURE_DATE_RE = /(\d{2}\.\d{2}(?:\.\d{2})?(?:\s*-\s*\d{2}\.\d{2}(?:\.\d{2})?)?)/;
+
+function extractLectureDateFromSubtitle(subtitle: string | undefined): string | null {
+  if (!subtitle) return null;
+  const m = subtitle.match(LECTURE_DATE_RE);
+  return m ? m[1].replace(/\s*-\s*/g, '-') : null;
+}
 
 const BASE_TYPE_FILTERS: Array<{ id: TopicTypeFilter; label: string }> = [
   { id: 'all', label: 'Все' },
@@ -441,6 +453,89 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
     () => (activeTopic ? extractTopicToc(activeTopic.blocks, `topic-${activeTopic.id}`) : []),
     [activeTopic],
   );
+
+  // Universal audio player for themes and lectures (manifest-driven or enabled for mdk-06-01)
+  const audioPlayer = useStudyAudioPlayer({
+    disciplineId,
+    disciplineLabel: disciplineCode,
+    items: navList,
+    activeItem: activeTopic,
+    getItemNumber: (item) => sequentialNumbers.get(item.id) ?? item.order,
+    onSelectItem: (topicId) => {
+      onSelectTopic(topicId, { replace: true, preserveFromList: true, skipTransition: true });
+      if (highlightQuery) onClearHighlight();
+    },
+    enabled: true,
+  });
+
+  const showAudioButton = disciplineId === 'mdk-06-01' || audioPlayer.hasAnyNeuralAudio;
+
+  const [autoScrollPaused, setAutoScrollPaused] = useState(false);
+  const autoScrollPausedRef = useRef(false);
+  const lastScrolledCueKeyRef = useRef<string>('');
+
+  useEffect(() => {
+    autoScrollPausedRef.current = autoScrollPaused;
+  }, [autoScrollPaused]);
+
+  useEffect(() => {
+    setAutoScrollPaused(false);
+    lastScrolledCueKeyRef.current = '';
+  }, [activeTopic?.id]);
+
+  // Pause auto-scroll when the user manually scrolls or swipes during playback
+  useEffect(() => {
+    if (!audioPlayer.isPlaying) {
+      setAutoScrollPaused(false);
+      return;
+    }
+    const onUserScrollIntent = () => {
+      if (!autoScrollPausedRef.current) {
+        setAutoScrollPaused(true);
+      }
+    };
+    window.addEventListener('wheel', onUserScrollIntent, { passive: true });
+    window.addEventListener('touchmove', onUserScrollIntent, { passive: true });
+    return () => {
+      window.removeEventListener('wheel', onUserScrollIntent);
+      window.removeEventListener('touchmove', onUserScrollIntent);
+    };
+  }, [audioPlayer.isPlaying]);
+
+  // Smooth auto-scroll to active spoken block while auto-follow is active
+  useEffect(() => {
+    if (!audioPlayer.isPlaying || autoScrollPausedRef.current || !audioPlayer.activeCue) {
+      return;
+    }
+    const cue = audioPlayer.activeCue;
+    if (cue.blockIndex < 0) return;
+    const key = `${activeTopic?.id ?? ''}:${cue.blockIndex}:${cue.itemIndex ?? ''}`;
+    if (key === lastScrolledCueKeyRef.current) return;
+    lastScrolledCueKeyRef.current = key;
+
+    const selector =
+      cue.itemIndex !== undefined
+        ? `[data-audio-block="${cue.blockIndex}-${cue.itemIndex}"]`
+        : `[data-audio-block="${cue.blockIndex}"]`;
+    const targetEl = readerPaneRef.current?.querySelector(selector);
+    if (targetEl instanceof HTMLElement) {
+      targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [audioPlayer.isPlaying, audioPlayer.activeCue, activeTopic?.id]);
+
+  const handleResumeAutoScroll = () => {
+    setAutoScrollPaused(false);
+    const cue = audioPlayer.activeCue;
+    if (!cue || cue.blockIndex < 0) return;
+    const selector =
+      cue.itemIndex !== undefined
+        ? `[data-audio-block="${cue.blockIndex}-${cue.itemIndex}"]`
+        : `[data-audio-block="${cue.blockIndex}"]`;
+    const targetEl = readerPaneRef.current?.querySelector(selector);
+    if (targetEl instanceof HTMLElement) {
+      targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
 
   // Reset TOC state on topic change (scroll reset handled centrally in App.tsx applyRouteNow)
   useEffect(() => {
@@ -933,26 +1028,45 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                                     >
                                       {topic.title}
                                     </span>
-                                    {(topic.tags.length > 0 || topic.isPriority) && (
-                                      <span className="mt-1.5 flex flex-wrap items-center gap-1">
-                                        {topic.tags.slice(0, 2).map((tag) => (
-                                          <span
-                                            key={tag}
-                                            className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${getTagBadgeClass(
-                                              classifyTopicTag(tag),
-                                            )}`}
-                                          >
-                                            {tag}
-                                          </span>
-                                        ))}
-                                        {topic.isPriority && (
-                                          <Star
-                                            className="ml-0.5 h-3 w-3 fill-[#EAB308] text-[#EAB308]"
-                                            aria-label="Приоритетная тема"
-                                          />
-                                        )}
-                                      </span>
-                                    )}
+                                    {(() => {
+                                      const isLectureItem =
+                                        topic.kind === 'lecture' || (hasKindModes && activeMode === 'lecture');
+                                      const lectureDate = isLectureItem
+                                        ? extractLectureDateFromSubtitle(topic.subtitle)
+                                        : null;
+                                      const dateAlreadyInTags =
+                                        lectureDate &&
+                                        topic.tags.some((tag) => tag.includes(lectureDate));
+                                      const showDateBadge = Boolean(lectureDate && !dateAlreadyInTags);
+                                      if (!showDateBadge && topic.tags.length === 0 && !topic.isPriority) {
+                                        return null;
+                                      }
+                                      return (
+                                        <span className="mt-1.5 flex flex-wrap items-center gap-1">
+                                          {showDateBadge && (
+                                            <span className="rounded border border-white/[0.12] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#A1A1AA] tabular-nums">
+                                              {lectureDate}
+                                            </span>
+                                          )}
+                                          {topic.tags.slice(0, 2).map((tag) => (
+                                            <span
+                                              key={tag}
+                                              className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${getTagBadgeClass(
+                                                classifyTopicTag(tag),
+                                              )}`}
+                                            >
+                                              {tag}
+                                            </span>
+                                          ))}
+                                          {topic.isPriority && (
+                                            <Star
+                                              className="ml-0.5 h-3 w-3 fill-[#EAB308] text-[#EAB308]"
+                                              aria-label="Приоритетная тема"
+                                            />
+                                          )}
+                                        </span>
+                                      );
+                                    })()}
                                   </span>
                                 </button>
                               </li>
@@ -1000,21 +1114,43 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
           <button
             type="button"
             onClick={handleBackToList}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-2 text-sm font-medium text-[#FAFAFA] active:scale-[0.97]"
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-[#FAFAFA] whitespace-nowrap active:scale-[0.97]"
           >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{modeDisplayLabel}</span>
           </button>
 
-          <FontSizeControl
-            fontSize={fontSize}
-            onDecrease={onDecreaseFont}
-            onIncrease={onIncreaseFont}
-            compact
-          />
+          <div className="flex items-center gap-1.5">
+            {showAudioButton && activeTopic && (
+              <button
+                type="button"
+                onClick={audioPlayer.togglePanel}
+                aria-pressed={audioPlayer.isPanelOpen}
+                aria-label="Открыть панель аудиоплеера"
+                className={`inline-flex h-[34px] shrink-0 items-center justify-center gap-1 rounded-md border px-2 text-[11px] font-medium whitespace-nowrap transition-colors ${
+                  audioPlayer.isPanelOpen || audioPlayer.isPlaying
+                    ? 'border-white/[0.24] bg-white/[0.12] text-[#FAFAFA]'
+                    : 'border-white/[0.10] bg-white/[0.03] text-[#A1A1AA]'
+                }`}
+              >
+                <Headphones className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">Аудио</span>
+              </button>
+            )}
+            <FontSizeControl
+              fontSize={fontSize}
+              onDecrease={onDecreaseFont}
+              onIncrease={onIncreaseFont}
+              compact
+            />
+          </div>
         </div>
 
-        <div className="mx-auto w-full max-w-4xl flex-1 px-4 pt-5 pb-28 sm:px-7 lg:px-10 lg:pt-7 lg:pb-0">
+        <div
+          className={`mx-auto w-full max-w-4xl flex-1 px-4 pt-5 sm:px-7 lg:px-10 lg:pt-7 lg:pb-0 ${
+            audioPlayer.isPanelOpen && !audioPlayer.isMinimized ? 'pb-64' : 'pb-28'
+          }`}
+        >
           {!activeTopic ? (
             <div className="py-20 text-center">
               <p className="text-sm text-[#A1A1AA]">Выберите материал из списка слева.</p>
@@ -1066,6 +1202,22 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                 </nav>
 
                 <div className="hidden items-center gap-2 lg:flex">
+                  {showAudioButton && activeTopic && (
+                    <button
+                      type="button"
+                      onClick={audioPlayer.togglePanel}
+                      aria-pressed={audioPlayer.isPanelOpen}
+                      aria-label="Открыть панель аудиоплеера"
+                      className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
+                        audioPlayer.isPanelOpen || audioPlayer.isPlaying
+                          ? 'border-white/[0.24] bg-white/[0.12] text-[#FAFAFA]'
+                          : 'border-white/[0.11] bg-white/[0.03] text-[#A1A1AA] hover:border-white/[0.20] hover:text-[#FAFAFA]'
+                      }`}
+                    >
+                      <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Аудио</span>
+                    </button>
+                  )}
                   <FontSizeControl
                     fontSize={fontSize}
                     onDecrease={onDecreaseFont}
@@ -1241,6 +1393,9 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                   idPrefix={`topic-${activeTopic.id}`}
                   fontSize={fontSize}
                   highlightQuery={highlightQuery}
+                  activeAudioCue={audioPlayer.activeCue}
+                  audioInteractive={showAudioButton && audioPlayer.audioInteractive}
+                  onSeekToAudioTarget={audioPlayer.seekToTarget}
                 />
               </div>
 
@@ -1270,8 +1425,10 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
           )}
         </div>
 
-        {/* Mobile sticky Prev / Next bar perched cleanly above bottom dock */}
-        {activeTopic && (prevTopic || nextTopic) && (
+        {/* Mobile sticky Prev / Next bar perched cleanly above bottom dock (hidden while expanded audio player is open) */}
+        {activeTopic &&
+          (prevTopic || nextTopic) &&
+          !(audioPlayer.isPanelOpen && !audioPlayer.isMinimized) && (
           <div className="obs-header-glass sticky bottom-[58px] z-20 flex items-center justify-between gap-2 border-t border-white/[0.08] px-3 py-2 lg:hidden">
             <button
               type="button"
@@ -1391,6 +1548,30 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
             </div>
           )}
         </aside>
+      )}
+
+      {/* Return to narrator pill when user scrolled away during playback */}
+      {showAudioButton && audioPlayer.isPlaying && autoScrollPaused && (
+        <button
+          type="button"
+          onClick={handleResumeAutoScroll}
+          className="fixed right-4 bottom-[calc(11.5rem+env(safe-area-inset-bottom))] z-40 inline-flex items-center gap-1.5 rounded-full border border-white/[0.18] bg-[#0B0B10]/[0.96] px-3.5 py-2 text-xs font-medium text-[#FAFAFA] shadow-[0_10px_28px_rgba(0,0,0,0.55)] backdrop-blur-xl transition-transform hover:bg-[#14141B] active:scale-95 lg:bottom-[8.5rem]"
+        >
+          <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Вернуться к диктору</span>
+        </button>
+      )}
+
+      {/* Universal Audio Player Bar for Themes & Lectures */}
+      {showAudioButton && activeTopic && (
+        <TicketAudioBar
+          player={audioPlayer}
+          questionNumber={activeSeqNum}
+          questionTitle={activeTopic.title}
+          itemLabel={itemBadgePrefix.toLowerCase()}
+          badgePrefix={`${itemBadgePrefix} `}
+          hideSkipMastered
+        />
       )}
     </section>
   );

@@ -1,0 +1,3969 @@
+{
+  "questionId": "q01",
+  "voice": "gemini-3.8-flash-tts (Kore, ru-RU)",
+  "durationMs": 330072,
+  "words": [
+    {
+      "startMs": 80,
+      "endMs": 560,
+      "text": "Разберём",
+      "blockIndex": -1,
+      "wordIndex": 0
+    },
+    {
+      "startMs": 560,
+      "endMs": 960,
+      "text": "первый",
+      "blockIndex": -1,
+      "wordIndex": 1
+    },
+    {
+      "startMs": 960,
+      "endMs": 1840,
+      "text": "билет",
+      "blockIndex": -1,
+      "wordIndex": 2
+    },
+    {
+      "startMs": 1840,
+      "endMs": 2360,
+      "text": "Здесь",
+      "blockIndex": -1,
+      "wordIndex": 3
+    },
+    {
+      "startMs": 2360,
+      "endMs": 2760,
+      "text": "две",
+      "blockIndex": -1,
+      "wordIndex": 4
+    },
+    {
+      "startMs": 2760,
+      "endMs": 3440,
+      "text": "темы",
+      "blockIndex": -1,
+      "wordIndex": 5
+    },
+    {
+      "startMs": 3440,
+      "endMs": 4080,
+      "text": "основные",
+      "blockIndex": -1,
+      "wordIndex": 6
+    },
+    {
+      "startMs": 4080,
+      "endMs": 4920,
+      "text": "законодательные",
+      "blockIndex": -1,
+      "wordIndex": 7
+    },
+    {
+      "startMs": 4920,
+      "endMs": 5320,
+      "text": "акты",
+      "blockIndex": -1,
+      "wordIndex": 8
+    },
+    {
+      "startMs": 5320,
+      "endMs": 5440,
+      "text": "в",
+      "blockIndex": -1,
+      "wordIndex": 9
+    },
+    {
+      "startMs": 5440,
+      "endMs": 5760,
+      "text": "области",
+      "blockIndex": -1,
+      "wordIndex": 10
+    },
+    {
+      "startMs": 5760,
+      "endMs": 6160,
+      "text": "охраны",
+      "blockIndex": -1,
+      "wordIndex": 11
+    },
+    {
+      "startMs": 6160,
+      "endMs": 6960,
+      "text": "труда",
+      "blockIndex": -1,
+      "wordIndex": 12
+    },
+    {
+      "startMs": 6960,
+      "endMs": 7200,
+      "text": "и",
+      "blockIndex": -1,
+      "wordIndex": 13
+    },
+    {
+      "startMs": 7200,
+      "endMs": 7400,
+      "text": "виды",
+      "blockIndex": -1,
+      "wordIndex": 14
+    },
+    {
+      "startMs": 7400,
+      "endMs": 8160,
+      "text": "инструктажей",
+      "blockIndex": -1,
+      "wordIndex": 15
+    },
+    {
+      "startMs": 8160,
+      "endMs": 8280,
+      "text": "с",
+      "blockIndex": -1,
+      "wordIndex": 16
+    },
+    {
+      "startMs": 8280,
+      "endMs": 8680,
+      "text": "правилами",
+      "blockIndex": -1,
+      "wordIndex": 17
+    },
+    {
+      "startMs": 8680,
+      "endMs": 8880,
+      "text": "их",
+      "blockIndex": -1,
+      "wordIndex": 18
+    },
+    {
+      "startMs": 8880,
+      "endMs": 10520,
+      "text": "проведения",
+      "blockIndex": -1,
+      "wordIndex": 19
+    },
+    {
+      "startMs": 10520,
+      "endMs": 11000,
+      "text": "Начнём",
+      "blockIndex": -1,
+      "wordIndex": 20
+    },
+    {
+      "startMs": 11000,
+      "endMs": 11080,
+      "text": "с",
+      "blockIndex": -1,
+      "wordIndex": 21
+    },
+    {
+      "startMs": 11080,
+      "endMs": 11440,
+      "text": "первого",
+      "blockIndex": -1,
+      "wordIndex": 22
+    },
+    {
+      "startMs": 11440,
+      "endMs": 11760,
+      "text": "вопроса",
+      "blockIndex": -1,
+      "wordIndex": 23
+    },
+    {
+      "startMs": 12600,
+      "endMs": 12800,
+      "text": "По",
+      "blockIndex": -1,
+      "wordIndex": 24
+    },
+    {
+      "startMs": 12800,
+      "endMs": 13280,
+      "text": "статье",
+      "blockIndex": -1,
+      "wordIndex": 25
+    },
+    {
+      "startMs": 13280,
+      "endMs": 13640,
+      "text": "двести",
+      "blockIndex": -1,
+      "wordIndex": 26
+    },
+    {
+      "startMs": 13640,
+      "endMs": 14000,
+      "text": "девять",
+      "blockIndex": -1,
+      "wordIndex": 27
+    },
+    {
+      "startMs": 14000,
+      "endMs": 14600,
+      "text": "Трудового",
+      "blockIndex": -1,
+      "wordIndex": 28
+    },
+    {
+      "startMs": 14600,
+      "endMs": 14920,
+      "text": "кодекса",
+      "blockIndex": -1,
+      "wordIndex": 29
+    },
+    {
+      "startMs": 14920,
+      "endMs": 15360,
+      "text": "Российской",
+      "blockIndex": -1,
+      "wordIndex": 30
+    },
+    {
+      "startMs": 15360,
+      "endMs": 16360,
+      "text": "Федерации",
+      "blockIndex": -1,
+      "wordIndex": 31
+    },
+    {
+      "startMs": 16360,
+      "endMs": 16840,
+      "text": "охрана",
+      "blockIndex": -1,
+      "wordIndex": 32
+    },
+    {
+      "startMs": 16840,
+      "endMs": 17319,
+      "text": "труда",
+      "blockIndex": -1,
+      "wordIndex": 33
+    },
+    {
+      "startMs": 17320,
+      "endMs": 17680,
+      "text": "это",
+      "blockIndex": -1,
+      "wordIndex": 34
+    },
+    {
+      "startMs": 17680,
+      "endMs": 18200,
+      "text": "система",
+      "blockIndex": -1,
+      "wordIndex": 35
+    },
+    {
+      "startMs": 18200,
+      "endMs": 18880,
+      "text": "сохранения",
+      "blockIndex": -1,
+      "wordIndex": 36
+    },
+    {
+      "startMs": 18880,
+      "endMs": 19360,
+      "text": "жизни",
+      "blockIndex": -1,
+      "wordIndex": 37
+    },
+    {
+      "startMs": 19360,
+      "endMs": 19520,
+      "text": "и",
+      "blockIndex": -1,
+      "wordIndex": 38
+    },
+    {
+      "startMs": 19520,
+      "endMs": 19920,
+      "text": "здоровья",
+      "blockIndex": -1,
+      "wordIndex": 39
+    },
+    {
+      "startMs": 19920,
+      "endMs": 20880,
+      "text": "работников",
+      "blockIndex": -1,
+      "wordIndex": 40
+    },
+    {
+      "startMs": 20880,
+      "endMs": 21000,
+      "text": "в",
+      "blockIndex": -1,
+      "wordIndex": 41
+    },
+    {
+      "startMs": 21000,
+      "endMs": 21440,
+      "text": "процессе",
+      "blockIndex": -1,
+      "wordIndex": 42
+    },
+    {
+      "startMs": 21440,
+      "endMs": 21920,
+      "text": "трудовой",
+      "blockIndex": -1,
+      "wordIndex": 43
+    },
+    {
+      "startMs": 21920,
+      "endMs": 22400,
+      "text": "деятельности",
+      "blockIndex": -1,
+      "wordIndex": 44
+    },
+    {
+      "startMs": 23500,
+      "endMs": 23880,
+      "text": "Проще",
+      "blockIndex": -1,
+      "wordIndex": 45
+    },
+    {
+      "startMs": 23880,
+      "endMs": 24320,
+      "text": "говоря",
+      "blockIndex": -1,
+      "wordIndex": 46
+    },
+    {
+      "startMs": 24320,
+      "endMs": 24720,
+      "text": "это",
+      "blockIndex": -1,
+      "wordIndex": 47
+    },
+    {
+      "startMs": 24720,
+      "endMs": 25200,
+      "text": "целый",
+      "blockIndex": -1,
+      "wordIndex": 48
+    },
+    {
+      "startMs": 25200,
+      "endMs": 25600,
+      "text": "комплекс",
+      "blockIndex": -1,
+      "wordIndex": 49
+    },
+    {
+      "startMs": 25600,
+      "endMs": 26720,
+      "text": "мероприятий",
+      "blockIndex": -1,
+      "wordIndex": 50
+    },
+    {
+      "startMs": 26720,
+      "endMs": 27760,
+      "text": "правовых",
+      "blockIndex": -1,
+      "wordIndex": 51
+    },
+    {
+      "startMs": 27760,
+      "endMs": 29520,
+      "text": "социально-экономических",
+      "blockIndex": -1,
+      "wordIndex": 52
+    },
+    {
+      "startMs": 29520,
+      "endMs": 31400,
+      "text": "организационно-технических",
+      "blockIndex": -1,
+      "wordIndex": 53
+    },
+    {
+      "startMs": 31400,
+      "endMs": 33240,
+      "text": "санитарно-гигиенических",
+      "blockIndex": -1,
+      "wordIndex": 54
+    },
+    {
+      "startMs": 33240,
+      "endMs": 34960,
+      "text": "лечебно-профилактических",
+      "blockIndex": -1,
+      "wordIndex": 55
+    },
+    {
+      "startMs": 34960,
+      "endMs": 36120,
+      "text": "реабилитационных",
+      "blockIndex": -1,
+      "wordIndex": 56
+    },
+    {
+      "startMs": 36120,
+      "endMs": 36280,
+      "text": "и",
+      "blockIndex": -1,
+      "wordIndex": 57
+    },
+    {
+      "startMs": 36280,
+      "endMs": 36520,
+      "text": "других",
+      "blockIndex": -1,
+      "wordIndex": 58
+    },
+    {
+      "startMs": 38020,
+      "endMs": 38180,
+      "text": "Чтобы",
+      "blockIndex": -1,
+      "wordIndex": 59
+    },
+    {
+      "startMs": 38180,
+      "endMs": 38500,
+      "text": "легко",
+      "blockIndex": -1,
+      "wordIndex": 60
+    },
+    {
+      "startMs": 38500,
+      "endMs": 39020,
+      "text": "запомнить",
+      "blockIndex": -1,
+      "wordIndex": 61
+    },
+    {
+      "startMs": 39020,
+      "endMs": 39740,
+      "text": "законодательную",
+      "blockIndex": -1,
+      "wordIndex": 62
+    },
+    {
+      "startMs": 39740,
+      "endMs": 40100,
+      "text": "базу",
+      "blockIndex": -1,
+      "wordIndex": 63
+    },
+    {
+      "startMs": 40100,
+      "endMs": 40700,
+      "text": "представим",
+      "blockIndex": -1,
+      "wordIndex": 64
+    },
+    {
+      "startMs": 40700,
+      "endMs": 41020,
+      "text": "её",
+      "blockIndex": -1,
+      "wordIndex": 65
+    },
+    {
+      "startMs": 41020,
+      "endMs": 41260,
+      "text": "как",
+      "blockIndex": -1,
+      "wordIndex": 66
+    },
+    {
+      "startMs": 41260,
+      "endMs": 42380,
+      "text": "пирамиду",
+      "blockIndex": -1,
+      "wordIndex": 67
+    },
+    {
+      "startMs": 42380,
+      "endMs": 42540,
+      "text": "от",
+      "blockIndex": -1,
+      "wordIndex": 68
+    },
+    {
+      "startMs": 42540,
+      "endMs": 42860,
+      "text": "самого",
+      "blockIndex": -1,
+      "wordIndex": 69
+    },
+    {
+      "startMs": 42860,
+      "endMs": 43340,
+      "text": "главного",
+      "blockIndex": -1,
+      "wordIndex": 70
+    },
+    {
+      "startMs": 43340,
+      "endMs": 44220,
+      "text": "документа",
+      "blockIndex": -1,
+      "wordIndex": 71
+    },
+    {
+      "startMs": 44220,
+      "endMs": 44380,
+      "text": "к",
+      "blockIndex": -1,
+      "wordIndex": 72
+    },
+    {
+      "startMs": 44380,
+      "endMs": 44900,
+      "text": "документам",
+      "blockIndex": -1,
+      "wordIndex": 73
+    },
+    {
+      "startMs": 44900,
+      "endMs": 45300,
+      "text": "внутри",
+      "blockIndex": -1,
+      "wordIndex": 74
+    },
+    {
+      "startMs": 45300,
+      "endMs": 47020,
+      "text": "предприятия",
+      "blockIndex": -1,
+      "wordIndex": 75
+    },
+    {
+      "startMs": 47020,
+      "endMs": 47180,
+      "text": "На",
+      "blockIndex": -1,
+      "wordIndex": 76
+    },
+    {
+      "startMs": 47180,
+      "endMs": 47500,
+      "text": "самой",
+      "blockIndex": -1,
+      "wordIndex": 77
+    },
+    {
+      "startMs": 47500,
+      "endMs": 47940,
+      "text": "вершине",
+      "blockIndex": -1,
+      "wordIndex": 78
+    },
+    {
+      "startMs": 47940,
+      "endMs": 48220,
+      "text": "стоит",
+      "blockIndex": -1,
+      "wordIndex": 79
+    },
+    {
+      "startMs": 48220,
+      "endMs": 48980,
+      "text": "Конституция",
+      "blockIndex": -1,
+      "wordIndex": 80
+    },
+    {
+      "startMs": 48980,
+      "endMs": 49380,
+      "text": "Российской",
+      "blockIndex": -1,
+      "wordIndex": 81
+    },
+    {
+      "startMs": 49380,
+      "endMs": 50220,
+      "text": "Федерации",
+      "blockIndex": -1,
+      "wordIndex": 82
+    },
+    {
+      "startMs": 50220,
+      "endMs": 50660,
+      "text": "статья",
+      "blockIndex": -1,
+      "wordIndex": 83
+    },
+    {
+      "startMs": 50660,
+      "endMs": 51380,
+      "text": "тридцать",
+      "blockIndex": -1,
+      "wordIndex": 84
+    },
+    {
+      "startMs": 51380,
+      "endMs": 52100,
+      "text": "семь",
+      "blockIndex": -1,
+      "wordIndex": 85
+    },
+    {
+      "startMs": 52100,
+      "endMs": 52380,
+      "text": "Она",
+      "blockIndex": -1,
+      "wordIndex": 86
+    },
+    {
+      "startMs": 52380,
+      "endMs": 53140,
+      "text": "гарантирует",
+      "blockIndex": -1,
+      "wordIndex": 87
+    },
+    {
+      "startMs": 53140,
+      "endMs": 53460,
+      "text": "право",
+      "blockIndex": -1,
+      "wordIndex": 88
+    },
+    {
+      "startMs": 53460,
+      "endMs": 53940,
+      "text": "каждого",
+      "blockIndex": -1,
+      "wordIndex": 89
+    },
+    {
+      "startMs": 53940,
+      "endMs": 54420,
+      "text": "человека",
+      "blockIndex": -1,
+      "wordIndex": 90
+    },
+    {
+      "startMs": 54420,
+      "endMs": 54540,
+      "text": "на",
+      "blockIndex": -1,
+      "wordIndex": 91
+    },
+    {
+      "startMs": 54540,
+      "endMs": 54980,
+      "text": "труд",
+      "blockIndex": -1,
+      "wordIndex": 92
+    },
+    {
+      "startMs": 54980,
+      "endMs": 55100,
+      "text": "в",
+      "blockIndex": -1,
+      "wordIndex": 93
+    },
+    {
+      "startMs": 55100,
+      "endMs": 55620,
+      "text": "условиях",
+      "blockIndex": -1,
+      "wordIndex": 94
+    },
+    {
+      "startMs": 55620,
+      "endMs": 55940,
+      "text": "которые",
+      "blockIndex": -1,
+      "wordIndex": 95
+    },
+    {
+      "startMs": 55940,
+      "endMs": 56380,
+      "text": "отвечают",
+      "blockIndex": -1,
+      "wordIndex": 96
+    },
+    {
+      "startMs": 56380,
+      "endMs": 56980,
+      "text": "требованиям",
+      "blockIndex": -1,
+      "wordIndex": 97
+    },
+    {
+      "startMs": 56980,
+      "endMs": 57820,
+      "text": "безопасности",
+      "blockIndex": -1,
+      "wordIndex": 98
+    },
+    {
+      "startMs": 57820,
+      "endMs": 57940,
+      "text": "и",
+      "blockIndex": -1,
+      "wordIndex": 99
+    },
+    {
+      "startMs": 57940,
+      "endMs": 59340,
+      "text": "гигиены",
+      "blockIndex": -1,
+      "wordIndex": 100
+    },
+    {
+      "startMs": 59340,
+      "endMs": 60100,
+      "text": "Ступенькой",
+      "blockIndex": -1,
+      "wordIndex": 101
+    },
+    {
+      "startMs": 60100,
+      "endMs": 60860,
+      "text": "ниже",
+      "blockIndex": -1,
+      "wordIndex": 102
+    },
+    {
+      "startMs": 60860,
+      "endMs": 61580,
+      "text": "находится",
+      "blockIndex": -1,
+      "wordIndex": 103
+    },
+    {
+      "startMs": 61580,
+      "endMs": 62260,
+      "text": "Трудовой",
+      "blockIndex": -1,
+      "wordIndex": 104
+    },
+    {
+      "startMs": 62260,
+      "endMs": 62620,
+      "text": "кодекс",
+      "blockIndex": -1,
+      "wordIndex": 105
+    },
+    {
+      "startMs": 62620,
+      "endMs": 63100,
+      "text": "Российской",
+      "blockIndex": -1,
+      "wordIndex": 106
+    },
+    {
+      "startMs": 63100,
+      "endMs": 63700,
+      "text": "Федерации",
+      "blockIndex": -1,
+      "wordIndex": 107
+    },
+    {
+      "startMs": 64780,
+      "endMs": 65020,
+      "text": "Нам",
+      "blockIndex": -1,
+      "wordIndex": 108
+    },
+    {
+      "startMs": 65020,
+      "endMs": 65700,
+      "text": "особенно",
+      "blockIndex": -1,
+      "wordIndex": 109
+    },
+    {
+      "startMs": 65700,
+      "endMs": 66140,
+      "text": "нужен",
+      "blockIndex": -1,
+      "wordIndex": 110
+    },
+    {
+      "startMs": 66140,
+      "endMs": 66660,
+      "text": "раздел",
+      "blockIndex": -1,
+      "wordIndex": 111
+    },
+    {
+      "startMs": 66660,
+      "endMs": 67419,
+      "text": "десятый",
+      "blockIndex": -1,
+      "wordIndex": 112
+    },
+    {
+      "startMs": 67420,
+      "endMs": 67900,
+      "text": "Охрана",
+      "blockIndex": -1,
+      "wordIndex": 113
+    },
+    {
+      "startMs": 67900,
+      "endMs": 68780,
+      "text": "труда",
+      "blockIndex": -1,
+      "wordIndex": 114
+    },
+    {
+      "startMs": 68780,
+      "endMs": 69260,
+      "text": "статьи",
+      "blockIndex": -1,
+      "wordIndex": 115
+    },
+    {
+      "startMs": 69260,
+      "endMs": 69420,
+      "text": "с",
+      "blockIndex": -1,
+      "wordIndex": 116
+    },
+    {
+      "startMs": 69420,
+      "endMs": 69820,
+      "text": "двести",
+      "blockIndex": -1,
+      "wordIndex": 117
+    },
+    {
+      "startMs": 69820,
+      "endMs": 70220,
+      "text": "девятой",
+      "blockIndex": -1,
+      "wordIndex": 118
+    },
+    {
+      "startMs": 70220,
+      "endMs": 70500,
+      "text": "по",
+      "blockIndex": -1,
+      "wordIndex": 119
+    },
+    {
+      "startMs": 70500,
+      "endMs": 71100,
+      "text": "двести",
+      "blockIndex": -1,
+      "wordIndex": 120
+    },
+    {
+      "startMs": 71100,
+      "endMs": 71700,
+      "text": "тридцать",
+      "blockIndex": -1,
+      "wordIndex": 121
+    },
+    {
+      "startMs": 71700,
+      "endMs": 72300,
+      "text": "первую",
+      "blockIndex": -1,
+      "wordIndex": 122
+    },
+    {
+      "startMs": 72300,
+      "endMs": 72660,
+      "text": "Это",
+      "blockIndex": -1,
+      "wordIndex": 123
+    },
+    {
+      "startMs": 72660,
+      "endMs": 73100,
+      "text": "базовый",
+      "blockIndex": -1,
+      "wordIndex": 124
+    },
+    {
+      "startMs": 73100,
+      "endMs": 73380,
+      "text": "закон",
+      "blockIndex": -1,
+      "wordIndex": 125
+    },
+    {
+      "startMs": 73980,
+      "endMs": 74220,
+      "text": "он",
+      "blockIndex": -1,
+      "wordIndex": 126
+    },
+    {
+      "startMs": 74220,
+      "endMs": 75060,
+      "text": "определяет",
+      "blockIndex": -1,
+      "wordIndex": 127
+    },
+    {
+      "startMs": 75060,
+      "endMs": 75380,
+      "text": "права",
+      "blockIndex": -1,
+      "wordIndex": 128
+    },
+    {
+      "startMs": 75380,
+      "endMs": 75620,
+      "text": "и",
+      "blockIndex": -1,
+      "wordIndex": 129
+    },
+    {
+      "startMs": 75620,
+      "endMs": 76260,
+      "text": "обязанности",
+      "blockIndex": -1,
+      "wordIndex": 130
+    },
+    {
+      "startMs": 76260,
+      "endMs": 76940,
+      "text": "работника",
+      "blockIndex": -1,
+      "wordIndex": 131
+    },
+    {
+      "startMs": 76940,
+      "endMs": 77060,
+      "text": "и",
+      "blockIndex": -1,
+      "wordIndex": 132
+    },
+    {
+      "startMs": 77060,
+      "endMs": 78380,
+      "text": "работодателя",
+      "blockIndex": -1,
+      "wordIndex": 133
+    },
+    {
+      "startMs": 78380,
+      "endMs": 79020,
+      "text": "управление",
+      "blockIndex": -1,
+      "wordIndex": 134
+    },
+    {
+      "startMs": 79020,
+      "endMs": 79500,
+      "text": "охраной",
+      "blockIndex": -1,
+      "wordIndex": 135
+    },
+    {
+      "startMs": 79500,
+      "endMs": 80420,
+      "text": "труда",
+      "blockIndex": -1,
+      "wordIndex": 136
+    },
+    {
+      "startMs": 80420,
+      "endMs": 81300,
+      "text": "расследование",
+      "blockIndex": -1,
+      "wordIndex": 137
+    },
+    {
+      "startMs": 81300,
+      "endMs": 81900,
+      "text": "несчастных",
+      "blockIndex": -1,
+      "wordIndex": 138
+    },
+    {
+      "startMs": 81900,
+      "endMs": 82820,
+      "text": "случаев",
+      "blockIndex": -1,
+      "wordIndex": 139
+    },
+    {
+      "startMs": 82820,
+      "endMs": 83540,
+      "text": "специальную",
+      "blockIndex": -1,
+      "wordIndex": 140
+    },
+    {
+      "startMs": 83540,
+      "endMs": 84180,
+      "text": "оценку",
+      "blockIndex": -1,
+      "wordIndex": 141
+    },
+    {
+      "startMs": 84180,
+      "endMs": 84700,
+      "text": "условий",
+      "blockIndex": -1,
+      "wordIndex": 142
+    },
+    {
+      "startMs": 84700,
+      "endMs": 85380,
+      "text": "труда",
+      "blockIndex": -1,
+      "wordIndex": 143
+    },
+    {
+      "startMs": 85380,
+      "endMs": 85620,
+      "text": "и",
+      "blockIndex": -1,
+      "wordIndex": 144
+    },
+    {
+      "startMs": 85620,
+      "endMs": 86100,
+      "text": "выдачу",
+      "blockIndex": -1,
+      "wordIndex": 145
+    },
+    {
+      "startMs": 86100,
+      "endMs": 86620,
+      "text": "средств",
+      "blockIndex": -1,
+      "wordIndex": 146
+    },
+    {
+      "startMs": 86620,
+      "endMs": 87420,
+      "text": "индивидуальной",
+      "blockIndex": -1,
+      "wordIndex": 147
+    },
+    {
+      "startMs": 87420,
+      "endMs": 87740,
+      "text": "защиты",
+      "blockIndex": -1,
+      "wordIndex": 148
+    },
+    {
+      "startMs": 89100,
+      "endMs": 89420,
+      "text": "Далее",
+      "blockIndex": -1,
+      "wordIndex": 149
+    },
+    {
+      "startMs": 89420,
+      "endMs": 89940,
+      "text": "идут",
+      "blockIndex": -1,
+      "wordIndex": 150
+    },
+    {
+      "startMs": 89940,
+      "endMs": 90660,
+      "text": "федеральные",
+      "blockIndex": -1,
+      "wordIndex": 151
+    },
+    {
+      "startMs": 90660,
+      "endMs": 91580,
+      "text": "законы",
+      "blockIndex": -1,
+      "wordIndex": 152
+    },
+    {
+      "startMs": 91580,
+      "endMs": 92140,
+      "text": "Запомни",
+      "blockIndex": -1,
+      "wordIndex": 153
+    },
+    {
+      "startMs": 92140,
+      "endMs": 93580,
+      "text": "основные",
+      "blockIndex": -1,
+      "wordIndex": 154
+    },
+    {
+      "startMs": 93580,
+      "endMs": 94073,
+      "text": "четыреста",
+      "blockIndex": -1,
+      "wordIndex": 155
+    },
+    {
+      "startMs": 94073,
+      "endMs": 94567,
+      "text": "двадцать",
+      "blockIndex": -1,
+      "wordIndex": 156
+    },
+    {
+      "startMs": 94567,
+      "endMs": 95060,
+      "text": "шестой",
+      "blockIndex": -1,
+      "wordIndex": 157
+    },
+    {
+      "startMs": 95060,
+      "endMs": 95620,
+      "text": "закон",
+      "blockIndex": -1,
+      "wordIndex": 158
+    },
+    {
+      "startMs": 95620,
+      "endMs": 95860,
+      "text": "о",
+      "blockIndex": -1,
+      "wordIndex": 159
+    },
+    {
+      "startMs": 95860,
+      "endMs": 96420,
+      "text": "специальной",
+      "blockIndex": -1,
+      "wordIndex": 160
+    },
+    {
+      "startMs": 96420,
+      "endMs": 96860,
+      "text": "оценке",
+      "blockIndex": -1,
+      "wordIndex": 161
+    },
+    {
+      "startMs": 96860,
+      "endMs": 97260,
+      "text": "условий",
+      "blockIndex": -1,
+      "wordIndex": 162
+    },
+    {
+      "startMs": 97260,
+      "endMs": 97940,
+      "text": "труда",
+      "blockIndex": -1,
+      "wordIndex": 163
+    },
+    {
+      "startMs": 97940,
+      "endMs": 98860,
+      "text": "сокращённо",
+      "blockIndex": -1,
+      "wordIndex": 164
+    },
+    {
+      "startMs": 98860,
+      "endMs": 99140,
+      "text": "СОУТ",
+      "blockIndex": -1,
+      "wordIndex": 165
+    },
+    {
+      "startMs": 99140,
+      "endMs": 99807,
+      "text": "сто",
+      "blockIndex": -1,
+      "wordIndex": 166
+    },
+    {
+      "startMs": 99807,
+      "endMs": 100473,
+      "text": "двадцать",
+      "blockIndex": -1,
+      "wordIndex": 167
+    },
+    {
+      "startMs": 100473,
+      "endMs": 101140,
+      "text": "пятый",
+      "blockIndex": -1,
+      "wordIndex": 168
+    },
+    {
+      "startMs": 101140,
+      "endMs": 102140,
+      "text": "закон",
+      "blockIndex": -1,
+      "wordIndex": 169
+    },
+    {
+      "startMs": 102140,
+      "endMs": 102340,
+      "text": "об",
+      "blockIndex": -1,
+      "wordIndex": 170
+    },
+    {
+      "startMs": 102340,
+      "endMs": 103060,
+      "text": "обязательном",
+      "blockIndex": -1,
+      "wordIndex": 171
+    },
+    {
+      "startMs": 103060,
+      "endMs": 103580,
+      "text": "социальном",
+      "blockIndex": -1,
+      "wordIndex": 172
+    },
+    {
+      "startMs": 103580,
+      "endMs": 104340,
+      "text": "страховании",
+      "blockIndex": -1,
+      "wordIndex": 173
+    },
+    {
+      "startMs": 104340,
+      "endMs": 104500,
+      "text": "от",
+      "blockIndex": -1,
+      "wordIndex": 174
+    },
+    {
+      "startMs": 104500,
+      "endMs": 105060,
+      "text": "несчастных",
+      "blockIndex": -1,
+      "wordIndex": 175
+    },
+    {
+      "startMs": 105060,
+      "endMs": 105540,
+      "text": "случаев",
+      "blockIndex": -1,
+      "wordIndex": 176
+    },
+    {
+      "startMs": 105540,
+      "endMs": 105700,
+      "text": "на",
+      "blockIndex": -1,
+      "wordIndex": 177
+    },
+    {
+      "startMs": 105700,
+      "endMs": 106820,
+      "text": "производстве",
+      "blockIndex": -1,
+      "wordIndex": 178
+    },
+    {
+      "startMs": 106820,
+      "endMs": 107020,
+      "text": "и",
+      "blockIndex": -1,
+      "wordIndex": 179
+    },
+    {
+      "startMs": 107020,
+      "endMs": 107900,
+      "text": "профессиональных",
+      "blockIndex": -1,
+      "wordIndex": 180
+    },
+    {
+      "startMs": 107900,
+      "endMs": 109460,
+      "text": "заболеваний",
+      "blockIndex": -1,
+      "wordIndex": 181
+    },
+    {
+      "startMs": 109460,
+      "endMs": 110140,
+      "text": "сто",
+      "blockIndex": -1,
+      "wordIndex": 182
+    },
+    {
+      "startMs": 110140,
+      "endMs": 110820,
+      "text": "шестнадцатый",
+      "blockIndex": -1,
+      "wordIndex": 183
+    },
+    {
+      "startMs": 110820,
+      "endMs": 111100,
+      "text": "о",
+      "blockIndex": -1,
+      "wordIndex": 184
+    },
+    {
+      "startMs": 111100,
+      "endMs": 111780,
+      "text": "промышленной",
+      "blockIndex": -1,
+      "wordIndex": 185
+    },
+    {
+      "startMs": 111780,
+      "endMs": 112780,
+      "text": "безопасности",
+      "blockIndex": -1,
+      "wordIndex": 186
+    },
+    {
+      "startMs": 112780,
+      "endMs": 113380,
+      "text": "опасных",
+      "blockIndex": -1,
+      "wordIndex": 187
+    },
+    {
+      "startMs": 113380,
+      "endMs": 114140,
+      "text": "производственных",
+      "blockIndex": -1,
+      "wordIndex": 188
+    },
+    {
+      "startMs": 114140,
+      "endMs": 114580,
+      "text": "объектов",
+      "blockIndex": -1,
+      "wordIndex": 189
+    },
+    {
+      "startMs": 114580,
+      "endMs": 115640,
+      "text": "шестьдесят",
+      "blockIndex": -1,
+      "wordIndex": 190
+    },
+    {
+      "startMs": 115640,
+      "endMs": 116700,
+      "text": "девятый",
+      "blockIndex": -1,
+      "wordIndex": 191
+    },
+    {
+      "startMs": 116700,
+      "endMs": 116940,
+      "text": "о",
+      "blockIndex": -1,
+      "wordIndex": 192
+    },
+    {
+      "startMs": 116940,
+      "endMs": 117380,
+      "text": "пожарной",
+      "blockIndex": -1,
+      "wordIndex": 193
+    },
+    {
+      "startMs": 117380,
+      "endMs": 118780,
+      "text": "безопасности",
+      "blockIndex": -1,
+      "wordIndex": 194
+    },
+    {
+      "startMs": 118780,
+      "endMs": 119353,
+      "text": "сто",
+      "blockIndex": -1,
+      "wordIndex": 195
+    },
+    {
+      "startMs": 119353,
+      "endMs": 119927,
+      "text": "двадцать",
+      "blockIndex": -1,
+      "wordIndex": 196
+    },
+    {
+      "startMs": 119927,
+      "endMs": 120500,
+      "text": "третий",
+      "blockIndex": -1,
+      "wordIndex": 197
+    },
+    {
+      "startMs": 120500,
+      "endMs": 121180,
+      "text": "технический",
+      "blockIndex": -1,
+      "wordIndex": 198
+    },
+    {
+      "startMs": 121180,
+      "endMs": 121780,
+      "text": "регламент",
+      "blockIndex": -1,
+      "wordIndex": 199
+    },
+    {
+      "startMs": 121780,
+      "endMs": 121940,
+      "text": "о",
+      "blockIndex": -1,
+      "wordIndex": 200
+    },
+    {
+      "startMs": 121940,
+      "endMs": 122620,
+      "text": "требованиях",
+      "blockIndex": -1,
+      "wordIndex": 201
+    },
+    {
+      "startMs": 122620,
+      "endMs": 123060,
+      "text": "пожарной",
+      "blockIndex": -1,
+      "wordIndex": 202
+    },
+    {
+      "startMs": 123060,
+      "endMs": 124300,
+      "text": "безопасности",
+      "blockIndex": -1,
+      "wordIndex": 203
+    },
+    {
+      "startMs": 124300,
+      "endMs": 124660,
+      "text": "и",
+      "blockIndex": -1,
+      "wordIndex": 204
+    },
+    {
+      "startMs": 124660,
+      "endMs": 125080,
+      "text": "пятьдесят",
+      "blockIndex": -1,
+      "wordIndex": 205
+    },
+    {
+      "startMs": 125080,
+      "endMs": 125500,
+      "text": "второй",
+      "blockIndex": -1,
+      "wordIndex": 206
+    },
+    {
+      "startMs": 125500,
+      "endMs": 126100,
+      "text": "федеральный",
+      "blockIndex": -1,
+      "wordIndex": 207
+    },
+    {
+      "startMs": 126100,
+      "endMs": 126820,
+      "text": "закон",
+      "blockIndex": -1,
+      "wordIndex": 208
+    },
+    {
+      "startMs": 126820,
+      "endMs": 127140,
+      "text": "о",
+      "blockIndex": -1,
+      "wordIndex": 209
+    },
+    {
+      "startMs": 127140,
+      "endMs": 128940,
+      "text": "санитарно-эпидемиологическом",
+      "blockIndex": -1,
+      "wordIndex": 210
+    },
+    {
+      "startMs": 128940,
+      "endMs": 129660,
+      "text": "благополучии",
+      "blockIndex": -1,
+      "wordIndex": 211
+    },
+    {
+      "startMs": 129660,
+      "endMs": 130020,
+      "text": "населения",
+      "blockIndex": -1,
+      "wordIndex": 212
+    },
+    {
+      "startMs": 130700,
+      "endMs": 131380,
+      "text": "Следующий",
+      "blockIndex": -1,
+      "wordIndex": 213
+    },
+    {
+      "startMs": 131380,
+      "endMs": 132059,
+      "text": "уровень",
+      "blockIndex": -1,
+      "wordIndex": 214
+    },
+    {
+      "startMs": 132060,
+      "endMs": 132780,
+      "text": "подзаконные",
+      "blockIndex": -1,
+      "wordIndex": 215
+    },
+    {
+      "startMs": 132780,
+      "endMs": 133060,
+      "text": "акты",
+      "blockIndex": -1,
+      "wordIndex": 216
+    },
+    {
+      "startMs": 133060,
+      "endMs": 133900,
+      "text": "Правительства",
+      "blockIndex": -1,
+      "wordIndex": 217
+    },
+    {
+      "startMs": 133900,
+      "endMs": 134100,
+      "text": "и",
+      "blockIndex": -1,
+      "wordIndex": 218
+    },
+    {
+      "startMs": 134100,
+      "endMs": 134780,
+      "text": "Министерства",
+      "blockIndex": -1,
+      "wordIndex": 219
+    },
+    {
+      "startMs": 134780,
+      "endMs": 136060,
+      "text": "труда",
+      "blockIndex": -1,
+      "wordIndex": 220
+    },
+    {
+      "startMs": 136060,
+      "endMs": 136660,
+      "text": "Здесь",
+      "blockIndex": -1,
+      "wordIndex": 221
+    },
+    {
+      "startMs": 136660,
+      "endMs": 137260,
+      "text": "особенно",
+      "blockIndex": -1,
+      "wordIndex": 222
+    },
+    {
+      "startMs": 137260,
+      "endMs": 137660,
+      "text": "важно",
+      "blockIndex": -1,
+      "wordIndex": 223
+    },
+    {
+      "startMs": 137660,
+      "endMs": 138300,
+      "text": "Постановление",
+      "blockIndex": -1,
+      "wordIndex": 224
+    },
+    {
+      "startMs": 138300,
+      "endMs": 139060,
+      "text": "Правительства",
+      "blockIndex": -1,
+      "wordIndex": 225
+    },
+    {
+      "startMs": 139060,
+      "endMs": 139580,
+      "text": "номер",
+      "blockIndex": -1,
+      "wordIndex": 226
+    },
+    {
+      "startMs": 139580,
+      "endMs": 140068,
+      "text": "две",
+      "blockIndex": -1,
+      "wordIndex": 227
+    },
+    {
+      "startMs": 140068,
+      "endMs": 140556,
+      "text": "тысячи",
+      "blockIndex": -1,
+      "wordIndex": 228
+    },
+    {
+      "startMs": 140556,
+      "endMs": 141044,
+      "text": "четыреста",
+      "blockIndex": -1,
+      "wordIndex": 229
+    },
+    {
+      "startMs": 141044,
+      "endMs": 141532,
+      "text": "шестьдесят",
+      "blockIndex": -1,
+      "wordIndex": 230
+    },
+    {
+      "startMs": 141532,
+      "endMs": 142020,
+      "text": "четыре",
+      "blockIndex": -1,
+      "wordIndex": 231
+    },
+    {
+      "startMs": 142020,
+      "endMs": 142420,
+      "text": "именно",
+      "blockIndex": -1,
+      "wordIndex": 232
+    },
+    {
+      "startMs": 142420,
+      "endMs": 142740,
+      "text": "оно",
+      "blockIndex": -1,
+      "wordIndex": 233
+    },
+    {
+      "startMs": 142740,
+      "endMs": 143220,
+      "text": "задаёт",
+      "blockIndex": -1,
+      "wordIndex": 234
+    },
+    {
+      "startMs": 143220,
+      "endMs": 143660,
+      "text": "порядок",
+      "blockIndex": -1,
+      "wordIndex": 235
+    },
+    {
+      "startMs": 143660,
+      "endMs": 144260,
+      "text": "обучения",
+      "blockIndex": -1,
+      "wordIndex": 236
+    },
+    {
+      "startMs": 144260,
+      "endMs": 144380,
+      "text": "и",
+      "blockIndex": -1,
+      "wordIndex": 237
+    },
+    {
+      "startMs": 144380,
+      "endMs": 145140,
+      "text": "инструктажей",
+      "blockIndex": -1,
+      "wordIndex": 238
+    },
+    {
+      "startMs": 145140,
+      "endMs": 145220,
+      "text": "по",
+      "blockIndex": -1,
+      "wordIndex": 239
+    },
+    {
+      "startMs": 145220,
+      "endMs": 145620,
+      "text": "охране",
+      "blockIndex": -1,
+      "wordIndex": 240
+    },
+    {
+      "startMs": 145620,
+      "endMs": 146940,
+      "text": "труда",
+      "blockIndex": -1,
+      "wordIndex": 241
+    },
+    {
+      "startMs": 146940,
+      "endMs": 147340,
+      "text": "Также",
+      "blockIndex": -1,
+      "wordIndex": 242
+    },
+    {
+      "startMs": 147340,
+      "endMs": 147580,
+      "text": "сюда",
+      "blockIndex": -1,
+      "wordIndex": 243
+    },
+    {
+      "startMs": 147580,
+      "endMs": 148460,
+      "text": "входят",
+      "blockIndex": -1,
+      "wordIndex": 244
+    },
+    {
+      "startMs": 148460,
+      "endMs": 150260,
+      "text": "ПОТЭЭ",
+      "blockIndex": -1,
+      "wordIndex": 245
+    },
+    {
+      "startMs": 150260,
+      "endMs": 150340,
+      "text": "то",
+      "blockIndex": -1,
+      "wordIndex": 246
+    },
+    {
+      "startMs": 150340,
+      "endMs": 150740,
+      "text": "есть",
+      "blockIndex": -1,
+      "wordIndex": 247
+    },
+    {
+      "startMs": 150740,
+      "endMs": 151180,
+      "text": "Правила",
+      "blockIndex": -1,
+      "wordIndex": 248
+    },
+    {
+      "startMs": 151180,
+      "endMs": 151260,
+      "text": "по",
+      "blockIndex": -1,
+      "wordIndex": 249
+    },
+    {
+      "startMs": 151260,
+      "endMs": 151700,
+      "text": "охране",
+      "blockIndex": -1,
+      "wordIndex": 250
+    },
+    {
+      "startMs": 151700,
+      "endMs": 152140,
+      "text": "труда",
+      "blockIndex": -1,
+      "wordIndex": 251
+    },
+    {
+      "startMs": 152140,
+      "endMs": 152300,
+      "text": "при",
+      "blockIndex": -1,
+      "wordIndex": 252
+    },
+    {
+      "startMs": 152300,
+      "endMs": 152980,
+      "text": "эксплуатации",
+      "blockIndex": -1,
+      "wordIndex": 253
+    },
+    {
+      "startMs": 152980,
+      "endMs": 154340,
+      "text": "электроустановок",
+      "blockIndex": -1,
+      "wordIndex": 254
+    },
+    {
+      "startMs": 154340,
+      "endMs": 155100,
+      "text": "утверждённые",
+      "blockIndex": -1,
+      "wordIndex": 255
+    },
+    {
+      "startMs": 155100,
+      "endMs": 155500,
+      "text": "приказом",
+      "blockIndex": -1,
+      "wordIndex": 256
+    },
+    {
+      "startMs": 155500,
+      "endMs": 156100,
+      "text": "Минтруда",
+      "blockIndex": -1,
+      "wordIndex": 257
+    },
+    {
+      "startMs": 156100,
+      "endMs": 156460,
+      "text": "номер",
+      "blockIndex": -1,
+      "wordIndex": 258
+    },
+    {
+      "startMs": 156460,
+      "endMs": 157187,
+      "text": "девятьсот",
+      "blockIndex": -1,
+      "wordIndex": 259
+    },
+    {
+      "startMs": 157187,
+      "endMs": 157913,
+      "text": "три",
+      "blockIndex": -1,
+      "wordIndex": 260
+    },
+    {
+      "startMs": 157913,
+      "endMs": 158640,
+      "text": "эн",
+      "blockIndex": -1,
+      "wordIndex": 261
+    },
+    {
+      "startMs": 158640,
+      "endMs": 159120,
+      "text": "единые",
+      "blockIndex": -1,
+      "wordIndex": 262
+    },
+    {
+      "startMs": 159120,
+      "endMs": 159600,
+      "text": "типовые",
+      "blockIndex": -1,
+      "wordIndex": 263
+    },
+    {
+      "startMs": 159600,
+      "endMs": 159960,
+      "text": "нормы",
+      "blockIndex": -1,
+      "wordIndex": 264
+    },
+    {
+      "startMs": 159960,
+      "endMs": 160360,
+      "text": "выдачи",
+      "blockIndex": -1,
+      "wordIndex": 265
+    },
+    {
+      "startMs": 160360,
+      "endMs": 160800,
+      "text": "средств",
+      "blockIndex": -1,
+      "wordIndex": 266
+    },
+    {
+      "startMs": 160800,
+      "endMs": 161640,
+      "text": "индивидуальной",
+      "blockIndex": -1,
+      "wordIndex": 267
+    },
+    {
+      "startMs": 161640,
+      "endMs": 162240,
+      "text": "защиты",
+      "blockIndex": -1,
+      "wordIndex": 268
+    },
+    {
+      "startMs": 162240,
+      "endMs": 162440,
+      "text": "по",
+      "blockIndex": -1,
+      "wordIndex": 269
+    },
+    {
+      "startMs": 162440,
+      "endMs": 162920,
+      "text": "приказу",
+      "blockIndex": -1,
+      "wordIndex": 270
+    },
+    {
+      "startMs": 162920,
+      "endMs": 163160,
+      "text": "номер",
+      "blockIndex": -1,
+      "wordIndex": 271
+    },
+    {
+      "startMs": 163160,
+      "endMs": 163730,
+      "text": "семьсот",
+      "blockIndex": -1,
+      "wordIndex": 272
+    },
+    {
+      "startMs": 163730,
+      "endMs": 164300,
+      "text": "шестьдесят",
+      "blockIndex": -1,
+      "wordIndex": 273
+    },
+    {
+      "startMs": 164300,
+      "endMs": 164870,
+      "text": "семь",
+      "blockIndex": -1,
+      "wordIndex": 274
+    },
+    {
+      "startMs": 164870,
+      "endMs": 165440,
+      "text": "эн",
+      "blockIndex": -1,
+      "wordIndex": 275
+    },
+    {
+      "startMs": 165440,
+      "endMs": 166080,
+      "text": "плюс",
+      "blockIndex": -1,
+      "wordIndex": 276
+    },
+    {
+      "startMs": 166080,
+      "endMs": 166720,
+      "text": "стандарты",
+      "blockIndex": -1,
+      "wordIndex": 277
+    },
+    {
+      "startMs": 166720,
+      "endMs": 167480,
+      "text": "безопасности",
+      "blockIndex": -1,
+      "wordIndex": 278
+    },
+    {
+      "startMs": 167480,
+      "endMs": 168360,
+      "text": "труда",
+      "blockIndex": -1,
+      "wordIndex": 279
+    },
+    {
+      "startMs": 168360,
+      "endMs": 169040,
+      "text": "ГОСТы",
+      "blockIndex": -1,
+      "wordIndex": 280
+    },
+    {
+      "startMs": 169040,
+      "endMs": 170560,
+      "text": "ССБТ",
+      "blockIndex": -1,
+      "wordIndex": 281
+    },
+    {
+      "startMs": 170560,
+      "endMs": 171320,
+      "text": "санитарные",
+      "blockIndex": -1,
+      "wordIndex": 282
+    },
+    {
+      "startMs": 171320,
+      "endMs": 171720,
+      "text": "нормы",
+      "blockIndex": -1,
+      "wordIndex": 283
+    },
+    {
+      "startMs": 171720,
+      "endMs": 171880,
+      "text": "и",
+      "blockIndex": -1,
+      "wordIndex": 284
+    },
+    {
+      "startMs": 171880,
+      "endMs": 172280,
+      "text": "правила",
+      "blockIndex": -1,
+      "wordIndex": 285
+    },
+    {
+      "startMs": 172280,
+      "endMs": 173480,
+      "text": "СанПиН",
+      "blockIndex": -1,
+      "wordIndex": 286
+    },
+    {
+      "startMs": 173480,
+      "endMs": 173840,
+      "text": "правила",
+      "blockIndex": -1,
+      "wordIndex": 287
+    },
+    {
+      "startMs": 173840,
+      "endMs": 174440,
+      "text": "устройства",
+      "blockIndex": -1,
+      "wordIndex": 288
+    },
+    {
+      "startMs": 174440,
+      "endMs": 175800,
+      "text": "электроустановок",
+      "blockIndex": -1,
+      "wordIndex": 289
+    },
+    {
+      "startMs": 175800,
+      "endMs": 176680,
+      "text": "ПУЭ",
+      "blockIndex": -1,
+      "wordIndex": 290
+    },
+    {
+      "startMs": 176680,
+      "endMs": 176960,
+      "text": "и",
+      "blockIndex": -1,
+      "wordIndex": 291
+    },
+    {
+      "startMs": 176960,
+      "endMs": 177360,
+      "text": "правила",
+      "blockIndex": -1,
+      "wordIndex": 292
+    },
+    {
+      "startMs": 177360,
+      "endMs": 177840,
+      "text": "технической",
+      "blockIndex": -1,
+      "wordIndex": 293
+    },
+    {
+      "startMs": 177840,
+      "endMs": 178480,
+      "text": "эксплуатации",
+      "blockIndex": -1,
+      "wordIndex": 294
+    },
+    {
+      "startMs": 178480,
+      "endMs": 179480,
+      "text": "электроустановок",
+      "blockIndex": -1,
+      "wordIndex": 295
+    },
+    {
+      "startMs": 179480,
+      "endMs": 180320,
+      "text": "потребителей",
+      "blockIndex": -1,
+      "wordIndex": 296
+    },
+    {
+      "startMs": 180320,
+      "endMs": 181680,
+      "text": "ПТЭЭП",
+      "blockIndex": -1,
+      "wordIndex": 297
+    },
+    {
+      "startMs": 182800,
+      "endMs": 182920,
+      "text": "И",
+      "blockIndex": -1,
+      "wordIndex": 298
+    },
+    {
+      "startMs": 182920,
+      "endMs": 183000,
+      "text": "в",
+      "blockIndex": -1,
+      "wordIndex": 299
+    },
+    {
+      "startMs": 183000,
+      "endMs": 183640,
+      "text": "основании",
+      "blockIndex": -1,
+      "wordIndex": 300
+    },
+    {
+      "startMs": 183640,
+      "endMs": 184120,
+      "text": "пирамиды",
+      "blockIndex": -1,
+      "wordIndex": 301
+    },
+    {
+      "startMs": 184120,
+      "endMs": 184800,
+      "text": "лежат",
+      "blockIndex": -1,
+      "wordIndex": 302
+    },
+    {
+      "startMs": 184800,
+      "endMs": 185440,
+      "text": "локальные",
+      "blockIndex": -1,
+      "wordIndex": 303
+    },
+    {
+      "startMs": 185440,
+      "endMs": 186080,
+      "text": "нормативные",
+      "blockIndex": -1,
+      "wordIndex": 304
+    },
+    {
+      "startMs": 186080,
+      "endMs": 186600,
+      "text": "акты",
+      "blockIndex": -1,
+      "wordIndex": 305
+    },
+    {
+      "startMs": 186600,
+      "endMs": 187000,
+      "text": "самого",
+      "blockIndex": -1,
+      "wordIndex": 306
+    },
+    {
+      "startMs": 187000,
+      "endMs": 188240,
+      "text": "предприятия",
+      "blockIndex": -1,
+      "wordIndex": 307
+    },
+    {
+      "startMs": 188240,
+      "endMs": 188840,
+      "text": "коллективный",
+      "blockIndex": -1,
+      "wordIndex": 308
+    },
+    {
+      "startMs": 188840,
+      "endMs": 189680,
+      "text": "договор",
+      "blockIndex": -1,
+      "wordIndex": 309
+    },
+    {
+      "startMs": 189680,
+      "endMs": 190120,
+      "text": "правила",
+      "blockIndex": -1,
+      "wordIndex": 310
+    },
+    {
+      "startMs": 190120,
+      "endMs": 190640,
+      "text": "внутреннего",
+      "blockIndex": -1,
+      "wordIndex": 311
+    },
+    {
+      "startMs": 190640,
+      "endMs": 191160,
+      "text": "трудового",
+      "blockIndex": -1,
+      "wordIndex": 312
+    },
+    {
+      "startMs": 191160,
+      "endMs": 192320,
+      "text": "распорядка",
+      "blockIndex": -1,
+      "wordIndex": 313
+    },
+    {
+      "startMs": 192320,
+      "endMs": 193040,
+      "text": "инструкции",
+      "blockIndex": -1,
+      "wordIndex": 314
+    },
+    {
+      "startMs": 193040,
+      "endMs": 193120,
+      "text": "по",
+      "blockIndex": -1,
+      "wordIndex": 315
+    },
+    {
+      "startMs": 193120,
+      "endMs": 193520,
+      "text": "охране",
+      "blockIndex": -1,
+      "wordIndex": 316
+    },
+    {
+      "startMs": 193520,
+      "endMs": 193920,
+      "text": "труда",
+      "blockIndex": -1,
+      "wordIndex": 317
+    },
+    {
+      "startMs": 193920,
+      "endMs": 194040,
+      "text": "по",
+      "blockIndex": -1,
+      "wordIndex": 318
+    },
+    {
+      "startMs": 194040,
+      "endMs": 194760,
+      "text": "профессиям",
+      "blockIndex": -1,
+      "wordIndex": 319
+    },
+    {
+      "startMs": 194760,
+      "endMs": 194960,
+      "text": "и",
+      "blockIndex": -1,
+      "wordIndex": 320
+    },
+    {
+      "startMs": 194960,
+      "endMs": 195320,
+      "text": "видам",
+      "blockIndex": -1,
+      "wordIndex": 321
+    },
+    {
+      "startMs": 195320,
+      "endMs": 195960,
+      "text": "работ",
+      "blockIndex": -1,
+      "wordIndex": 322
+    },
+    {
+      "startMs": 195960,
+      "endMs": 196080,
+      "text": "а",
+      "blockIndex": -1,
+      "wordIndex": 323
+    },
+    {
+      "startMs": 196080,
+      "endMs": 196400,
+      "text": "также",
+      "blockIndex": -1,
+      "wordIndex": 324
+    },
+    {
+      "startMs": 196400,
+      "endMs": 197040,
+      "text": "положение",
+      "blockIndex": -1,
+      "wordIndex": 325
+    },
+    {
+      "startMs": 197040,
+      "endMs": 197280,
+      "text": "о",
+      "blockIndex": -1,
+      "wordIndex": 326
+    },
+    {
+      "startMs": 197280,
+      "endMs": 197720,
+      "text": "системе",
+      "blockIndex": -1,
+      "wordIndex": 327
+    },
+    {
+      "startMs": 197720,
+      "endMs": 198560,
+      "text": "управления",
+      "blockIndex": -1,
+      "wordIndex": 328
+    },
+    {
+      "startMs": 198560,
+      "endMs": 199080,
+      "text": "охраной",
+      "blockIndex": -1,
+      "wordIndex": 329
+    },
+    {
+      "startMs": 199080,
+      "endMs": 199280,
+      "text": "труда",
+      "blockIndex": -1,
+      "wordIndex": 330
+    },
+    {
+      "startMs": 199980,
+      "endMs": 200420,
+      "text": "Теперь",
+      "blockIndex": -1,
+      "wordIndex": 331
+    },
+    {
+      "startMs": 200420,
+      "endMs": 200900,
+      "text": "перейдём",
+      "blockIndex": -1,
+      "wordIndex": 332
+    },
+    {
+      "startMs": 200900,
+      "endMs": 201020,
+      "text": "ко",
+      "blockIndex": -1,
+      "wordIndex": 333
+    },
+    {
+      "startMs": 201020,
+      "endMs": 201460,
+      "text": "второму",
+      "blockIndex": -1,
+      "wordIndex": 334
+    },
+    {
+      "startMs": 201460,
+      "endMs": 201820,
+      "text": "вопросу",
+      "blockIndex": -1,
+      "wordIndex": 335
+    },
+    {
+      "startMs": 201820,
+      "endMs": 202939,
+      "text": "билета",
+      "blockIndex": -1,
+      "wordIndex": 336
+    },
+    {
+      "startMs": 202940,
+      "endMs": 203420,
+      "text": "видам",
+      "blockIndex": -1,
+      "wordIndex": 337
+    },
+    {
+      "startMs": 203420,
+      "endMs": 203620,
+      "text": "и",
+      "blockIndex": -1,
+      "wordIndex": 338
+    },
+    {
+      "startMs": 203620,
+      "endMs": 204100,
+      "text": "правилам",
+      "blockIndex": -1,
+      "wordIndex": 339
+    },
+    {
+      "startMs": 204100,
+      "endMs": 204580,
+      "text": "проведения",
+      "blockIndex": -1,
+      "wordIndex": 340
+    },
+    {
+      "startMs": 204580,
+      "endMs": 206300,
+      "text": "инструктажей",
+      "blockIndex": -1,
+      "wordIndex": 341
+    },
+    {
+      "startMs": 206300,
+      "endMs": 206740,
+      "text": "Порядок",
+      "blockIndex": -1,
+      "wordIndex": 342
+    },
+    {
+      "startMs": 206740,
+      "endMs": 206940,
+      "text": "их",
+      "blockIndex": -1,
+      "wordIndex": 343
+    },
+    {
+      "startMs": 206940,
+      "endMs": 207460,
+      "text": "проведения",
+      "blockIndex": -1,
+      "wordIndex": 344
+    },
+    {
+      "startMs": 207460,
+      "endMs": 208140,
+      "text": "закреплён",
+      "blockIndex": -1,
+      "wordIndex": 345
+    },
+    {
+      "startMs": 208140,
+      "endMs": 208260,
+      "text": "в",
+      "blockIndex": -1,
+      "wordIndex": 346
+    },
+    {
+      "startMs": 208260,
+      "endMs": 208460,
+      "text": "том",
+      "blockIndex": -1,
+      "wordIndex": 347
+    },
+    {
+      "startMs": 208460,
+      "endMs": 208700,
+      "text": "же",
+      "blockIndex": -1,
+      "wordIndex": 348
+    },
+    {
+      "startMs": 208700,
+      "endMs": 209420,
+      "text": "Постановлении",
+      "blockIndex": -1,
+      "wordIndex": 349
+    },
+    {
+      "startMs": 209420,
+      "endMs": 210380,
+      "text": "Правительства",
+      "blockIndex": -1,
+      "wordIndex": 350
+    },
+    {
+      "startMs": 210380,
+      "endMs": 210780,
+      "text": "номер",
+      "blockIndex": -1,
+      "wordIndex": 351
+    },
+    {
+      "startMs": 210780,
+      "endMs": 211388,
+      "text": "две",
+      "blockIndex": -1,
+      "wordIndex": 352
+    },
+    {
+      "startMs": 211388,
+      "endMs": 211996,
+      "text": "тысячи",
+      "blockIndex": -1,
+      "wordIndex": 353
+    },
+    {
+      "startMs": 211996,
+      "endMs": 212604,
+      "text": "четыреста",
+      "blockIndex": -1,
+      "wordIndex": 354
+    },
+    {
+      "startMs": 212604,
+      "endMs": 213212,
+      "text": "шестьдесят",
+      "blockIndex": -1,
+      "wordIndex": 355
+    },
+    {
+      "startMs": 213212,
+      "endMs": 213820,
+      "text": "четыре",
+      "blockIndex": -1,
+      "wordIndex": 356
+    },
+    {
+      "startMs": 213820,
+      "endMs": 214220,
+      "text": "Важное",
+      "blockIndex": -1,
+      "wordIndex": 357
+    },
+    {
+      "startMs": 214220,
+      "endMs": 215220,
+      "text": "правило",
+      "blockIndex": -1,
+      "wordIndex": 358
+    },
+    {
+      "startMs": 215220,
+      "endMs": 215740,
+      "text": "любой",
+      "blockIndex": -1,
+      "wordIndex": 359
+    },
+    {
+      "startMs": 215740,
+      "endMs": 216900,
+      "text": "инструктаж",
+      "blockIndex": -1,
+      "wordIndex": 360
+    },
+    {
+      "startMs": 216900,
+      "endMs": 217340,
+      "text": "всегда",
+      "blockIndex": -1,
+      "wordIndex": 361
+    },
+    {
+      "startMs": 217340,
+      "endMs": 218180,
+      "text": "завершается",
+      "blockIndex": -1,
+      "wordIndex": 362
+    },
+    {
+      "startMs": 218180,
+      "endMs": 218580,
+      "text": "устной",
+      "blockIndex": -1,
+      "wordIndex": 363
+    },
+    {
+      "startMs": 218580,
+      "endMs": 219020,
+      "text": "проверкой",
+      "blockIndex": -1,
+      "wordIndex": 364
+    },
+    {
+      "startMs": 219020,
+      "endMs": 219660,
+      "text": "знаний",
+      "blockIndex": -1,
+      "wordIndex": 365
+    },
+    {
+      "startMs": 219660,
+      "endMs": 220020,
+      "text": "и",
+      "blockIndex": -1,
+      "wordIndex": 366
+    },
+    {
+      "startMs": 220020,
+      "endMs": 220460,
+      "text": "записью",
+      "blockIndex": -1,
+      "wordIndex": 367
+    },
+    {
+      "startMs": 220460,
+      "endMs": 220500,
+      "text": "в",
+      "blockIndex": -1,
+      "wordIndex": 368
+    },
+    {
+      "startMs": 220500,
+      "endMs": 221060,
+      "text": "журнале",
+      "blockIndex": -1,
+      "wordIndex": 369
+    },
+    {
+      "startMs": 221060,
+      "endMs": 221340,
+      "text": "или",
+      "blockIndex": -1,
+      "wordIndex": 370
+    },
+    {
+      "startMs": 221340,
+      "endMs": 221740,
+      "text": "личной",
+      "blockIndex": -1,
+      "wordIndex": 371
+    },
+    {
+      "startMs": 221740,
+      "endMs": 222180,
+      "text": "карточке",
+      "blockIndex": -1,
+      "wordIndex": 372
+    },
+    {
+      "startMs": 222180,
+      "endMs": 222300,
+      "text": "с",
+      "blockIndex": -1,
+      "wordIndex": 373
+    },
+    {
+      "startMs": 222300,
+      "endMs": 222900,
+      "text": "подписями",
+      "blockIndex": -1,
+      "wordIndex": 374
+    },
+    {
+      "startMs": 222900,
+      "endMs": 223100,
+      "text": "и",
+      "blockIndex": -1,
+      "wordIndex": 375
+    },
+    {
+      "startMs": 223100,
+      "endMs": 223340,
+      "text": "того",
+      "blockIndex": -1,
+      "wordIndex": 376
+    },
+    {
+      "startMs": 223340,
+      "endMs": 223540,
+      "text": "кто",
+      "blockIndex": -1,
+      "wordIndex": 377
+    },
+    {
+      "startMs": 223540,
+      "endMs": 224460,
+      "text": "проводил",
+      "blockIndex": -1,
+      "wordIndex": 378
+    },
+    {
+      "startMs": 224460,
+      "endMs": 224700,
+      "text": "и",
+      "blockIndex": -1,
+      "wordIndex": 379
+    },
+    {
+      "startMs": 224700,
+      "endMs": 225220,
+      "text": "того",
+      "blockIndex": -1,
+      "wordIndex": 380
+    },
+    {
+      "startMs": 225220,
+      "endMs": 225460,
+      "text": "кого",
+      "blockIndex": -1,
+      "wordIndex": 381
+    },
+    {
+      "startMs": 225460,
+      "endMs": 226260,
+      "text": "инструктировали",
+      "blockIndex": -1,
+      "wordIndex": 382
+    },
+    {
+      "startMs": 227400,
+      "endMs": 227700,
+      "text": "Всего",
+      "blockIndex": -1,
+      "wordIndex": 383
+    },
+    {
+      "startMs": 227700,
+      "endMs": 228220,
+      "text": "выделяют",
+      "blockIndex": -1,
+      "wordIndex": 384
+    },
+    {
+      "startMs": 228220,
+      "endMs": 228620,
+      "text": "пять",
+      "blockIndex": -1,
+      "wordIndex": 385
+    },
+    {
+      "startMs": 228620,
+      "endMs": 228900,
+      "text": "видов",
+      "blockIndex": -1,
+      "wordIndex": 386
+    },
+    {
+      "startMs": 228900,
+      "endMs": 230500,
+      "text": "инструктажей",
+      "blockIndex": -1,
+      "wordIndex": 387
+    },
+    {
+      "startMs": 230500,
+      "endMs": 231259,
+      "text": "Первый",
+      "blockIndex": -1,
+      "wordIndex": 388
+    },
+    {
+      "startMs": 231260,
+      "endMs": 232580,
+      "text": "вводный",
+      "blockIndex": -1,
+      "wordIndex": 389
+    },
+    {
+      "startMs": 232580,
+      "endMs": 232940,
+      "text": "Его",
+      "blockIndex": -1,
+      "wordIndex": 390
+    },
+    {
+      "startMs": 232940,
+      "endMs": 233420,
+      "text": "проводят",
+      "blockIndex": -1,
+      "wordIndex": 391
+    },
+    {
+      "startMs": 233420,
+      "endMs": 233820,
+      "text": "всем",
+      "blockIndex": -1,
+      "wordIndex": 392
+    },
+    {
+      "startMs": 233820,
+      "endMs": 234060,
+      "text": "кого",
+      "blockIndex": -1,
+      "wordIndex": 393
+    },
+    {
+      "startMs": 234060,
+      "endMs": 234540,
+      "text": "принимают",
+      "blockIndex": -1,
+      "wordIndex": 394
+    },
+    {
+      "startMs": 234540,
+      "endMs": 234660,
+      "text": "на",
+      "blockIndex": -1,
+      "wordIndex": 395
+    },
+    {
+      "startMs": 234660,
+      "endMs": 235420,
+      "text": "работу",
+      "blockIndex": -1,
+      "wordIndex": 396
+    },
+    {
+      "startMs": 235420,
+      "endMs": 235620,
+      "text": "а",
+      "blockIndex": -1,
+      "wordIndex": 397
+    },
+    {
+      "startMs": 235620,
+      "endMs": 236140,
+      "text": "также",
+      "blockIndex": -1,
+      "wordIndex": 398
+    },
+    {
+      "startMs": 236140,
+      "endMs": 237060,
+      "text": "командированным",
+      "blockIndex": -1,
+      "wordIndex": 399
+    },
+    {
+      "startMs": 237060,
+      "endMs": 237300,
+      "text": "и",
+      "blockIndex": -1,
+      "wordIndex": 400
+    },
+    {
+      "startMs": 237300,
+      "endMs": 238020,
+      "text": "практикантам",
+      "blockIndex": -1,
+      "wordIndex": 401
+    },
+    {
+      "startMs": 238020,
+      "endMs": 238420,
+      "text": "ещё",
+      "blockIndex": -1,
+      "wordIndex": 402
+    },
+    {
+      "startMs": 238420,
+      "endMs": 238700,
+      "text": "до",
+      "blockIndex": -1,
+      "wordIndex": 403
+    },
+    {
+      "startMs": 238700,
+      "endMs": 239100,
+      "text": "начала",
+      "blockIndex": -1,
+      "wordIndex": 404
+    },
+    {
+      "startMs": 239100,
+      "endMs": 239500,
+      "text": "работы",
+      "blockIndex": -1,
+      "wordIndex": 405
+    },
+    {
+      "startMs": 240420,
+      "endMs": 240820,
+      "text": "Проводит",
+      "blockIndex": -1,
+      "wordIndex": 406
+    },
+    {
+      "startMs": 240820,
+      "endMs": 241020,
+      "text": "его",
+      "blockIndex": -1,
+      "wordIndex": 407
+    },
+    {
+      "startMs": 241020,
+      "endMs": 241620,
+      "text": "специалист",
+      "blockIndex": -1,
+      "wordIndex": 408
+    },
+    {
+      "startMs": 241620,
+      "endMs": 241700,
+      "text": "по",
+      "blockIndex": -1,
+      "wordIndex": 409
+    },
+    {
+      "startMs": 241700,
+      "endMs": 242100,
+      "text": "охране",
+      "blockIndex": -1,
+      "wordIndex": 410
+    },
+    {
+      "startMs": 242100,
+      "endMs": 242620,
+      "text": "труда",
+      "blockIndex": -1,
+      "wordIndex": 411
+    },
+    {
+      "startMs": 242620,
+      "endMs": 242980,
+      "text": "или",
+      "blockIndex": -1,
+      "wordIndex": 412
+    },
+    {
+      "startMs": 242980,
+      "endMs": 243900,
+      "text": "уполномоченное",
+      "blockIndex": -1,
+      "wordIndex": 413
+    },
+    {
+      "startMs": 243900,
+      "endMs": 245260,
+      "text": "лицо",
+      "blockIndex": -1,
+      "wordIndex": 414
+    },
+    {
+      "startMs": 245260,
+      "endMs": 246059,
+      "text": "Второй",
+      "blockIndex": -1,
+      "wordIndex": 415
+    },
+    {
+      "startMs": 246060,
+      "endMs": 246780,
+      "text": "первичный",
+      "blockIndex": -1,
+      "wordIndex": 416
+    },
+    {
+      "startMs": 246780,
+      "endMs": 246860,
+      "text": "на",
+      "blockIndex": -1,
+      "wordIndex": 417
+    },
+    {
+      "startMs": 246860,
+      "endMs": 247340,
+      "text": "рабочем",
+      "blockIndex": -1,
+      "wordIndex": 418
+    },
+    {
+      "startMs": 247340,
+      "endMs": 247580,
+      "text": "месте",
+      "blockIndex": -1,
+      "wordIndex": 419
+    },
+    {
+      "startMs": 248440,
+      "endMs": 248640,
+      "text": "Он",
+      "blockIndex": -1,
+      "wordIndex": 420
+    },
+    {
+      "startMs": 248640,
+      "endMs": 249000,
+      "text": "нужен",
+      "blockIndex": -1,
+      "wordIndex": 421
+    },
+    {
+      "startMs": 249000,
+      "endMs": 249360,
+      "text": "новым",
+      "blockIndex": -1,
+      "wordIndex": 422
+    },
+    {
+      "startMs": 249360,
+      "endMs": 250320,
+      "text": "работникам",
+      "blockIndex": -1,
+      "wordIndex": 423
+    },
+    {
+      "startMs": 250320,
+      "endMs": 251000,
+      "text": "сотрудникам",
+      "blockIndex": -1,
+      "wordIndex": 424
+    },
+    {
+      "startMs": 251000,
+      "endMs": 251600,
+      "text": "переведённым",
+      "blockIndex": -1,
+      "wordIndex": 425
+    },
+    {
+      "startMs": 251600,
+      "endMs": 251720,
+      "text": "из",
+      "blockIndex": -1,
+      "wordIndex": 426
+    },
+    {
+      "startMs": 251720,
+      "endMs": 252080,
+      "text": "другого",
+      "blockIndex": -1,
+      "wordIndex": 427
+    },
+    {
+      "startMs": 252080,
+      "endMs": 253040,
+      "text": "подразделения",
+      "blockIndex": -1,
+      "wordIndex": 428
+    },
+    {
+      "startMs": 253040,
+      "endMs": 253240,
+      "text": "и",
+      "blockIndex": -1,
+      "wordIndex": 429
+    },
+    {
+      "startMs": 253240,
+      "endMs": 254200,
+      "text": "практикантам",
+      "blockIndex": -1,
+      "wordIndex": 430
+    },
+    {
+      "startMs": 254200,
+      "endMs": 254440,
+      "text": "до",
+      "blockIndex": -1,
+      "wordIndex": 431
+    },
+    {
+      "startMs": 254440,
+      "endMs": 254920,
+      "text": "допуска",
+      "blockIndex": -1,
+      "wordIndex": 432
+    },
+    {
+      "startMs": 254920,
+      "endMs": 255040,
+      "text": "к",
+      "blockIndex": -1,
+      "wordIndex": 433
+    },
+    {
+      "startMs": 255040,
+      "endMs": 255720,
+      "text": "самостоятельной",
+      "blockIndex": -1,
+      "wordIndex": 434
+    },
+    {
+      "startMs": 255720,
+      "endMs": 256880,
+      "text": "работе",
+      "blockIndex": -1,
+      "wordIndex": 435
+    },
+    {
+      "startMs": 256880,
+      "endMs": 257240,
+      "text": "Его",
+      "blockIndex": -1,
+      "wordIndex": 436
+    },
+    {
+      "startMs": 257240,
+      "endMs": 257760,
+      "text": "проводит",
+      "blockIndex": -1,
+      "wordIndex": 437
+    },
+    {
+      "startMs": 257760,
+      "endMs": 258560,
+      "text": "непосредственный",
+      "blockIndex": -1,
+      "wordIndex": 438
+    },
+    {
+      "startMs": 258560,
+      "endMs": 259160,
+      "text": "руководитель",
+      "blockIndex": -1,
+      "wordIndex": 439
+    },
+    {
+      "startMs": 259160,
+      "endMs": 259760,
+      "text": "работ",
+      "blockIndex": -1,
+      "wordIndex": 440
+    },
+    {
+      "startMs": 259760,
+      "endMs": 260320,
+      "text": "например",
+      "blockIndex": -1,
+      "wordIndex": 441
+    },
+    {
+      "startMs": 260320,
+      "endMs": 260880,
+      "text": "мастер",
+      "blockIndex": -1,
+      "wordIndex": 442
+    },
+    {
+      "startMs": 260880,
+      "endMs": 261320,
+      "text": "или",
+      "blockIndex": -1,
+      "wordIndex": 443
+    },
+    {
+      "startMs": 261320,
+      "endMs": 261840,
+      "text": "начальник",
+      "blockIndex": -1,
+      "wordIndex": 444
+    },
+    {
+      "startMs": 261840,
+      "endMs": 262200,
+      "text": "участка",
+      "blockIndex": -1,
+      "wordIndex": 445
+    },
+    {
+      "startMs": 262800,
+      "endMs": 263399,
+      "text": "Третий",
+      "blockIndex": -1,
+      "wordIndex": 446
+    },
+    {
+      "startMs": 263400,
+      "endMs": 264720,
+      "text": "повторный",
+      "blockIndex": -1,
+      "wordIndex": 447
+    },
+    {
+      "startMs": 264720,
+      "endMs": 265040,
+      "text": "Его",
+      "blockIndex": -1,
+      "wordIndex": 448
+    },
+    {
+      "startMs": 265040,
+      "endMs": 265600,
+      "text": "проходят",
+      "blockIndex": -1,
+      "wordIndex": 449
+    },
+    {
+      "startMs": 265600,
+      "endMs": 265800,
+      "text": "все",
+      "blockIndex": -1,
+      "wordIndex": 450
+    },
+    {
+      "startMs": 265800,
+      "endMs": 266520,
+      "text": "работники",
+      "blockIndex": -1,
+      "wordIndex": 451
+    },
+    {
+      "startMs": 266520,
+      "endMs": 266760,
+      "text": "кроме",
+      "blockIndex": -1,
+      "wordIndex": 452
+    },
+    {
+      "startMs": 266760,
+      "endMs": 268160,
+      "text": "освобождённых",
+      "blockIndex": -1,
+      "wordIndex": 453
+    },
+    {
+      "startMs": 268160,
+      "endMs": 268320,
+      "text": "не",
+      "blockIndex": -1,
+      "wordIndex": 454
+    },
+    {
+      "startMs": 268320,
+      "endMs": 268800,
+      "text": "реже",
+      "blockIndex": -1,
+      "wordIndex": 455
+    },
+    {
+      "startMs": 268800,
+      "endMs": 269200,
+      "text": "одного",
+      "blockIndex": -1,
+      "wordIndex": 456
+    },
+    {
+      "startMs": 269200,
+      "endMs": 269440,
+      "text": "раза",
+      "blockIndex": -1,
+      "wordIndex": 457
+    },
+    {
+      "startMs": 269440,
+      "endMs": 269520,
+      "text": "в",
+      "blockIndex": -1,
+      "wordIndex": 458
+    },
+    {
+      "startMs": 269520,
+      "endMs": 269880,
+      "text": "шесть",
+      "blockIndex": -1,
+      "wordIndex": 459
+    },
+    {
+      "startMs": 269880,
+      "endMs": 271000,
+      "text": "месяцев",
+      "blockIndex": -1,
+      "wordIndex": 460
+    },
+    {
+      "startMs": 271000,
+      "endMs": 271200,
+      "text": "А",
+      "blockIndex": -1,
+      "wordIndex": 461
+    },
+    {
+      "startMs": 271200,
+      "endMs": 271600,
+      "text": "если",
+      "blockIndex": -1,
+      "wordIndex": 462
+    },
+    {
+      "startMs": 271600,
+      "endMs": 272080,
+      "text": "работа",
+      "blockIndex": -1,
+      "wordIndex": 463
+    },
+    {
+      "startMs": 272080,
+      "endMs": 272600,
+      "text": "относится",
+      "blockIndex": -1,
+      "wordIndex": 464
+    },
+    {
+      "startMs": 272600,
+      "endMs": 272720,
+      "text": "к",
+      "blockIndex": -1,
+      "wordIndex": 465
+    },
+    {
+      "startMs": 272720,
+      "endMs": 273200,
+      "text": "повышенной",
+      "blockIndex": -1,
+      "wordIndex": 466
+    },
+    {
+      "startMs": 273200,
+      "endMs": 274160,
+      "text": "опасности",
+      "blockIndex": -1,
+      "wordIndex": 467
+    },
+    {
+      "startMs": 274160,
+      "endMs": 274400,
+      "text": "то",
+      "blockIndex": -1,
+      "wordIndex": 468
+    },
+    {
+      "startMs": 274400,
+      "endMs": 274760,
+      "text": "раз",
+      "blockIndex": -1,
+      "wordIndex": 469
+    },
+    {
+      "startMs": 274760,
+      "endMs": 274840,
+      "text": "в",
+      "blockIndex": -1,
+      "wordIndex": 470
+    },
+    {
+      "startMs": 274840,
+      "endMs": 275200,
+      "text": "три",
+      "blockIndex": -1,
+      "wordIndex": 471
+    },
+    {
+      "startMs": 275200,
+      "endMs": 275480,
+      "text": "месяца",
+      "blockIndex": -1,
+      "wordIndex": 472
+    },
+    {
+      "startMs": 276380,
+      "endMs": 276820,
+      "text": "Проводит",
+      "blockIndex": -1,
+      "wordIndex": 473
+    },
+    {
+      "startMs": 276820,
+      "endMs": 277180,
+      "text": "его",
+      "blockIndex": -1,
+      "wordIndex": 474
+    },
+    {
+      "startMs": 277180,
+      "endMs": 277500,
+      "text": "тоже",
+      "blockIndex": -1,
+      "wordIndex": 475
+    },
+    {
+      "startMs": 277500,
+      "endMs": 278300,
+      "text": "непосредственный",
+      "blockIndex": -1,
+      "wordIndex": 476
+    },
+    {
+      "startMs": 278300,
+      "endMs": 278900,
+      "text": "руководитель",
+      "blockIndex": -1,
+      "wordIndex": 477
+    },
+    {
+      "startMs": 278900,
+      "endMs": 280260,
+      "text": "работ",
+      "blockIndex": -1,
+      "wordIndex": 478
+    },
+    {
+      "startMs": 280260,
+      "endMs": 280939,
+      "text": "Четвёртый",
+      "blockIndex": -1,
+      "wordIndex": 479
+    },
+    {
+      "startMs": 280940,
+      "endMs": 282220,
+      "text": "внеплановый",
+      "blockIndex": -1,
+      "wordIndex": 480
+    },
+    {
+      "startMs": 282220,
+      "endMs": 282580,
+      "text": "Его",
+      "blockIndex": -1,
+      "wordIndex": 481
+    },
+    {
+      "startMs": 282580,
+      "endMs": 283180,
+      "text": "назначают",
+      "blockIndex": -1,
+      "wordIndex": 482
+    },
+    {
+      "startMs": 283180,
+      "endMs": 283460,
+      "text": "когда",
+      "blockIndex": -1,
+      "wordIndex": 483
+    },
+    {
+      "startMs": 283460,
+      "endMs": 283940,
+      "text": "меняются",
+      "blockIndex": -1,
+      "wordIndex": 484
+    },
+    {
+      "startMs": 283940,
+      "endMs": 284620,
+      "text": "нормативные",
+      "blockIndex": -1,
+      "wordIndex": 485
+    },
+    {
+      "startMs": 284620,
+      "endMs": 285540,
+      "text": "акты",
+      "blockIndex": -1,
+      "wordIndex": 486
+    },
+    {
+      "startMs": 285540,
+      "endMs": 286340,
+      "text": "оборудование",
+      "blockIndex": -1,
+      "wordIndex": 487
+    },
+    {
+      "startMs": 286340,
+      "endMs": 286700,
+      "text": "или",
+      "blockIndex": -1,
+      "wordIndex": 488
+    },
+    {
+      "startMs": 286700,
+      "endMs": 287940,
+      "text": "техпроцесс",
+      "blockIndex": -1,
+      "wordIndex": 489
+    },
+    {
+      "startMs": 287940,
+      "endMs": 288380,
+      "text": "после",
+      "blockIndex": -1,
+      "wordIndex": 490
+    },
+    {
+      "startMs": 288380,
+      "endMs": 288900,
+      "text": "несчастного",
+      "blockIndex": -1,
+      "wordIndex": 491
+    },
+    {
+      "startMs": 288900,
+      "endMs": 289300,
+      "text": "случая",
+      "blockIndex": -1,
+      "wordIndex": 492
+    },
+    {
+      "startMs": 289300,
+      "endMs": 289540,
+      "text": "или",
+      "blockIndex": -1,
+      "wordIndex": 493
+    },
+    {
+      "startMs": 289540,
+      "endMs": 290420,
+      "text": "аварии",
+      "blockIndex": -1,
+      "wordIndex": 494
+    },
+    {
+      "startMs": 290420,
+      "endMs": 290460,
+      "text": "по",
+      "blockIndex": -1,
+      "wordIndex": 495
+    },
+    {
+      "startMs": 290460,
+      "endMs": 291060,
+      "text": "требованию",
+      "blockIndex": -1,
+      "wordIndex": 496
+    },
+    {
+      "startMs": 291060,
+      "endMs": 292660,
+      "text": "инспекции",
+      "blockIndex": -1,
+      "wordIndex": 497
+    },
+    {
+      "startMs": 292660,
+      "endMs": 292860,
+      "text": "а",
+      "blockIndex": -1,
+      "wordIndex": 498
+    },
+    {
+      "startMs": 292860,
+      "endMs": 293300,
+      "text": "также",
+      "blockIndex": -1,
+      "wordIndex": 499
+    },
+    {
+      "startMs": 293300,
+      "endMs": 293540,
+      "text": "при",
+      "blockIndex": -1,
+      "wordIndex": 500
+    },
+    {
+      "startMs": 293540,
+      "endMs": 294060,
+      "text": "перерыве",
+      "blockIndex": -1,
+      "wordIndex": 501
+    },
+    {
+      "startMs": 294060,
+      "endMs": 294140,
+      "text": "в",
+      "blockIndex": -1,
+      "wordIndex": 502
+    },
+    {
+      "startMs": 294140,
+      "endMs": 294820,
+      "text": "работе",
+      "blockIndex": -1,
+      "wordIndex": 503
+    },
+    {
+      "startMs": 294820,
+      "endMs": 295260,
+      "text": "больше",
+      "blockIndex": -1,
+      "wordIndex": 504
+    },
+    {
+      "startMs": 295260,
+      "endMs": 295860,
+      "text": "шестидесяти",
+      "blockIndex": -1,
+      "wordIndex": 505
+    },
+    {
+      "startMs": 295860,
+      "endMs": 296580,
+      "text": "дней",
+      "blockIndex": -1,
+      "wordIndex": 506
+    },
+    {
+      "startMs": 296580,
+      "endMs": 296740,
+      "text": "а",
+      "blockIndex": -1,
+      "wordIndex": 507
+    },
+    {
+      "startMs": 296740,
+      "endMs": 296900,
+      "text": "для",
+      "blockIndex": -1,
+      "wordIndex": 508
+    },
+    {
+      "startMs": 296900,
+      "endMs": 297300,
+      "text": "вредных",
+      "blockIndex": -1,
+      "wordIndex": 509
+    },
+    {
+      "startMs": 297300,
+      "endMs": 297460,
+      "text": "и",
+      "blockIndex": -1,
+      "wordIndex": 510
+    },
+    {
+      "startMs": 297460,
+      "endMs": 297980,
+      "text": "опасных",
+      "blockIndex": -1,
+      "wordIndex": 511
+    },
+    {
+      "startMs": 297980,
+      "endMs": 298499,
+      "text": "работ",
+      "blockIndex": -1,
+      "wordIndex": 512
+    },
+    {
+      "startMs": 298500,
+      "endMs": 298820,
+      "text": "больше",
+      "blockIndex": -1,
+      "wordIndex": 513
+    },
+    {
+      "startMs": 298820,
+      "endMs": 299300,
+      "text": "тридцати",
+      "blockIndex": -1,
+      "wordIndex": 514
+    },
+    {
+      "startMs": 299300,
+      "endMs": 299500,
+      "text": "дней",
+      "blockIndex": -1,
+      "wordIndex": 515
+    },
+    {
+      "startMs": 300220,
+      "endMs": 300660,
+      "text": "Проводит",
+      "blockIndex": -1,
+      "wordIndex": 516
+    },
+    {
+      "startMs": 300660,
+      "endMs": 300940,
+      "text": "его",
+      "blockIndex": -1,
+      "wordIndex": 517
+    },
+    {
+      "startMs": 300940,
+      "endMs": 301860,
+      "text": "непосредственный",
+      "blockIndex": -1,
+      "wordIndex": 518
+    },
+    {
+      "startMs": 301860,
+      "endMs": 302540,
+      "text": "руководитель",
+      "blockIndex": -1,
+      "wordIndex": 519
+    },
+    {
+      "startMs": 302540,
+      "endMs": 303900,
+      "text": "работ",
+      "blockIndex": -1,
+      "wordIndex": 520
+    },
+    {
+      "startMs": 303900,
+      "endMs": 304020,
+      "text": "И",
+      "blockIndex": -1,
+      "wordIndex": 521
+    },
+    {
+      "startMs": 304020,
+      "endMs": 304379,
+      "text": "пятый",
+      "blockIndex": -1,
+      "wordIndex": 522
+    },
+    {
+      "startMs": 304380,
+      "endMs": 305500,
+      "text": "целевой",
+      "blockIndex": -1,
+      "wordIndex": 523
+    },
+    {
+      "startMs": 305500,
+      "endMs": 305820,
+      "text": "Его",
+      "blockIndex": -1,
+      "wordIndex": 524
+    },
+    {
+      "startMs": 305820,
+      "endMs": 306300,
+      "text": "проводят",
+      "blockIndex": -1,
+      "wordIndex": 525
+    },
+    {
+      "startMs": 306300,
+      "endMs": 306620,
+      "text": "перед",
+      "blockIndex": -1,
+      "wordIndex": 526
+    },
+    {
+      "startMs": 306620,
+      "endMs": 307140,
+      "text": "разовыми",
+      "blockIndex": -1,
+      "wordIndex": 527
+    },
+    {
+      "startMs": 307140,
+      "endMs": 308060,
+      "text": "работами",
+      "blockIndex": -1,
+      "wordIndex": 528
+    },
+    {
+      "startMs": 308060,
+      "endMs": 308740,
+      "text": "работами",
+      "blockIndex": -1,
+      "wordIndex": 529
+    },
+    {
+      "startMs": 308740,
+      "endMs": 308980,
+      "text": "по",
+      "blockIndex": -1,
+      "wordIndex": 530
+    },
+    {
+      "startMs": 308980,
+      "endMs": 310260,
+      "text": "наряду-допуску",
+      "blockIndex": -1,
+      "wordIndex": 531
+    },
+    {
+      "startMs": 310260,
+      "endMs": 311140,
+      "text": "ликвидацией",
+      "blockIndex": -1,
+      "wordIndex": 532
+    },
+    {
+      "startMs": 311140,
+      "endMs": 311900,
+      "text": "аварий",
+      "blockIndex": -1,
+      "wordIndex": 533
+    },
+    {
+      "startMs": 311900,
+      "endMs": 312220,
+      "text": "или",
+      "blockIndex": -1,
+      "wordIndex": 534
+    },
+    {
+      "startMs": 312220,
+      "endMs": 312820,
+      "text": "массовыми",
+      "blockIndex": -1,
+      "wordIndex": 535
+    },
+    {
+      "startMs": 312820,
+      "endMs": 313600,
+      "text": "мероприятиями",
+      "blockIndex": -1,
+      "wordIndex": 536
+    },
+    {
+      "startMs": 314300,
+      "endMs": 314780,
+      "text": "Проводит",
+      "blockIndex": -1,
+      "wordIndex": 537
+    },
+    {
+      "startMs": 314780,
+      "endMs": 315020,
+      "text": "его",
+      "blockIndex": -1,
+      "wordIndex": 538
+    },
+    {
+      "startMs": 315020,
+      "endMs": 315900,
+      "text": "непосредственный",
+      "blockIndex": -1,
+      "wordIndex": 539
+    },
+    {
+      "startMs": 315900,
+      "endMs": 316980,
+      "text": "руководитель",
+      "blockIndex": -1,
+      "wordIndex": 540
+    },
+    {
+      "startMs": 316980,
+      "endMs": 318140,
+      "text": "допускающий",
+      "blockIndex": -1,
+      "wordIndex": 541
+    },
+    {
+      "startMs": 318140,
+      "endMs": 318500,
+      "text": "или",
+      "blockIndex": -1,
+      "wordIndex": 542
+    },
+    {
+      "startMs": 318500,
+      "endMs": 319180,
+      "text": "производитель",
+      "blockIndex": -1,
+      "wordIndex": 543
+    },
+    {
+      "startMs": 319180,
+      "endMs": 320580,
+      "text": "работ",
+      "blockIndex": -1,
+      "wordIndex": 544
+    },
+    {
+      "startMs": 320580,
+      "endMs": 320780,
+      "text": "На",
+      "blockIndex": -1,
+      "wordIndex": 545
+    },
+    {
+      "startMs": 320780,
+      "endMs": 321180,
+      "text": "этом",
+      "blockIndex": -1,
+      "wordIndex": 546
+    },
+    {
+      "startMs": 321180,
+      "endMs": 321580,
+      "text": "первый",
+      "blockIndex": -1,
+      "wordIndex": 547
+    },
+    {
+      "startMs": 321580,
+      "endMs": 321980,
+      "text": "билет",
+      "blockIndex": -1,
+      "wordIndex": 548
+    },
+    {
+      "startMs": 321980,
+      "endMs": 322420,
+      "text": "полностью",
+      "blockIndex": -1,
+      "wordIndex": 549
+    },
+    {
+      "startMs": 322420,
+      "endMs": 322740,
+      "text": "разобран",
+      "blockIndex": -1,
+      "wordIndex": 550
+    },
+    {
+      "startMs": 323620,
+      "endMs": 324180,
+      "text": "Запомни",
+      "blockIndex": -1,
+      "wordIndex": 551
+    },
+    {
+      "startMs": 324180,
+      "endMs": 324540,
+      "text": "пять",
+      "blockIndex": -1,
+      "wordIndex": 552
+    },
+    {
+      "startMs": 324540,
+      "endMs": 325100,
+      "text": "ступеней",
+      "blockIndex": -1,
+      "wordIndex": 553
+    },
+    {
+      "startMs": 325100,
+      "endMs": 326260,
+      "text": "законодательства",
+      "blockIndex": -1,
+      "wordIndex": 554
+    },
+    {
+      "startMs": 326260,
+      "endMs": 326420,
+      "text": "и",
+      "blockIndex": -1,
+      "wordIndex": 555
+    },
+    {
+      "startMs": 326420,
+      "endMs": 326780,
+      "text": "пять",
+      "blockIndex": -1,
+      "wordIndex": 556
+    },
+    {
+      "startMs": 326780,
+      "endMs": 327060,
+      "text": "видов",
+      "blockIndex": -1,
+      "wordIndex": 557
+    },
+    {
+      "startMs": 327060,
+      "endMs": 328220,
+      "text": "инструктажей",
+      "blockIndex": -1,
+      "wordIndex": 558
+    },
+    {
+      "startMs": 328220,
+      "endMs": 328300,
+      "text": "и",
+      "blockIndex": -1,
+      "wordIndex": 559
+    },
+    {
+      "startMs": 328300,
+      "endMs": 328540,
+      "text": "ты",
+      "blockIndex": -1,
+      "wordIndex": 560
+    },
+    {
+      "startMs": 328540,
+      "endMs": 329020,
+      "text": "уверенно",
+      "blockIndex": -1,
+      "wordIndex": 561
+    },
+    {
+      "startMs": 329020,
+      "endMs": 329420,
+      "text": "ответишь",
+      "blockIndex": -1,
+      "wordIndex": 562
+    },
+    {
+      "startMs": 329420,
+      "endMs": 329500,
+      "text": "на",
+      "blockIndex": -1,
+      "wordIndex": 563
+    },
+    {
+      "startMs": 329500,
+      "endMs": 329860,
+      "text": "экзамене",
+      "blockIndex": -1,
+      "wordIndex": 564
+    }
+  ],
+  "blocks": [
+    {
+      "blockIndex": -1,
+      "startMs": 0,
+      "endMs": 330072
+    }
+  ]
+}

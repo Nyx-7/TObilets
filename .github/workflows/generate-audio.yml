@@ -1,0 +1,111 @@
+name: Generate Studium Audio (Hybrid Gemini / edge-tts)
+
+on:
+  workflow_dispatch:
+    inputs:
+      discipline:
+        description: "ID дисциплины (например mdk-06-01 или op-09-ohrana-truda)"
+        required: false
+        default: "mdk-06-01"
+        type: string
+      kind:
+        description: "Тип материалов: all, themes, lectures или tickets"
+        required: false
+        default: "all"
+        type: choice
+        options:
+          - all
+          - themes
+          - lectures
+          - tickets
+      engine:
+        description: "Движок: hybrid (Gemini -> edge-tts), edge-tts или gemini"
+        required: false
+        default: "hybrid"
+        type: choice
+        options:
+          - hybrid
+          - edge-tts
+          - gemini
+      only:
+        description: "ID элементов через запятую (например t01,lk01). Пусто = все новые или изменённые"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  generate-audio:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install ffmpeg and edge-tts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          pip install --no-cache-dir edge-tts
+
+      - name: Generate audio files safely
+        env:
+          DISCIPLINE: ${{ inputs.discipline }}
+          KIND: ${{ inputs.kind }}
+          ENGINE: ${{ inputs.engine }}
+          ONLY: ${{ inputs.only }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set -euo pipefail
+          DISC="${DISCIPLINE:-mdk-06-01}"
+          KIND_VAL="${KIND:-all}"
+          ENGINE_VAL="${ENGINE:-hybrid}"
+
+          if ! printf '%s' "$DISC" | grep -Eq '^[a-z0-9-]{2,40}$'; then
+            echo "Invalid discipline ID: $DISC" >&2
+            exit 1
+          fi
+          if ! printf '%s' "$KIND_VAL" | grep -Eq '^(all|themes|lectures|tickets)(,(themes|lectures|tickets))*$'; then
+            echo "Invalid kind parameter: $KIND_VAL" >&2
+            exit 1
+          fi
+          if ! printf '%s' "$ENGINE_VAL" | grep -Eq '^(hybrid|edge-tts|gemini)$'; then
+            echo "Invalid engine parameter: $ENGINE_VAL" >&2
+            exit 1
+          fi
+
+          ARGS=("$DISC" "--kind" "$KIND_VAL" "--engine" "$ENGINE_VAL")
+          if [ -n "${ONLY:-}" ]; then
+            if ! printf '%s' "$ONLY" | grep -Eq '^[a-zA-Z0-9_,-]{1,500}$'; then
+              echo "Invalid only parameter." >&2
+              exit 1
+            fi
+            ARGS+=("--only" "$ONLY")
+          fi
+          python3 scripts/generate-audio.py "${ARGS[@]}"
+
+      - name: Commit and push only public/audio changes
+        env:
+          DISCIPLINE: ${{ inputs.discipline }}
+        run: |
+          set -euo pipefail
+          if [ ! -d "public/audio" ]; then
+            echo "No public/audio directory created."
+            exit 0
+          fi
+          git add -A -- public/audio/
+          if git diff --cached --quiet -- public/audio/; then
+            echo "No new audio changes to commit."
+            exit 0
+          fi
+          DISC="${DISCIPLINE:-mdk-06-01}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "audio: update generated TTS for ${DISC}"
+          git push

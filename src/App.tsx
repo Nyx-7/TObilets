@@ -38,14 +38,23 @@ import { DisciplinesView } from './components/DisciplinesView';
 import { QuestionsView, type TicketsSubTab } from './components/QuestionsView';
 import { TopicsView } from './components/TopicsView';
 import { SearchOverlay } from './components/SearchOverlay';
-import { RandomQuizModal } from './components/RandomQuizModal';
-import { SyncModal } from './components/SyncModal';
-import { AboutModal } from './components/AboutModal';
 import { InstallGuideModal } from './components/InstallPwaButton';
-import { WelcomeModal } from './components/WelcomeModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { UpdateToast } from './components/UpdateToast';
 import { BackToTop } from './components/BackToTop';
+
+const LazyWelcomeModal = React.lazy(() =>
+  import('./components/WelcomeModal').then((m) => ({ default: m.WelcomeModal })),
+);
+const LazyAboutModal = React.lazy(() =>
+  import('./components/AboutModal').then((m) => ({ default: m.AboutModal })),
+);
+const LazyRandomQuizModal = React.lazy(() =>
+  import('./components/RandomQuizModal').then((m) => ({ default: m.RandomQuizModal })),
+);
+const LazySyncModal = React.lazy(() =>
+  import('./components/SyncModal').then((m) => ({ default: m.SyncModal })),
+);
 
 interface NavigationApiEvent extends Event {
   hasUAVisualTransition?: boolean;
@@ -1506,17 +1515,25 @@ function MainApp() {
         />
       </div>
 
-      <WelcomeModal
-        isOpen={welcomeOpen}
-        bgAnimationEnabled={bgAnimationEnabled}
-        onStartWorking={handleWelcomeStart}
-      />
+      {welcomeOpen && (
+        <React.Suspense fallback={null}>
+          <LazyWelcomeModal
+            isOpen={welcomeOpen}
+            bgAnimationEnabled={bgAnimationEnabled}
+            onStartWorking={handleWelcomeStart}
+          />
+        </React.Suspense>
+      )}
 
-      <AboutModal
-        isOpen={aboutOpen}
-        onClose={closeAbout}
-        onReplayWelcome={openWelcome}
-      />
+      {aboutOpen && (
+        <React.Suspense fallback={null}>
+          <LazyAboutModal
+            isOpen={aboutOpen}
+            onClose={closeAbout}
+            onReplayWelcome={openWelcome}
+          />
+        </React.Suspense>
+      )}
 
       <InstallGuideModal />
 
@@ -1536,46 +1553,54 @@ function MainApp() {
         triggerRef={searchTriggerRef}
       />
 
-      <RandomQuizModal
-        isOpen={quizOpen}
-        data={activeData}
-        questionStatuses={questionStatuses}
-        fontSize={fontSize}
-        onClose={closeQuiz}
-        onSetStatus={setQuestionStatus}
-        onOpenQuestionFull={handleOpenQuestionFull}
-        triggerRef={quizTriggerRef}
-      />
+      {quizOpen && (
+        <React.Suspense fallback={null}>
+          <LazyRandomQuizModal
+            isOpen={quizOpen}
+            data={activeData}
+            questionStatuses={questionStatuses}
+            fontSize={fontSize}
+            onClose={closeQuiz}
+            onSetStatus={setQuestionStatus}
+            onOpenQuestionFull={handleOpenQuestionFull}
+            triggerRef={quizTriggerRef}
+          />
+        </React.Suspense>
+      )}
 
-      <SyncModal
-        isOpen={syncOpen}
-        onClose={closeSync}
-        triggerRef={syncTriggerRef}
-        syncId={syncId}
-        syncState={
-          syncState === 'conflict' && !headerNeedsSync ? 'saved' : syncState
-        }
-        syncError={syncError}
-        lastSyncedAt={lastSyncedAt}
-        hasPendingUpdate={headerNeedsSync}
-        pendingDisciplineLabels={pendingDisciplineLabels}
-        onApplyPendingUpdate={() =>
-          applyPendingRemoteUpdate(
-            route.page === 'discipline' && activeDisciplinePending ? activeDisciplineId : undefined,
-          )
-        }
-        autoApplyRemote={autoApplyRemote}
-        onToggleAutoApplyRemote={setAutoApplyRemote}
-        onCreateCloudSync={createCloudSync}
-        onConnectCloudSync={connectCloudSync}
-        onRetrySync={retrySync}
-        onDisconnectCloudSync={disconnectCloudSync}
-        questionIds={questionIds}
-        questionStatuses={questionStatuses}
-        flashcardIds={activeFlashcardIds}
-        masteredFlashcardIds={masteredFlashcardIds}
-        onApplyOfflineCode={applyOfflineCode}
-      />
+      {syncOpen && (
+        <React.Suspense fallback={null}>
+          <LazySyncModal
+            isOpen={syncOpen}
+            onClose={closeSync}
+            triggerRef={syncTriggerRef}
+            syncId={syncId}
+            syncState={
+              syncState === 'conflict' && !headerNeedsSync ? 'saved' : syncState
+            }
+            syncError={syncError}
+            lastSyncedAt={lastSyncedAt}
+            hasPendingUpdate={headerNeedsSync}
+            pendingDisciplineLabels={pendingDisciplineLabels}
+            onApplyPendingUpdate={() =>
+              applyPendingRemoteUpdate(
+                route.page === 'discipline' && activeDisciplinePending ? activeDisciplineId : undefined,
+              )
+            }
+            autoApplyRemote={autoApplyRemote}
+            onToggleAutoApplyRemote={setAutoApplyRemote}
+            onCreateCloudSync={createCloudSync}
+            onConnectCloudSync={connectCloudSync}
+            onRetrySync={retrySync}
+            onDisconnectCloudSync={disconnectCloudSync}
+            questionIds={questionIds}
+            questionStatuses={questionStatuses}
+            flashcardIds={activeFlashcardIds}
+            masteredFlashcardIds={masteredFlashcardIds}
+            onApplyOfflineCode={applyOfflineCode}
+          />
+        </React.Suspense>
+      )}
       </div>
     </>
   );

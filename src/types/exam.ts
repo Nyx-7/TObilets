@@ -36,6 +36,7 @@ export interface ExamQuestion {
   priorityTag: string | null;
   relatedTopicIds: string[];
   blocks?: ContentBlock[];
+  audioScript?: string;
 }
 
 export type TopicKind = 'theme' | 'lecture' | 'practice' | 'lab' | 'cheatsheet';
@@ -51,6 +52,7 @@ export interface ExamTopic {
   kind?: TopicKind;
   section?: string;
   blocks: ContentBlock[];
+  audioScript?: string;
 }
 
 export interface ExamDisciplineHeader {

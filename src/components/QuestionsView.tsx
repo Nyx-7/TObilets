@@ -1,9 +1,11 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
   Dices,
   ExternalLink,
+  Headphones,
   List,
   Maximize2,
   Minimize2,
@@ -40,7 +42,9 @@ import { ContentRenderer, HighlightedText } from './ContentRenderer';
 import { FlashcardsTrainer } from './FlashcardsTrainer';
 import { FontSizeControl } from './FontSizeControl';
 import { StatusToggle } from './StatusToggle';
+import { TicketAudioBar } from './TicketAudioBar';
 import { useInteractiveSwipeBack } from '../hooks/useInteractiveSwipeBack';
+import { useTicketAudioPlayer } from '../hooks/useTicketAudioPlayer';
 import { getListScroll, saveListScroll } from '../utils/scrollMemory';
 
 export type TicketsSubTab = 'all' | 'priority' | 'cards';
@@ -408,6 +412,75 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     if (!selectedQuestion) return -1;
     return filteredQuestions.findIndex((q) => q.id === selectedQuestion.id);
   }, [filteredQuestions, selectedQuestion]);
+
+  const isAudioDiscipline = disciplineId === 'op-09-ohrana-truda';
+  const audioPlayer = useTicketAudioPlayer({
+    disciplineId,
+    disciplineLabel: `${disciplineCode} ${data.discipline?.shortTitle ?? data.meta.title}`,
+    questions: data.questions,
+    activeQuestion: selectedQuestion,
+    questionStatuses,
+    onSelectQuestion: (qId) => onSelectQuestion(qId),
+    enabled: isAudioDiscipline,
+  });
+  const showAudioButton = isAudioDiscipline || audioPlayer.hasAnyNeuralAudio;
+
+  const [autoScrollPaused, setAutoScrollPaused] = useState(false);
+  const autoScrollPausedRef = useRef(false);
+  autoScrollPausedRef.current = autoScrollPaused;
+  const lastScrolledCueKeyRef = useRef<string>('');
+
+  // Pause smart auto-scroll when the user manually scrolls or drags
+  useEffect(() => {
+    if (!audioPlayer.isPlaying) {
+      setAutoScrollPaused(false);
+      return;
+    }
+    const pauseAutoScroll = () => {
+      setAutoScrollPaused(true);
+    };
+    window.addEventListener('wheel', pauseAutoScroll, { passive: true });
+    window.addEventListener('touchmove', pauseAutoScroll, { passive: true });
+    return () => {
+      window.removeEventListener('wheel', pauseAutoScroll);
+      window.removeEventListener('touchmove', pauseAutoScroll);
+    };
+  }, [audioPlayer.isPlaying]);
+
+  // Smart auto-scroll keeping the active spoken block centered
+  useEffect(() => {
+    if (!audioPlayer.isPlaying || autoScrollPausedRef.current || !audioPlayer.activeCue) {
+      return;
+    }
+    const cue = audioPlayer.activeCue;
+    if (cue.blockIndex < 0) return;
+    const key = `${selectedQuestion?.id ?? ''}:${cue.blockIndex}:${cue.itemIndex ?? ''}`;
+    if (key === lastScrolledCueKeyRef.current) return;
+    lastScrolledCueKeyRef.current = key;
+
+    const selector =
+      cue.itemIndex !== undefined
+        ? `[data-audio-block="${cue.blockIndex}-${cue.itemIndex}"]`
+        : `[data-audio-block="${cue.blockIndex}"]`;
+    const targetEl = readerPaneRef.current?.querySelector(selector);
+    if (targetEl instanceof HTMLElement) {
+      targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [audioPlayer.isPlaying, audioPlayer.activeCue, selectedQuestion?.id]);
+
+  const handleResumeAutoScroll = () => {
+    setAutoScrollPaused(false);
+    const cue = audioPlayer.activeCue;
+    if (!cue || cue.blockIndex < 0) return;
+    const selector =
+      cue.itemIndex !== undefined
+        ? `[data-audio-block="${cue.blockIndex}-${cue.itemIndex}"]`
+        : `[data-audio-block="${cue.blockIndex}"]`;
+    const targetEl = readerPaneRef.current?.querySelector(selector);
+    if (targetEl instanceof HTMLElement) {
+      targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
 
   const prevQuestion = selectedIndex > 0 ? filteredQuestions[selectedIndex - 1] : null;
   const nextQuestion =
@@ -1229,22 +1302,23 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
         } relative min-w-0 flex-1 pb-4 lg:pb-16`}
       >
         {/* Mobile sticky reader top bar (flush directly under 52px/56px header) */}
-        <div className="obs-header-glass sticky top-[52px] z-20 flex items-center justify-between gap-2 border-b border-white/[0.08] px-3 py-1.5 md:top-[56px] lg:hidden">
+        <div className="obs-header-glass sticky top-[52px] z-20 flex items-center justify-between gap-1.5 border-b border-white/[0.08] px-2.5 py-1.5 sm:gap-2 sm:px-3 md:top-[56px] lg:hidden">
           <button
             type="button"
             onClick={handleBackToList}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-2 text-sm font-medium text-[#FAFAFA] active:scale-[0.97]"
+            aria-label="Вернуться к списку билетов"
+            className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-md px-1.5 text-sm font-medium text-[#FAFAFA] whitespace-nowrap active:scale-[0.97] sm:min-h-[44px] sm:gap-1.5 sm:px-2"
           >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Билеты</span>
+            <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="hidden min-[420px]:inline">Билеты</span>
           </button>
 
-          <div className="flex items-center gap-1">
+          <div className="flex min-w-0 items-center gap-1">
             {selectedQuestion && (
               <div
                 role="group"
                 aria-label="Статус знания билета"
-                className="flex items-center rounded-md border border-white/[0.08] bg-white/[0.03] p-0.5"
+                className="flex shrink-0 items-center rounded-md border border-white/[0.08] bg-white/[0.03] p-0.5"
               >
                 {THREE_STATE_OPTIONS.map((opt) => {
                   const active = currentStatus === opt.id;
@@ -1254,7 +1328,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                       type="button"
                       onClick={() => onSetStatus(selectedQuestion.id, opt.id)}
                       aria-pressed={active}
-                      className={`min-h-[34px] rounded px-2 text-[11px] font-medium transition-colors ${
+                      className={`min-h-[32px] rounded px-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:min-h-[34px] sm:px-2 ${
                         active
                           ? opt.id === 'mastered'
                             ? 'bg-[#34D399]/20 text-[#34D399]'
@@ -1270,6 +1344,22 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 })}
               </div>
             )}
+            {showAudioButton && selectedQuestion && (
+              <button
+                type="button"
+                onClick={audioPlayer.togglePanel}
+                aria-pressed={audioPlayer.isPanelOpen}
+                aria-label="Открыть панель аудиоплеера"
+                className={`inline-flex h-[34px] shrink-0 items-center justify-center gap-1 rounded-md border px-2 text-[11px] font-medium whitespace-nowrap transition-colors ${
+                  audioPlayer.isPanelOpen || audioPlayer.isPlaying
+                    ? 'border-white/[0.24] bg-white/[0.12] text-[#FAFAFA]'
+                    : 'border-white/[0.10] bg-white/[0.03] text-[#A1A1AA]'
+                }`}
+              >
+                <Headphones className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">Аудио</span>
+              </button>
+            )}
             <FontSizeControl
               fontSize={fontSize}
               onDecrease={onDecreaseFont}
@@ -1279,7 +1369,11 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
           </div>
         </div>
 
-        <div className="mx-auto w-full max-w-[920px] flex-1 px-4 pt-5 pb-28 sm:px-7 lg:px-10 lg:pt-7 lg:pb-0 2xl:max-w-[1040px]">
+        <div
+          className={`mx-auto w-full max-w-[920px] flex-1 px-4 pt-5 sm:px-7 lg:px-10 lg:pt-7 lg:pb-0 2xl:max-w-[1040px] ${
+            audioPlayer.isPanelOpen && !audioPlayer.isMinimized ? 'pb-64' : 'pb-28'
+          }`}
+        >
           {!selectedQuestion ? (
             <div className="py-20 text-center">
               <p className="text-sm text-[#A1A1AA]">
@@ -1366,8 +1460,25 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                     )}
                   </div>
 
-                  {/* Desktop reading controls: FontSize + Focus Mode */}
+                  {/* Desktop reading controls: Audio + FontSize + Focus Mode */}
                   <div className="hidden items-center gap-2 lg:flex">
+                    {showAudioButton && (
+                      <button
+                        type="button"
+                        onClick={audioPlayer.togglePanel}
+                        aria-pressed={audioPlayer.isPanelOpen}
+                        aria-label="Открыть панель аудиоплеера"
+                        title="Открыть аудиоплеер (звук не запускается сразу)"
+                        className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
+                          audioPlayer.isPanelOpen || audioPlayer.isPlaying
+                            ? 'border-white/[0.22] bg-white/[0.12] text-[#FAFAFA]'
+                            : 'border-white/[0.11] bg-white/[0.03] text-[#A1A1AA] hover:border-white/[0.20] hover:text-[#FAFAFA]'
+                        }`}
+                      >
+                        <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Аудио</span>
+                      </button>
+                    )}
                     <FontSizeControl
                       fontSize={fontSize}
                       onDecrease={onDecreaseFont}
@@ -1519,6 +1630,9 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                       idPrefix={`q-${selectedQuestion.id}-direct`}
                       fontSize={fontSize}
                       highlightQuery={highlightQuery}
+                      activeAudioCue={showAudioButton ? audioPlayer.activeCue : null}
+                      audioInteractive={showAudioButton && audioPlayer.audioInteractive}
+                      onSeekToAudioTarget={audioPlayer.seekToTarget}
                     />
                   </section>
                 ) : visibleTopics.length === 0 ? (
@@ -1631,8 +1745,10 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
           )}
         </div>
 
-        {/* Mobile sticky Prev / Next bar perched cleanly above bottom dock */}
-        {selectedQuestion && (prevQuestion || nextQuestion) && (
+        {/* Mobile sticky Prev / Next bar perched cleanly above bottom dock (hidden while expanded audio player provides skip controls) */}
+        {selectedQuestion &&
+          (prevQuestion || nextQuestion) &&
+          !(audioPlayer.isPanelOpen && !audioPlayer.isMinimized) && (
           <div className="obs-header-glass sticky bottom-[58px] z-20 flex items-center justify-between gap-2 border-t border-white/[0.08] px-3 py-2 lg:hidden">
             <button
               type="button"
@@ -1814,6 +1930,25 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             </button>
           </div>
         </div>
+      )}
+      {/* Return to narrator pill when user scrolled away during playback */}
+      {showAudioButton && audioPlayer.isPlaying && autoScrollPaused && (
+        <button
+          type="button"
+          onClick={handleResumeAutoScroll}
+          className="fixed right-4 bottom-[calc(11.5rem+env(safe-area-inset-bottom))] z-40 inline-flex items-center gap-1.5 rounded-full border border-white/[0.18] bg-[#0B0B10]/94 px-3.5 py-2 text-xs font-medium text-[#FAFAFA] shadow-[0_10px_28px_rgba(0,0,0,0.55)] backdrop-blur-xl transition-transform hover:bg-[#14141B] active:scale-95 lg:bottom-[8.5rem]"
+        >
+          <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Вернуться к диктору</span>
+        </button>
+      )}
+
+      {showAudioButton && (
+        <TicketAudioBar
+          player={audioPlayer}
+          questionNumber={selectedQuestion?.number ?? null}
+          questionTitle={selectedQuestion?.title ?? ''}
+        />
       )}
     </section>
   );

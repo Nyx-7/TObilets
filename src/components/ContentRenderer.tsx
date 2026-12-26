@@ -15,6 +15,7 @@ import { useModalHistoryBack } from '../hooks/useModalHistoryBack';
 import { useSwipeSheet } from '../hooks/useSwipeSheet';
 import { MathFormula } from './MathFormula';
 import { ImageLightbox, type LightboxImage } from './ImageLightbox';
+import type { ActiveAudioCue, AudioSeekTarget } from '../utils/audioTextPrep';
 
 type TableBlock = Extract<ContentBlock, { type: 'table' }>;
 type ImageBlock = Extract<ContentBlock, { type: 'image' }>;
@@ -113,20 +114,150 @@ export const HighlightedText: React.FC<{ text: string; query?: string }> = ({ te
   );
 };
 
-const RichText: React.FC<{ text: string; query?: string }> = ({ text, query }) => {
+const AUDIO_WORD_SPLIT_RE = /([A-Za-zА-Яа-яЁё0-9]+(?:[-'][A-Za-zА-Яа-яЁё0-9]+)*)/g;
+
+const KaraokeText: React.FC<{
+  text: string;
+  query?: string;
+  blockIndex: number;
+  itemIndex?: number;
+  activeWordIndex?: number;
+  startTokenIndex: number;
+  interactive?: boolean;
+  onSeekWord?: (target: AudioSeekTarget) => void;
+}> = ({
+  text,
+  query,
+  blockIndex,
+  itemIndex,
+  activeWordIndex,
+  startTokenIndex,
+  interactive,
+  onSeekWord,
+}) => {
+  const parts = text.split(AUDIO_WORD_SPLIT_RE);
+  let cursor = startTokenIndex;
+  return (
+    <>
+      {parts.map((part, idx) => {
+        if (!part) return null;
+        const isWord = /[A-Za-zА-Яа-яЁё0-9]/.test(part);
+        if (!isWord) {
+          return <HighlightedText key={idx} text={part} query={query} />;
+        }
+        const wordIdx = cursor;
+        cursor += 1;
+        const isCurrent = activeWordIndex !== undefined && wordIdx === activeWordIndex;
+        return (
+          <span
+            key={idx}
+            onClick={
+              interactive && onSeekWord
+                ? (e) => {
+                    if (window.matchMedia('(pointer: coarse)').matches) {
+                      e.stopPropagation();
+                      onSeekWord({
+                        blockIndex,
+                        ...(itemIndex !== undefined ? { itemIndex } : {}),
+                        wordIndex: wordIdx,
+                      });
+                    }
+                  }
+                : undefined
+            }
+            onDoubleClick={
+              interactive && onSeekWord
+                ? (e) => {
+                    e.stopPropagation();
+                    onSeekWord({
+                      blockIndex,
+                      ...(itemIndex !== undefined ? { itemIndex } : {}),
+                      wordIndex: wordIdx,
+                    });
+                  }
+                : undefined
+            }
+            className={
+              isCurrent
+                ? 'audio-word-active rounded bg-white/22 px-0.5 text-[#FAFAFA] shadow-[0_0_12px_rgba(255,255,255,0.18)] transition-colors duration-150'
+                : interactive
+                  ? 'cursor-pointer rounded transition-colors duration-150 hover:bg-white/[0.07]'
+                  : undefined
+            }
+          >
+            <HighlightedText text={part} query={query} />
+          </span>
+        );
+      })}
+    </>
+  );
+};
+
+interface RichTextAudioProps {
+  blockIndex: number;
+  itemIndex?: number;
+  activeWordIndex?: number;
+  wordOffset?: number;
+  interactive?: boolean;
+  onSeekWord?: (target: AudioSeekTarget) => void;
+}
+
+const RichText: React.FC<{ text: string; query?: string; audio?: RichTextAudioProps }> = ({
+  text,
+  query,
+  audio,
+}) => {
+  const showAudioTokens = Boolean(
+    audio && (audio.interactive || audio.activeWordIndex !== undefined),
+  );
+
   if (!text.includes('$')) {
+    if (showAudioTokens && audio) {
+      return (
+        <KaraokeText
+          text={text}
+          query={query}
+          blockIndex={audio.blockIndex}
+          itemIndex={audio.itemIndex}
+          activeWordIndex={audio.activeWordIndex}
+          startTokenIndex={audio.wordOffset ?? 0}
+          interactive={audio.interactive}
+          onSeekWord={audio.onSeekWord}
+        />
+      );
+    }
     return <HighlightedText text={text} query={query} />;
   }
   const segments = parseInlineMath(text);
+  let tokenCursor = audio?.wordOffset ?? 0;
   return (
     <>
-      {segments.map((seg, idx) =>
-        seg.type === 'math' ? (
-          <MathFormula key={idx} tex={seg.tex} displayMode={false} />
-        ) : (
-          <HighlightedText key={idx} text={seg.value} query={query} />
-        ),
-      )}
+      {segments.map((seg, idx) => {
+        if (seg.type === 'math') {
+          const mathWords = seg.tex.match(/[A-Za-zА-Яа-яЁё0-9]+(?:[-'][A-Za-zА-Яа-яЁё0-9]+)*/g);
+          tokenCursor += mathWords ? mathWords.length : 0;
+          return <MathFormula key={idx} tex={seg.tex} displayMode={false} />;
+        }
+        if (showAudioTokens && audio) {
+          const segStart = tokenCursor;
+          const plainWords = seg.value.match(/[A-Za-zА-Яа-яЁё0-9]+(?:[-'][A-Za-zА-Яа-яЁё0-9]+)*/g);
+          tokenCursor += plainWords ? plainWords.length : 0;
+          return (
+            <KaraokeText
+              key={idx}
+              text={seg.value}
+              query={query}
+              blockIndex={audio.blockIndex}
+              itemIndex={audio.itemIndex}
+              activeWordIndex={audio.activeWordIndex}
+              startTokenIndex={segStart}
+              interactive={audio.interactive}
+              onSeekWord={audio.onSeekWord}
+            />
+          );
+        }
+        return <HighlightedText key={idx} text={seg.value} query={query} />;
+      })}
     </>
   );
 };
@@ -285,6 +416,14 @@ interface ContentRendererProps {
   idPrefix?: string;
   fontSize?: FontSizeOption;
   highlightQuery?: string;
+  activeAudioCue?: ActiveAudioCue | null;
+  audioInteractive?: boolean;
+  onSeekToAudioTarget?: (target: AudioSeekTarget) => void;
+}
+
+function countAudioWords(text: string): number {
+  const cleaned = text.replace(/\$\$([\s\S]*?)\$\$/g, ' ').replace(/\$([^$\n]+)\$/g, ' $1 ');
+  return cleaned.match(/[A-Za-zА-Яа-яЁё0-9]+(?:[-'][A-Za-zА-Яа-яЁё0-9]+)*/g)?.length ?? 0;
 }
 
 export const ContentRenderer: React.FC<ContentRendererProps> = ({
@@ -292,6 +431,9 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
   idPrefix = 'content',
   fontSize = 'md',
   highlightQuery,
+  activeAudioCue = null,
+  audioInteractive = false,
+  onSeekToAudioTarget,
 }) => {
   const sizeClass = getFontSizeClass(fontSize);
   const [expandedTable, setExpandedTable] = useState<TableBlock | null>(null);
@@ -365,14 +507,46 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
   return (
     <div className={`${sizeClass} w-full leading-[1.68] text-[#D4D4D8] break-words`}>
       {blocks.map((block, index) => {
+        const isBlockActive = Boolean(activeAudioCue && activeAudioCue.blockIndex === index);
+        const blockAudioClass = isBlockActive
+          ? 'audio-block-active border-l-2 border-[#FAFAFA]/45 pl-3 transition-all duration-200'
+          : audioInteractive
+            ? 'border-l-2 border-transparent pl-0 transition-all duration-200'
+            : '';
+        const getBlockAudioProps = (
+          itemIndex?: number,
+          wordOffset = 0,
+        ): RichTextAudioProps | undefined => {
+          if (!audioInteractive && !isBlockActive) return undefined;
+          const matchesItem =
+            isBlockActive &&
+            (itemIndex === undefined || activeAudioCue?.itemIndex === itemIndex);
+          return {
+            blockIndex: index,
+            ...(itemIndex !== undefined ? { itemIndex } : {}),
+            ...(matchesItem && activeAudioCue?.wordIndex !== undefined
+              ? { activeWordIndex: activeAudioCue.wordIndex }
+              : {}),
+            wordOffset,
+            interactive: audioInteractive,
+            onSeekWord: onSeekToAudioTarget,
+          };
+        };
+
         if (block.type === 'h1') {
           return (
             <h1
               key={index}
               id={makeHeadingId(idPrefix, index)}
-              className="font-display clear-both mt-9 mb-4 scroll-mt-28 border-b border-white/[0.08] pb-2.5 text-[1.26em] font-semibold tracking-[-0.02em] text-[#FAFAFA] first:mt-1 lg:scroll-mt-24 text-balance"
+              data-audio-block={`${index}`}
+              onDoubleClick={
+                audioInteractive && onSeekToAudioTarget
+                  ? () => onSeekToAudioTarget({ blockIndex: index })
+                  : undefined
+              }
+              className={`font-display clear-both mt-9 mb-4 scroll-mt-28 border-b border-white/[0.08] pb-2.5 text-[1.26em] font-semibold tracking-[-0.02em] text-[#FAFAFA] first:mt-1 lg:scroll-mt-24 text-balance ${blockAudioClass}`}
             >
-              <HighlightedText text={block.text} query={highlightQuery} />
+              <RichText text={block.text} query={highlightQuery} audio={getBlockAudioProps()} />
             </h1>
           );
         }
@@ -382,9 +556,15 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
             <h2
               key={index}
               id={makeHeadingId(idPrefix, index)}
-              className="font-display clear-both mt-7 mb-2.5 scroll-mt-28 text-[1.06em] font-semibold tracking-[-0.015em] text-[#F4F4F5] lg:scroll-mt-24"
+              data-audio-block={`${index}`}
+              onDoubleClick={
+                audioInteractive && onSeekToAudioTarget
+                  ? () => onSeekToAudioTarget({ blockIndex: index })
+                  : undefined
+              }
+              className={`font-display clear-both mt-7 mb-2.5 scroll-mt-28 text-[1.06em] font-semibold tracking-[-0.015em] text-[#F4F4F5] lg:scroll-mt-24 ${blockAudioClass}`}
             >
-              <HighlightedText text={block.text} query={highlightQuery} />
+              <RichText text={block.text} query={highlightQuery} audio={getBlockAudioProps()} />
             </h2>
           );
         }
@@ -392,31 +572,72 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
         if (block.type === 'p') {
           const prefixed = splitParagraphPrefix(block.text);
           if (prefixed) {
+            const prefixWords = countAudioWords(prefixed.prefix);
             return (
-              <p key={index} className="mb-3 max-w-[74ch] text-[#D4D4D8]">
+              <p
+                key={index}
+                data-audio-block={`${index}`}
+                onDoubleClick={
+                  audioInteractive && onSeekToAudioTarget
+                    ? () => onSeekToAudioTarget({ blockIndex: index })
+                    : undefined
+                }
+                className={`mb-3 max-w-[74ch] text-[#D4D4D8] ${blockAudioClass}`}
+              >
                 <strong className="font-semibold text-[#FAFAFA]">
-                  <RichText text={prefixed.prefix} query={highlightQuery} />
+                  <RichText
+                    text={prefixed.prefix}
+                    query={highlightQuery}
+                    audio={getBlockAudioProps(undefined, 0)}
+                  />
                 </strong>
-                <RichText text={prefixed.rest} query={highlightQuery} />
+                <RichText
+                  text={prefixed.rest}
+                  query={highlightQuery}
+                  audio={getBlockAudioProps(undefined, prefixWords)}
+                />
               </p>
             );
           }
 
           const numbered = splitParagraphLeadNumber(block.text);
           if (numbered) {
+            const markerWords = countAudioWords(numbered.marker);
             return (
-              <p key={index} className="mb-2.5 max-w-[74ch] text-[#D4D4D8]">
+              <p
+                key={index}
+                data-audio-block={`${index}`}
+                onDoubleClick={
+                  audioInteractive && onSeekToAudioTarget
+                    ? () => onSeekToAudioTarget({ blockIndex: index })
+                    : undefined
+                }
+                className={`mb-2.5 max-w-[74ch] text-[#D4D4D8] ${blockAudioClass}`}
+              >
                 <span className="mr-1.5 font-mono text-[0.9em] font-medium text-[#A1A1AA] tabular-nums">
                   {numbered.marker}
                 </span>{' '}
-                <RichText text={numbered.rest} query={highlightQuery} />
+                <RichText
+                  text={numbered.rest}
+                  query={highlightQuery}
+                  audio={getBlockAudioProps(undefined, markerWords)}
+                />
               </p>
             );
           }
 
           return (
-            <p key={index} className="mb-3 max-w-[74ch] text-[#D4D4D8]">
-              <RichText text={block.text} query={highlightQuery} />
+            <p
+              key={index}
+              data-audio-block={`${index}`}
+              onDoubleClick={
+                audioInteractive && onSeekToAudioTarget
+                  ? () => onSeekToAudioTarget({ blockIndex: index })
+                  : undefined
+              }
+              className={`mb-3 max-w-[74ch] text-[#D4D4D8] ${blockAudioClass}`}
+            >
+              <RichText text={block.text} query={highlightQuery} audio={getBlockAudioProps()} />
             </p>
           );
         }
@@ -429,11 +650,32 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
                 key={index}
                 className="my-3.5 max-w-[74ch] list-disc space-y-1.5 pl-5 marker:text-[#71717A]"
               >
-                {block.items.map((item, itemIdx) => (
-                  <li key={itemIdx} className="text-[#D4D4D8]">
-                    <RichText text={item} query={highlightQuery} />
-                  </li>
-                ))}
+                {block.items.map((item, itemIdx) => {
+                  const isItemActive =
+                    isBlockActive && activeAudioCue?.itemIndex === itemIdx;
+                  return (
+                    <li
+                      key={itemIdx}
+                      data-audio-block={`${index}-${itemIdx}`}
+                      onDoubleClick={
+                        audioInteractive && onSeekToAudioTarget
+                          ? () => onSeekToAudioTarget({ blockIndex: index, itemIndex: itemIdx })
+                          : undefined
+                      }
+                      className={`text-[#D4D4D8] ${
+                        isItemActive
+                          ? 'audio-block-active rounded-r border-l-2 border-[#FAFAFA]/45 pl-3 transition-all duration-200'
+                          : ''
+                      }`}
+                    >
+                      <RichText
+                        text={item}
+                        query={highlightQuery}
+                        audio={getBlockAudioProps(itemIdx)}
+                      />
+                    </li>
+                  );
+                })}
               </ul>
             );
           }
@@ -451,10 +693,22 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
             >
               {block.items.map((item, itemIdx) => {
                 const marker = formatListMarker(style, itemIdx, startNum);
+                const isItemActive =
+                  isBlockActive && activeAudioCue?.itemIndex === itemIdx;
                 return (
                   <li
                     key={itemIdx}
-                    className="grid grid-cols-[auto_1fr] items-baseline gap-2.5 text-[#D4D4D8]"
+                    data-audio-block={`${index}-${itemIdx}`}
+                    onDoubleClick={
+                      audioInteractive && onSeekToAudioTarget
+                        ? () => onSeekToAudioTarget({ blockIndex: index, itemIndex: itemIdx })
+                        : undefined
+                    }
+                    className={`grid grid-cols-[auto_1fr] items-baseline gap-2.5 text-[#D4D4D8] ${
+                      isItemActive
+                        ? 'audio-block-active rounded-r border-l-2 border-[#FAFAFA]/45 pl-3 transition-all duration-200'
+                        : ''
+                    }`}
                   >
                     <span
                       aria-hidden="true"
@@ -465,7 +719,11 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
                       {marker}
                     </span>
                     <span className="min-w-0">
-                      <RichText text={item} query={highlightQuery} />
+                      <RichText
+                        text={item}
+                        query={highlightQuery}
+                        audio={getBlockAudioProps(itemIdx)}
+                      />
                     </span>
                   </li>
                 );

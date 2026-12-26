@@ -7,7 +7,7 @@
 - **Библиотека с деревом папок и drop-in дисциплинами:** автоматический подхват как папок `src/data/disciplines/<id>/` (через `virtual:discipline-data/<id>` в 1 ленивый чанк на дисциплину), так и одиночных файлов `*.json`; произвольная вложенность папок в `src/data/library.json`, режимы «Папки» (проводник) и «Дерево» (`/library`, `/library/f/<id>`, алиас `/disciplines`), плюс закрепление (`usePinnedDisciplines`).
 - **Теория:** режимы `Темы`, `Лекции`, `Практикум` (единый раздел с аккордеонами «Практические работы» и «Лабораторные работы»), необязательные верхнеуровневые разделы `sections`/`section` для крупных дисциплин (автоматически скрываются при <= 1 разделе), свёрнутые по умолчанию категории, фильтры, содержание и обратные ссылки на билеты.
 - **Формулы и схемы:** ленивый KaTeX (отдельный чанк, полная офлайн-работа, `trust: false`) для блочных формул и встроенного `$...$`, схемы из `/images/` с тёмной адаптацией чертежей и полноэкранным просмотрщиком `ImageLightbox` (pinch-to-zoom, двойной тап, свайп вниз).
-- **Билеты и самопроверка:** 3-статусный прогресс (`Не учил` / `Повторить` / `Знаю`), подвкладки `Доп. вопросы` (с шпаргалкой) и `Карточки` (`FlashcardsTrainer`), случайный билет (`RandomQuizModal`).
+- **Билеты, самопроверка и ИИ-озвучка:** 3-статусный прогресс (`Не учил` / `Повторить` / `Знаю`), подвкладки `Доп. вопросы` (с шпаргалкой) и `Карточки` (`FlashcardsTrainer`), случайный билет (`RandomQuizModal`), универсальный аудиоплеер для билетов ОП.9, тем и лекций МДК 06.01 (`TicketAudioBar`, `useTicketAudioPlayer`, `useStudyAudioPlayer`) с защитой от случайного запуска, 4 режимами, караоке-подсветкой слов, таймером сна, Media Session API, офлайн-загрузкой и запасным системным голосом до генерации `.mp3`.
 - **Глобальный поиск (`Ctrl+K` / `Cmd+K`):** работает и на русской раскладке, ищет по темам, терминам и номерам билетов с учётом `ё/е`.
 - **Облачная синхронизация и офлайн-перенос:** синхронизация v2 по Sync ID через `/api/sync`, QR-код и встроенный сканер камеры, компактный офлайн-кодек прогресса.
 - **Мобильная навигация и жесты:** морфинг нижнего дока (2 / 3 / 4 кнопки), интерактивный свайп назад с восстановлением точного скролла списка, шторки drag-to-dismiss, учёт Android Predictive Back (`hasUAVisualTransition`).
@@ -47,6 +47,7 @@
 │   │   └── disciplines/
 │   │       ├── index.ts         # Реестр дисциплин поверх virtual:disciplines-manifest
 │   │       ├── mdk-01-01/       # Модульная база МДК 01.01 (meta, themes, lectures, practicum, cheatsheets, tickets)
+│   │       ├── mdk-06-01/       # Модульная база МДК 06.01 (17 тем, 14 лекций, 18 карточек)
 │   │       └── op-09-ohrana-truda.json # База ОП.9 Охрана труда (одиночный JSON)
 │   ├── hooks/
 │   │   ├── useExamProgress.ts       # Прогресс, автосохранение и облачная синхронизация
@@ -56,8 +57,11 @@
 │   │   ├── usePwaInstall.ts         # Установка PWA и определение iOS/mobile
 │   │   ├── useSeasonalMode.ts       # Управление зимним режимом (localStorage + синхронизация вкладок)
 │   │   ├── useSwipeSheet.ts         # Drag-to-dismiss для мобильных шторок
-│   │   └── useTheme.ts              # Переключение тёмной и светлой тем (localStorage + CSP-безопасный init)
+│   │   ├── useTheme.ts              # Переключение тёмной и светлой тем (localStorage + CSP-безопасный init)
+│   │   ├── useStudyAudioPlayer.ts   # Обёртка аудиоплеера для тем и лекций (TopicsView)
+│   │   └── useTicketAudioPlayer.ts  # Аудиоплеер билетов, Range-офлайн, Media Session API и speech fallback
 │   ├── utils/
+│   │   ├── audioTextPrep.ts     # Токенизация слов, таймкоды караоке и логика режимов плейлиста
 │   │   ├── examHelpers.ts       # Фильтры, разделы (extractTopicSections), группировка, оглавление
 │   │   ├── libraryTree.ts       # Чистые утилиты дерева папок Библиотеки (без циклов)
 │   │   ├── pinnedDisciplines.ts # Валидация, переключение и сортировка закреплённых дисциплин
@@ -129,8 +133,20 @@ npm run start
 
 - **Изоляция production:** маршрут подключён через виртуальный модуль `virtual:studio-app` (в production-сборке возвращает `export default null`) и `import.meta.env.DEV`, а dev-API плагин `vite/studioPlugin.ts` (`/__studio_api/*`) работает только с `apply: 'serve'`. В production-сборку `dist/` попадает 0 байт кода конструктора и API.
 - **Подключение телефона по QR/Wi-Fi:** на localhost Студия открывается напрямую; для телефона в той же сети dev-сервер выбирает физический адаптер `Ethernet`/`Wi-Fi` (с переключателем интерфейсов в модалке, виртуальные адаптеры уходят в конец) и генерирует одноразовый 32-байтный токен в памяти, обмениваемый на `HttpOnly; SameSite=Strict` cookie (`timingSafeEqual` + CSRF-заголовок `X-Studio-Request: 1`).
-- **Контент, дерево Библиотеки и бэкапы:** менеджер дерева папок (`LibraryTreePanel.tsx`, drag-and-drop, выбор иконки и порядка), проверка качества материалов (`contentHealth.ts` / `ContentHealthModal.tsx`), дублирование тем в 1 клик, блочный редактор с перетаскиванием блоков, визуальный конструктор формул (в т.ч. встроенных `$...$`), нумерация списков в стиле Word, изменение размера и обтекание картинок (drag-resize 30-100%, `left/center/right`, `float`), быстрый импорт из Markdown/JSON, сохранение без full-reload (`studium:content-updated`), Undo/Redo, черновики в `localStorage`, автобэкапы в `.studio-backups/` (40 снимков) и мягкий архив `_archive/`.
-- **Безопасная синхронизация с GitHub:** если есть `.git`, Студия проверяет обновления через `git fetch`, подтягивает их через `git pull --rebase --autostash` (с автоматическим `git rebase --abort` при конфликте) и коммитит только `src/data/disciplines`, `src/data/library.json` и `public/images` без `--force`.
+- **Контент, дерево Библиотеки и бэкапы:** менеджер дерева папок (`LibraryTreePanel.tsx`, drag-and-drop, выбор иконки и порядка), проверка качества материалов (`contentHealth.ts` / `ContentHealthModal.tsx`), дублирование тем в 1 клик, генератор бесплатной озвучки (`AudioGenModal.tsx` поверх `scripts/generate-audio.py` через `execFile` без shell), блочный редактор с перетаскиванием блоков, визуальный конструктор формул (в т.ч. встроенных `$...$`), нумерация списков в стиле Word, изменение размера и обтекание картинок (drag-resize 30-100%, `left/center/right`, `float`), быстрый импорт из Markdown/JSON, сохранение без full-reload (`studium:content-updated`), Undo/Redo, черновики в `localStorage`, автобэкапы в `.studio-backups/` (40 снимков) и мягкий архив `_archive/`.
+- **Безопасная синхронизация с GitHub:** если есть `.git`, Студия проверяет обновления через `git fetch`, подтягивает их через `git pull --rebase --autostash` (с автоматическим `git rebase --abort` при конфликте) и коммитит только `src/data/disciplines`, `src/data/library.json`, `public/images` и `public/audio` без `--force`.
+
+## Гибридная ИИ-озвучка (Gemini TTS -> `edge-tts`)
+
+- Локальный запуск на ПК (по умолчанию `--engine hybrid`: Gemini при наличии `GEMINI_API_KEY` + `ffmpeg`, иначе автоматический бесплатный откат на `edge-tts`):
+  ```bash
+  pip install edge-tts
+  npm run audio:mdk06
+  npm run audio:op09
+  ```
+- Скрипт `scripts/generate-audio.py` поддерживает папки (`themes/*.json`, `lectures/*.json`, `tickets.json`) и одиночные `.json`, нормализует формулы и электротехнические сокращения, сжимает Gemini WAV в MP3 64 kbps mono 24 kHz, пишет пословные `.timings.json` и отмечает `engine` (`gemini` / `edge-tts`) и `textHash` в `public/audio/<disciplineId>/manifest.json`.
+- Запуск с телефона без ПК: ручной workflow `.github/workflows/generate-audio.yml` (`workflow_dispatch`, поля `discipline`, `kind`, `engine`, `only`) ставит `ffmpeg` и `edge-tts`, передаёт `GEMINI_API_KEY` из Secrets и коммитит только изменения внутри `public/audio/`.
+- В `public/sw.js` аудиофайлы никогда не попадают в стартовый `PRECACHE_URLS` и кэшируются лениво в `AUDIO_CACHE_NAME` с поддержкой `206 Partial Content` для Range-запросов.
 
 ## Переменные окружения
 

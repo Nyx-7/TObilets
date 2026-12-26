@@ -12,7 +12,9 @@
     "preview": "vite preview",
     "start": "vite preview --port=3000 --host=0.0.0.0",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "audio:op09": "python scripts/generate-audio.py op-09-ohrana-truda",
+    "audio:mdk06": "python scripts/generate-audio.py mdk-06-01"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
