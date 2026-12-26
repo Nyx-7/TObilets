@@ -259,7 +259,7 @@ export const Header: React.FC<HeaderProps> = ({
       <>
         {/* Desktop Floating Glass Capsule (md+) */}
         <header className="sticky top-3 z-40 mx-auto hidden h-11 max-w-[calc(100%-24px)] items-center gap-1 self-center rounded-full border border-white/[0.11] bg-[#09090D]/78 p-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.10)] backdrop-blur-2xl md:inline-flex">
-          {/* 1) Дисциплины */}
+          {/* 1) Библиотека */}
           <div className="relative flex items-center">
             <button
               ref={disciplinesBtnRef}
@@ -270,7 +270,7 @@ export const Header: React.FC<HeaderProps> = ({
               }}
               aria-expanded={disciplinesMenuOpen}
               aria-haspopup="dialog"
-              aria-label="Открыть меню дисциплин"
+              aria-label="Открыть меню Библиотеки"
               className={`group inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] ${
                 disciplinesMenuOpen || activeTab === 'disciplines'
                   ? 'border-white/[0.18] bg-white/[0.09] text-[#FAFAFA]'
@@ -286,7 +286,7 @@ export const Header: React.FC<HeaderProps> = ({
                 }`}
                 aria-hidden={true}
               />
-              <span>Дисциплины</span>
+              <span>Библиотека</span>
               <ChevronDown
                 className={`h-3.5 w-3.5 shrink-0 text-[#71717A] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                   disciplinesMenuOpen ? 'rotate-180 text-[#FAFAFA]' : 'group-hover:translate-y-[1px]'
@@ -393,7 +393,7 @@ export const Header: React.FC<HeaderProps> = ({
               }}
               aria-expanded={disciplinesMenuOpen}
               aria-haspopup="dialog"
-              aria-label="Открыть меню дисциплин"
+              aria-label="Открыть меню Библиотеки"
               className={`group inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.98] ${
                 disciplinesMenuOpen
                   ? 'border-white/[0.22] bg-white/[0.09] text-[#FAFAFA]'
@@ -409,7 +409,7 @@ export const Header: React.FC<HeaderProps> = ({
                 }`}
                 aria-hidden={true}
               />
-              <span className="hidden xl:inline">Дисциплины</span>
+              <span className="hidden xl:inline">Библиотека</span>
               {activeDisciplineCode && (
                 <>
                   <span aria-hidden="true" className="hidden text-white/20 xl:inline">

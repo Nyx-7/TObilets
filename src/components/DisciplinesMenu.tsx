@@ -1,17 +1,23 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRight, Pin, Search, X } from 'lucide-react';
-import type { DisciplineMeta, DisciplineSection } from '../types/exam';
+import { ArrowRight, Folder, Pin, Search, X } from 'lucide-react';
+import type { DisciplineMeta, DisciplineSection, LibraryFolder } from '../types/exam';
 
-import { formatDisciplineStats, getDisciplineDefaultSection } from '../data/disciplines';
+import {
+  formatDisciplineStats,
+  getDisciplineDefaultSection,
+  LIBRARY_FOLDERS,
+} from '../data/disciplines';
 import { useModalHistoryBack } from '../hooks/useModalHistoryBack';
 import { usePinnedDisciplines } from '../hooks/usePinnedDisciplines';
 import { useSwipeSheet } from '../hooks/useSwipeSheet';
+import { getDisciplineFolderPathLabels } from '../utils/libraryTree';
 import { sortDisciplinesWithPins } from '../utils/pinnedDisciplines';
 
 interface DisciplinesMenuProps {
   isOpen: boolean;
   disciplines: DisciplineMeta[];
+  folders?: LibraryFolder[];
   activeDisciplineId: string | null;
   onSelectDiscipline: (disciplineId: string, section: DisciplineSection) => void;
   onOpenCatalog: () => void;
@@ -23,13 +29,14 @@ interface DisciplinesMenuProps {
 const MAX_QUICK_ITEMS = 5;
 
 /**
- * Monochrome glass Disciplines selector:
+ * Monochrome glass Library selector:
  * - Desktop (md+): crisp floating dropdown panel (`w-[380px] max-w-md`)
  * - Mobile (< md): accessible full-width bottom-sheet portaled to document.body
  */
 export const DisciplinesMenu: React.FC<DisciplinesMenuProps> = ({
   isOpen,
   disciplines,
+  folders = LIBRARY_FOLDERS,
   activeDisciplineId,
   onSelectDiscipline,
   onOpenCatalog,
@@ -78,15 +85,18 @@ export const DisciplinesMenu: React.FC<DisciplinesMenuProps> = ({
     const q = filterQuery.trim().toLowerCase();
     const list = !q
       ? activeDisciplines
-      : activeDisciplines.filter(
-          (d) =>
+      : activeDisciplines.filter((d) => {
+          const folderLabel = getDisciplineFolderPathLabels(folders, d.folderId).join(' / ');
+          return (
             d.code.toLowerCase().includes(q) ||
             d.title.toLowerCase().includes(q) ||
             d.direction.toLowerCase().includes(q) ||
-            (d.teacher && d.teacher.toLowerCase().includes(q)),
-        );
+            folderLabel.toLowerCase().includes(q) ||
+            (d.teacher && d.teacher.toLowerCase().includes(q))
+          );
+        });
     return list.slice(0, MAX_QUICK_ITEMS);
-  }, [activeDisciplines, filterQuery]);
+  }, [activeDisciplines, filterQuery, folders]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -144,8 +154,8 @@ export const DisciplinesMenu: React.FC<DisciplinesMenuProps> = ({
               type="text"
               value={filterQuery}
               onChange={(e) => setFilterQuery(e.target.value)}
-              placeholder="Найти дисциплину..."
-              aria-label="Фильтр дисциплин"
+              placeholder="Найти курс или папку..."
+              aria-label="Фильтр Библиотеки"
               className="w-full min-w-0 bg-transparent text-xs text-[#FAFAFA] placeholder-[#71717A] focus:outline-none sm:text-sm"
             />
             {filterQuery && (
@@ -176,6 +186,7 @@ export const DisciplinesMenu: React.FC<DisciplinesMenuProps> = ({
               const isCurrent = activeDisciplineId === disc.id;
               const pinned = isPinned(disc.id);
               const statsLabel = formatDisciplineStats(disc.stats);
+              const folderPath = getDisciplineFolderPathLabels(folders, disc.folderId);
               return (
                 <li key={disc.id}>
                   <button
@@ -204,7 +215,7 @@ export const DisciplinesMenu: React.FC<DisciplinesMenuProps> = ({
                         {pinned && (
                           <Pin
                             className="h-3 w-3 rotate-45 text-[#A1A1AA]"
-                            aria-label="Закреплена"
+                            aria-label="Закреплено"
                           />
                         )}
                         {disc.teacher && (
@@ -216,8 +227,14 @@ export const DisciplinesMenu: React.FC<DisciplinesMenuProps> = ({
                       <p className="mt-1 text-sm leading-snug font-medium text-[#FAFAFA]">
                         {disc.title}
                       </p>
+                      {folderPath.length > 0 && (
+                        <p className="mt-1 inline-flex max-w-full items-center gap-1 truncate text-[11px] text-[#71717A]">
+                          <Folder className="h-3 w-3 shrink-0 opacity-75" aria-hidden="true" />
+                          <span className="truncate">{folderPath.join(' / ')}</span>
+                        </p>
+                      )}
                       {statsLabel && (
-                        <p className="mt-1.5 font-mono text-[11px] text-[#A1A1AA] tabular-nums">
+                        <p className="mt-1 font-mono text-[11px] text-[#A1A1AA] tabular-nums">
                           {statsLabel}
                         </p>
                       )}
@@ -243,7 +260,7 @@ export const DisciplinesMenu: React.FC<DisciplinesMenuProps> = ({
           }}
           className="group flex h-10 w-full items-center justify-between rounded-lg px-3 text-xs font-medium text-[#E4E4E7] transition-colors hover:bg-white/[0.07] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
         >
-          <span>Открыть все дисциплины</span>
+          <span>Вся Библиотека</span>
           <ArrowRight
             className="h-3.5 w-3.5 text-[#A1A1AA] transition-transform group-hover:translate-x-0.5 group-hover:text-[#FAFAFA]"
             aria-hidden="true"
@@ -259,7 +276,7 @@ export const DisciplinesMenu: React.FC<DisciplinesMenuProps> = ({
       className="animate-backdrop-in fixed inset-0 z-50 flex items-end bg-black/70 backdrop-blur-sm md:hidden"
       role="dialog"
       aria-modal="true"
-      aria-label="Выбор дисциплины"
+      aria-label="Выбор курса из Библиотеки"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           mobileSheetSwipe.handleAnimatedClose();
@@ -280,12 +297,12 @@ export const DisciplinesMenu: React.FC<DisciplinesMenuProps> = ({
           </div>
           <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-2.5">
             <span className="font-display text-sm font-semibold text-[#FAFAFA]">
-              Дисциплины
+              Библиотека
             </span>
             <button
               type="button"
               onClick={mobileSheetSwipe.handleAnimatedClose}
-              aria-label="Закрыть список дисциплин"
+              aria-label="Закрыть Библиотеку"
               className="group inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#A1A1AA] hover:bg-white/[0.06] hover:text-[#FAFAFA]"
             >
               <X
@@ -306,12 +323,12 @@ export const DisciplinesMenu: React.FC<DisciplinesMenuProps> = ({
       <div
         ref={panelRef}
         role="dialog"
-        aria-label="Выбор дисциплины"
+        aria-label="Меню Библиотеки"
         className="animate-surface-in w-[380px] max-w-md overflow-hidden rounded-xl border border-white/[0.12] bg-[#0B0B0F]/96 shadow-2xl backdrop-blur-2xl md:absolute md:top-[calc(100%+8px)] md:left-0 md:z-50"
       >
         <div className="flex items-center justify-between border-b border-white/[0.07] px-3.5 py-2.5">
           <span className="font-mono text-[11px] font-medium tracking-wider text-[#A1A1AA] uppercase">
-            Дисциплины
+            Библиотека
           </span>
           <span className="font-mono text-[10px] text-[#71717A] tabular-nums">
             {activeDisciplines.length}

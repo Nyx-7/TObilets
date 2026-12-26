@@ -9,6 +9,19 @@ import type {Plugin, ViteDevServer} from 'vite';
 export const STUDIO_DISCIPLINE_ID_RE = /^[a-z0-9-]{2,40}$/;
 export const STUDIO_ITEM_ID_RE = /^[a-zA-Z0-9_-]{1,64}$/;
 export const STUDIO_IMAGE_NAME_RE = /^[a-z0-9][a-z0-9._-]{0,80}\.(webp|png|jpg|jpeg|svg)$/;
+export const STUDIO_LIBRARY_FOLDER_ID_RE = /^[a-z0-9-]{2,48}$/;
+const STUDIO_LIBRARY_ICONS = new Set([
+  'folder',
+  'graduation',
+  'zap',
+  'atom',
+  'music',
+  'book',
+  'wrench',
+  'shield',
+  'code',
+  'sparkles',
+]);
 const SESSION_COOKIE_NAME = 'studium_studio_session';
 const JSON_BODY_LIMIT = 2 * 1024 * 1024; // 2 MB
 const IMAGE_DECODED_LIMIT = 5 * 1024 * 1024; // 5 MB
@@ -21,12 +34,30 @@ type TopicKind = 'theme' | 'lecture' | 'practice' | 'lab' | 'cheatsheet';
 interface StudioPluginOptions {
   rootDir: string;
   disciplinesDir: string;
+  libraryFilePath: string;
   imagesDir: string;
   backupsDir: string;
   virtualManifestId: string;
   virtualDataPrefix: string;
   loadDisciplineFromDirectory: (dirPath: string, folderName: string) => Record<string, unknown> | null;
   kindSortRank: Record<string, number>;
+}
+
+interface StudioLibraryFolder {
+  id: string;
+  title: string;
+  parentId: string | null;
+  icon?: string;
+  badge?: string;
+  description?: string;
+  order: number;
+  defaultExpanded?: boolean;
+}
+
+interface StudioLibraryConfig {
+  schemaVersion: 1;
+  folders: StudioLibraryFolder[];
+  itemFolders: Record<string, string | null>;
 }
 
 interface DisciplineListItem {
@@ -535,7 +566,7 @@ export function createStudioPlugin(options: StudioPluginOptions): Plugin {
     try {
       const rawStatus = runGit(['status', '--porcelain', '-uall']);
       for (const entry of parsePorcelainLines(rawStatus)) {
-        if (entry.filePath.startsWith('src/data/disciplines/')) {
+        if (entry.filePath.startsWith('src/data/disciplines/') || entry.filePath === 'src/data/library.json') {
           changedFiles.push({
             status: entry.status,
             path: entry.filePath,
@@ -963,6 +994,159 @@ export function createStudioPlugin(options: StudioPluginOptions): Plugin {
             throw new HttpError(403, 'Требуется авторизация по QR-коду или токену.');
           }
 
+          const readLibraryConfig = (): StudioLibraryConfig => {
+            const empty: StudioLibraryConfig = {schemaVersion: 1, folders: [], itemFolders: {}};
+            if (!fs.existsSync(options.libraryFilePath)) return empty;
+            try {
+              const raw = JSON.parse(fs.readFileSync(options.libraryFilePath, 'utf8')) as Record<string, unknown>;
+              if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return empty;
+              const rawFolders = Array.isArray(raw.folders) ? (raw.folders as Array<Record<string, unknown>>) : [];
+              const folders: StudioLibraryFolder[] = [];
+              const seen = new Set<string>();
+              for (const f of rawFolders) {
+                if (!f || typeof f !== 'object' || Array.isArray(f)) continue;
+                const id = asCleanString(f.id);
+                const title = asCleanString(f.title);
+                if (!STUDIO_LIBRARY_FOLDER_ID_RE.test(id) || !title || seen.has(id)) continue;
+                seen.add(id);
+                const item: StudioLibraryFolder = {
+                  id,
+                  title,
+                  parentId: asCleanString(f.parentId) || null,
+                  order: typeof f.order === 'number' && Number.isFinite(f.order) ? Math.floor(f.order) : folders.length + 1,
+                };
+                const icon = asCleanString(f.icon);
+                if (icon && STUDIO_LIBRARY_ICONS.has(icon)) item.icon = icon;
+                const badge = asCleanString(f.badge);
+                if (badge) item.badge = badge.slice(0, 32);
+                const description = asCleanString(f.description);
+                if (description) item.description = description.slice(0, 300);
+                if (typeof f.defaultExpanded === 'boolean') item.defaultExpanded = f.defaultExpanded;
+                folders.push(item);
+              }
+              const itemFolders: Record<string, string | null> = {};
+              if (raw.itemFolders && typeof raw.itemFolders === 'object' && !Array.isArray(raw.itemFolders)) {
+                for (const [discId, val] of Object.entries(raw.itemFolders as Record<string, unknown>)) {
+                  if (!STUDIO_DISCIPLINE_ID_RE.test(discId)) continue;
+                  itemFolders[discId] = typeof val === 'string' && seen.has(val.trim()) ? val.trim() : null;
+                }
+              }
+              return {schemaVersion: 1, folders, itemFolders};
+            } catch {
+              return empty;
+            }
+          };
+
+          const validateLibraryConfig = (raw: Record<string, unknown>): StudioLibraryConfig => {
+            if (!Array.isArray(raw.folders)) {
+              throw new HttpError(400, 'Поле folders должно быть массивом.');
+            }
+            const folders: StudioLibraryFolder[] = [];
+            const seenIds = new Set<string>();
+            for (const entry of raw.folders) {
+              if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+                throw new HttpError(400, 'Некорректная запись папки.');
+              }
+              const f = entry as Record<string, unknown>;
+              const id = asCleanString(f.id);
+              const title = asCleanString(f.title);
+              if (!STUDIO_LIBRARY_FOLDER_ID_RE.test(id)) {
+                throw new HttpError(400, `Некорректный ID папки "${id}". Используйте 2-48 символов: a-z, 0-9, дефис.`);
+              }
+              if (seenIds.has(id)) {
+                throw new HttpError(400, `Дубликат ID папки: "${id}".`);
+              }
+              if (!title || title.length > 80) {
+                throw new HttpError(400, `Название папки "${id}" должно содержать от 1 до 80 символов.`);
+              }
+              const parentIdRaw = asCleanString(f.parentId);
+              const icon = asCleanString(f.icon);
+              if (icon && !STUDIO_LIBRARY_ICONS.has(icon)) {
+                throw new HttpError(400, `Неподдерживаемая иконка "${icon}" у папки "${id}".`);
+              }
+              const badge = asCleanString(f.badge);
+              const description = asCleanString(f.description);
+              const order =
+                typeof f.order === 'number' && Number.isFinite(f.order)
+                  ? Math.floor(f.order)
+                  : folders.length + 1;
+              const folderObj: StudioLibraryFolder = {
+                id,
+                title,
+                parentId: parentIdRaw || null,
+                order,
+              };
+              if (icon) folderObj.icon = icon;
+              if (badge) folderObj.badge = badge.slice(0, 32);
+              if (description) folderObj.description = description.slice(0, 300);
+              if (typeof f.defaultExpanded === 'boolean') folderObj.defaultExpanded = f.defaultExpanded;
+              seenIds.add(id);
+              folders.push(folderObj);
+            }
+
+            const byId = new Map(folders.map((folder) => [folder.id, folder]));
+            for (const folder of folders) {
+              if (!folder.parentId) continue;
+              if (!byId.has(folder.parentId)) {
+                throw new HttpError(400, `Родительская папка "${folder.parentId}" не найдена (для "${folder.id}").`);
+              }
+              if (folder.parentId === folder.id) {
+                throw new HttpError(400, `Папка "${folder.id}" не может быть вложена сама в себя.`);
+              }
+              const visited = new Set<string>([folder.id]);
+              let cursor: string | null = folder.parentId;
+              while (cursor) {
+                if (visited.has(cursor)) {
+                  throw new HttpError(400, `Обнаружен цикл вложенности папок с участием "${folder.id}".`);
+                }
+                visited.add(cursor);
+                cursor = byId.get(cursor)?.parentId ?? null;
+              }
+            }
+
+            const itemFolders: Record<string, string | null> = {};
+            if (raw.itemFolders !== undefined) {
+              if (!raw.itemFolders || typeof raw.itemFolders !== 'object' || Array.isArray(raw.itemFolders)) {
+                throw new HttpError(400, 'Поле itemFolders должно быть объектом.');
+              }
+              for (const [discId, val] of Object.entries(raw.itemFolders as Record<string, unknown>)) {
+                if (!STUDIO_DISCIPLINE_ID_RE.test(discId)) {
+                  throw new HttpError(400, `Некорректный ID курса в itemFolders: "${discId}".`);
+                }
+                if (val === null || val === '') {
+                  itemFolders[discId] = null;
+                } else if (typeof val === 'string' && byId.has(val.trim())) {
+                  itemFolders[discId] = val.trim();
+                } else {
+                  throw new HttpError(400, `Папка "${String(val)}" не найдена (для курса "${discId}").`);
+                }
+              }
+            }
+
+            return {schemaVersion: 1, folders, itemFolders};
+          };
+
+          const writeLibraryConfig = (config: StudioLibraryConfig): void => {
+            if (fs.existsSync(options.libraryFilePath)) {
+              createBackup(backupsDir, rootDir, options.libraryFilePath, 'library');
+            }
+            writeFileAtomic(options.libraryFilePath, JSON.stringify(config, null, 2) + '\n');
+          };
+
+          // 2b. GET /__studio_api/library
+          if (method === 'GET' && pathname === '/__studio_api/library') {
+            return sendJson(res, 200, readLibraryConfig());
+          }
+
+          // 2c. PUT /__studio_api/library
+          if (method === 'PUT' && pathname === '/__studio_api/library') {
+            const body = await readJsonBody<Record<string, unknown>>(req, JSON_BODY_LIMIT);
+            const validated = validateLibraryConfig(body);
+            writeLibraryConfig(validated);
+            invalidateDisciplineModules(server, undefined, true);
+            return sendJson(res, 200, {ok: true, library: validated});
+          }
+
           // 3. GET /__studio_api/disciplines
           if (method === 'GET' && pathname === '/__studio_api/disciplines') {
             return sendJson(res, 200, {disciplines: listDisciplines()});
@@ -1026,6 +1210,16 @@ export function createStudioPlugin(options: StudioPluginOptions): Plugin {
 
             writeFileAtomic(path.join(targetDir, 'meta.json'), JSON.stringify(metaPayload, null, 2) + '\n');
             writeFileAtomic(path.join(targetDir, 'tickets.json'), JSON.stringify({questions: [], flashcards: []}, null, 2) + '\n');
+
+            const requestedFolderId = asCleanString(body.folderId);
+            if (requestedFolderId) {
+              const lib = readLibraryConfig();
+              if (lib.folders.some((f) => f.id === requestedFolderId)) {
+                lib.itemFolders[id] = requestedFolderId;
+                writeLibraryConfig(lib);
+              }
+            }
+
             invalidateDisciplineModules(server, id);
             return sendJson(res, 201, {ok: true, id});
           }
@@ -1068,6 +1262,12 @@ export function createStudioPlugin(options: StudioPluginOptions): Plugin {
                 fs.cpSync(discImagesDir, path.join(backupTargetDir, 'images'), {recursive: true});
                 fs.rmSync(discImagesDir, {recursive: true, force: true});
               }
+            }
+
+            const lib = readLibraryConfig();
+            if (disciplineId in lib.itemFolders) {
+              delete lib.itemFolders[disciplineId];
+              writeLibraryConfig(lib);
             }
 
             const relBackupDir = path.relative(rootDir, backupTargetDir).replace(/\\/g, '/');
@@ -1514,9 +1714,13 @@ export function createStudioPlugin(options: StudioPluginOptions): Plugin {
               rel.startsWith('-') ||
               rel.includes('\0') ||
               rel.split('/').includes('..') ||
-              !(rel.startsWith('src/data/disciplines/') || rel.startsWith('public/images/'))
+              !(
+                rel === 'src/data/library.json' ||
+                rel.startsWith('src/data/disciplines/') ||
+                rel.startsWith('public/images/')
+              )
             ) {
-              throw new HttpError(400, 'Восстановление разрешено только для файлов внутри src/data/disciplines/ и public/images/.');
+              throw new HttpError(400, 'Восстановление разрешено только для src/data/library.json, src/data/disciplines/ и public/images/.');
             }
             const absPath = resolveSafeChild(rootDir, rel);
             if (fs.existsSync(absPath) && fs.statSync(absPath).isFile()) {
@@ -1527,7 +1731,7 @@ export function createStudioPlugin(options: StudioPluginOptions): Plugin {
             } catch (err) {
               throw new HttpError(400, `Не удалось восстановить файл из Git: ${getGitErrorMessage(err)}`);
             }
-            if (rel.startsWith('src/data/disciplines/')) {
+            if (rel === 'src/data/library.json' || rel.startsWith('src/data/disciplines/')) {
               invalidateDisciplineModules(server, undefined, true);
             }
             return sendJson(res, 200, {ok: true, status: getGitStatus()});
@@ -1545,7 +1749,7 @@ export function createStudioPlugin(options: StudioPluginOptions): Plugin {
               throw new HttpError(400, 'Комментарий к коммиту должен содержать от 1 до 120 символов.');
             }
 
-            const stageTargets = ['src/data/disciplines', 'public/images'].filter((p) =>
+            const stageTargets = ['src/data/disciplines', 'src/data/library.json', 'public/images'].filter((p) =>
               fs.existsSync(path.join(rootDir, p)),
             );
             if (stageTargets.length > 0) {

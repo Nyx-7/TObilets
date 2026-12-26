@@ -13,9 +13,9 @@ interface NavigationProps {
 /**
  * Persistent mobile-only fixed bottom monochrome glass dock (lg:hidden).
  * Uses 4 permanent flex slots that smoothly morph between:
- * - /disciplines: Главная | Дисциплины (2)
- * - discipline without theory (e.g. ОП.9): Главная | Дисциплины | Билеты (3)
- * - discipline with theory (e.g. МДК 01.01): Главная | Дисциплины | Теория | Билеты (4)
+ * - /library: Главная | Библиотека (2)
+ * - discipline without theory (e.g. ОП.9): Главная | Библиотека | Билеты (3)
+ * - discipline with theory (e.g. МДК 01.01): Главная | Библиотека | Теория | Билеты (4)
  */
 export const Navigation: React.FC<NavigationProps> = ({
   activeTab,
@@ -34,7 +34,7 @@ export const Navigation: React.FC<NavigationProps> = ({
     visible: boolean;
   }> = [
     { id: 'home', label: 'Главная', icon: Home, visible: true },
-    { id: 'disciplines', label: 'Дисциплины', icon: BookshelfIcon, visible: true },
+    { id: 'disciplines', label: 'Библиотека', icon: BookshelfIcon, visible: true },
     {
       id: 'topics',
       label: 'Теория',

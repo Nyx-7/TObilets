@@ -250,8 +250,8 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
   }
 
   const selectedScopeLabel = disciplineScope
-    ? activeDisciplines.find((d) => d.id === disciplineScope)?.code ?? 'Дисциплина'
-    : 'Все дисциплины';
+    ? activeDisciplines.find((d) => d.id === disciplineScope)?.code ?? 'Курс'
+    : 'Вся Библиотека';
 
   const handleClear = () => {
     setQuery('');
@@ -266,7 +266,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
       className="animate-backdrop-in fixed inset-0 z-50 flex items-start justify-center bg-black/42 px-3 pt-[10vh] pb-6 backdrop-blur-[10px] sm:px-6 sm:pt-[12vh]"
       role="dialog"
       aria-modal="true"
-      aria-label="Поиск по дисциплинам, лекциям, практикам и билетам"
+      aria-label="Поиск по Библиотеке, лекциям, практикам и билетам"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           sheet.handleAnimatedClose();
@@ -292,7 +292,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
               type="text"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Поиск по дисциплинам, лекциям, практикам и билетам..."
+              placeholder="Поиск по Библиотеке, лекциям, практикам и билетам..."
               aria-label="Поисковый запрос"
               className="min-w-0 flex-1 bg-transparent text-sm text-[#FAFAFA] placeholder-[#71717A] focus:outline-none sm:text-base"
             />
@@ -353,7 +353,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
             {scopeMenuOpen && (
               <div
                 role="listbox"
-                aria-label="Область поиска по дисциплине"
+                aria-label="Область поиска по Библиотеке"
                 className="animate-surface-in space-scroll absolute top-[calc(100%+6px)] left-0 z-30 max-h-[50vh] min-w-[210px] overflow-y-auto rounded-xl border border-white/[0.15] bg-[#0B0B10]/94 p-1 shadow-2xl backdrop-blur-2xl backdrop-saturate-150"
               >
                 <button
@@ -370,7 +370,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
                       : 'text-[#D4D4D8] hover:bg-white/[0.05]'
                   }`}
                 >
-                  <span>Все дисциплины</span>
+                  <span>Вся Библиотека</span>
                 </button>
                 {activeDisciplines.map((disc) => {
                   const selected = disciplineScope === disc.id;
@@ -543,7 +543,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
           ) : loadingEntries && entries.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2.5 py-12 text-center">
               <div className="h-6 w-6 animate-spin rounded-full border-2 border-white/15 border-t-[#FAFAFA]" />
-              <p className="text-xs text-[#A1A1AA]">Загрузка индекса дисциплин...</p>
+              <p className="text-xs text-[#A1A1AA]">Загрузка индекса Библиотеки...</p>
             </div>
           ) : results.length === 0 ? (
             <div className="py-12 text-center">

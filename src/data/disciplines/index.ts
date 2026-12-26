@@ -1,4 +1,10 @@
-import type { DisciplineMeta, DisciplineSection, ExamData } from '../../types/exam';
+import type {
+  DisciplineMeta,
+  DisciplineSection,
+  ExamData,
+  LibraryConfig,
+  LibraryFolder,
+} from '../../types/exam';
 
 export const DEFAULT_DISCIPLINE_ID = 'mdk-01-01';
 
@@ -19,6 +25,27 @@ function getFallbackLoader(id: string): DisciplineLoader | undefined {
   return JSON_LOADERS[`./${id}.json`];
 }
 
+const NODE_FALLBACK_LIBRARY: LibraryConfig = {
+  schemaVersion: 1,
+  folders: [
+    {
+      id: 'ucheba-electro',
+      title: 'Специальность · Электроэнергетика',
+      parentId: null,
+      icon: 'graduation',
+      badge: 'Учёба',
+      description:
+        'Основные дисциплины, конспекты лекций, практики и экзаменационные билеты по специальности.',
+      order: 1,
+      defaultExpanded: true,
+    },
+  ],
+  itemFolders: {
+    'mdk-01-01': 'ucheba-electro',
+    'op-09-ohrana-truda': 'ucheba-electro',
+  },
+};
+
 const NODE_FALLBACK_DISCIPLINES: DisciplineMeta[] = [
   {
     id: 'mdk-01-01',
@@ -31,6 +58,7 @@ const NODE_FALLBACK_DISCIPLINES: DisciplineMeta[] = [
     teacher: 'Абрамова Л.А.',
     semester: 'Курс 2026',
     order: 1,
+    folderId: 'ucheba-electro',
     defaultTab: 'topics',
     status: 'active',
     stats: {
@@ -50,6 +78,7 @@ const NODE_FALLBACK_DISCIPLINES: DisciplineMeta[] = [
       'Экзаменационные билеты (№1-40) и 9 дополнительных вопросов по охране труда, электробезопасности, пожарной безопасности и первой помощи.',
     teacher: 'Т.А. Атяшева',
     order: 2,
+    folderId: 'ucheba-electro',
     defaultTab: 'questions',
     status: 'active',
     stats: {
@@ -71,20 +100,44 @@ function attachLoader(item: DisciplineMeta): DisciplineMeta {
   return fallbackLoader ? { ...item, loader: fallbackLoader } : item;
 }
 
-async function resolveDisciplinesManifest(): Promise<DisciplineMeta[]> {
+async function resolveLibraryAndDisciplines(): Promise<{
+  disciplines: DisciplineMeta[];
+  library: LibraryConfig;
+}> {
   try {
     const mod = await import('virtual:disciplines-manifest');
     if (Array.isArray(mod.DISCIPLINES_MANIFEST) && mod.DISCIPLINES_MANIFEST.length > 0) {
-      return mod.DISCIPLINES_MANIFEST.map(attachLoader);
+      const library: LibraryConfig =
+        mod.LIBRARY_CONFIG &&
+        typeof mod.LIBRARY_CONFIG === 'object' &&
+        Array.isArray(mod.LIBRARY_CONFIG.folders)
+          ? mod.LIBRARY_CONFIG
+          : NODE_FALLBACK_LIBRARY;
+      return {
+        disciplines: mod.DISCIPLINES_MANIFEST.map(attachLoader),
+        library,
+      };
     }
   } catch {
     // Fallback when running outside Vite or if virtual module URL is blocked/stale
   }
 
-  return NODE_FALLBACK_DISCIPLINES.map(attachLoader);
+  return {
+    disciplines: NODE_FALLBACK_DISCIPLINES.map(attachLoader),
+    library: NODE_FALLBACK_LIBRARY,
+  };
 }
 
-export const DISCIPLINES: DisciplineMeta[] = await resolveDisciplinesManifest();
+const RESOLVED_MANIFEST = await resolveLibraryAndDisciplines();
+
+export const DISCIPLINES: DisciplineMeta[] = RESOLVED_MANIFEST.disciplines;
+export const LIBRARY_CONFIG: LibraryConfig = RESOLVED_MANIFEST.library;
+export const LIBRARY_FOLDERS: LibraryFolder[] = LIBRARY_CONFIG.folders;
+
+export function getLibraryFolderById(id: string | null | undefined): LibraryFolder | undefined {
+  if (!id) return undefined;
+  return LIBRARY_FOLDERS.find((folder) => folder.id === id);
+}
 
 export function getDisciplineById(id: string | null | undefined): DisciplineMeta | undefined {
   if (!id) return undefined;

@@ -119,7 +119,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               className="group inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-lg bg-[#FAFAFA] px-3 py-2.5 text-[13px] font-medium text-[#09090B] transition-colors hover:bg-[#E4E4E7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 active:scale-[0.98] sm:w-auto sm:px-5 sm:text-sm"
             >
               <BookshelfIcon className="h-4 w-4 shrink-0" aria-hidden={true} />
-              <span className="truncate">Дисциплины</span>
+              <span className="truncate">Библиотека</span>
             </button>
 
             {lastStudyRoute ? (

@@ -195,13 +195,41 @@ test('router parses and builds History API routes safely', () => {
     disciplineId: null,
     section: null,
     itemId: null,
+    folderId: null,
   });
+  assert.deepEqual(parseRoute('/library'), {
+    page: 'disciplines',
+    disciplineId: null,
+    section: null,
+    itemId: null,
+    folderId: null,
+  });
+  assert.deepEqual(parseRoute('/disciplines'), {
+    page: 'disciplines',
+    disciplineId: null,
+    section: null,
+    itemId: null,
+    folderId: null,
+  });
+  const folderRoute = parseRoute('/library/f/ucheba-electro');
+  assert.deepEqual(folderRoute, {
+    page: 'disciplines',
+    disciplineId: null,
+    section: null,
+    itemId: null,
+    folderId: 'ucheba-electro',
+  });
+  assert.equal(buildRoutePath(folderRoute), '/library/f/ucheba-electro');
+  assert.equal(buildRoutePath({ page: 'disciplines', disciplineId: null, section: null, itemId: null, folderId: null }), '/library');
+  assert.equal(parseRoute('/library/f/missing-folder').folderId, null);
+
   const ticketRoute = parseRoute('/d/mdk-01-01/tickets/q14');
   assert.deepEqual(ticketRoute, {
     page: 'discipline',
     disciplineId: 'mdk-01-01',
     section: 'tickets',
     itemId: 'q14',
+    folderId: 'ucheba-electro',
   });
   assert.equal(buildRoutePath(ticketRoute), '/d/mdk-01-01/tickets/q14');
   assert.equal(isStudyRoute('/d/mdk-01-01/tickets/q14'), true);
@@ -242,6 +270,7 @@ test('router and progress codec support op-09-ohrana-truda (49 questions, 0 flas
     disciplineId: 'op-09-ohrana-truda',
     section: 'tickets',
     itemId: 'q49',
+    folderId: 'ucheba-electro',
   });
   assert.equal(buildRoutePath(opRoute), '/d/op-09-ohrana-truda/tickets/q49');
 

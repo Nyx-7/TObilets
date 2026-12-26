@@ -2,12 +2,14 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   DEFAULT_DISCIPLINE_ID,
   DISCIPLINES,
+  LIBRARY_FOLDERS,
   getDisciplineById,
   getDisciplineDefaultSection,
 } from './data/disciplines';
 import { FLASHCARDS } from './data/flashcards';
 import type { ActiveTab, AppRoute, DisciplineSection, ExamData } from './types/exam';
 import { countQuestionStatuses, getCheatSheetTopic } from './utils/examHelpers';
+import { getFolderPath } from './utils/libraryTree';
 import { buildRoutePath, parseRoute } from './utils/router';
 import {
   applyAppUpdate,
@@ -67,7 +69,9 @@ interface NavigateOptions {
 
 function getRouteDepth(r: AppRoute): number {
   if (r.page === 'home') return 0;
-  if (r.page === 'disciplines') return 1;
+  if (r.page === 'disciplines') {
+    return 1 + (r.folderId ? getFolderPath(LIBRARY_FOLDERS, r.folderId).length : 0);
+  }
   if (r.page === 'discipline') return r.itemId ? 3 : 2;
   return 0;
 }
@@ -77,7 +81,7 @@ if (typeof window !== 'undefined' && 'scrollRestoration' in window.history) {
 }
 
 const StudioApp = import.meta.env.DEV
-  ? React.lazy(() => import('./studio/StudioApp'))
+  ? React.lazy(() => import('virtual:studio-app') as Promise<{ default: React.ComponentType }>)
   : null;
 
 function StudioHost() {
@@ -1017,8 +1021,17 @@ function MainApp() {
   const handleOpenCatalog = useCallback(() => {
     setHighlightQuery('');
     setDisciplinesMenuOpen(false);
-    navigate({ page: 'disciplines', disciplineId: null, section: null, itemId: null });
+    navigate({ page: 'disciplines', disciplineId: null, section: null, itemId: null, folderId: null });
   }, [navigate]);
+
+  const handleOpenLibraryFolder = useCallback(
+    (folderId: string | null) => {
+      setHighlightQuery('');
+      setDisciplinesMenuOpen(false);
+      navigate({ page: 'disciplines', disciplineId: null, section: null, itemId: null, folderId });
+    },
+    [navigate],
+  );
 
   const handleOpenDiscipline = useCallback(
     (disciplineId: string, section: DisciplineSection) => {
@@ -1374,10 +1387,13 @@ function MainApp() {
         {activeTab === 'disciplines' && (
           <DisciplinesView
             disciplines={DISCIPLINES}
+            folders={LIBRARY_FOLDERS}
+            activeFolderId={route.folderId ?? null}
             syncId={syncId}
             syncState={syncState}
             bgAnimationEnabled={bgAnimationEnabled}
             onGoHome={handleGoHome}
+            onOpenFolder={handleOpenLibraryFolder}
             onOpenDiscipline={handleOpenDiscipline}
             onOpenSync={openSync}
             onOpenAbout={openAbout}

@@ -94,6 +94,35 @@ export interface DisciplineStats {
   questions?: number;
 }
 
+export type LibraryFolderIcon =
+  | 'folder'
+  | 'graduation'
+  | 'zap'
+  | 'atom'
+  | 'music'
+  | 'book'
+  | 'wrench'
+  | 'shield'
+  | 'code'
+  | 'sparkles';
+
+export interface LibraryFolder {
+  id: string;
+  title: string;
+  parentId: string | null;
+  icon?: LibraryFolderIcon;
+  badge?: string;
+  description?: string;
+  order: number;
+  defaultExpanded?: boolean;
+}
+
+export interface LibraryConfig {
+  schemaVersion: 1;
+  folders: LibraryFolder[];
+  itemFolders: Record<string, string | null>;
+}
+
 export interface DisciplineMeta {
   id: string;
   code: string;
@@ -104,6 +133,7 @@ export interface DisciplineMeta {
   teacher?: string;
   semester?: string;
   order?: number;
+  folderId?: string | null;
   defaultTab?: 'topics' | 'questions';
   status: 'active' | 'coming_soon';
   stats: DisciplineStats;
@@ -158,6 +188,7 @@ export interface AppRoute {
   disciplineId: string | null;
   section: DisciplineSection | null;
   itemId: string | null;
+  folderId?: string | null;
 }
 
 export interface LegacySyncedProgressPayload {

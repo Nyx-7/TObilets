@@ -8,8 +8,10 @@ import {
   CheckCircle2,
   ChevronDown,
   CircleHelp,
+  CopyPlus,
   Eye,
   EyeOff,
+  FolderTree,
   GitBranch,
   KeyRound,
   Loader2,
@@ -20,6 +22,7 @@ import {
   Redo2,
   Save,
   Search,
+  ShieldCheck,
   SlidersHorizontal,
   Smartphone,
   Sparkles,
@@ -27,12 +30,23 @@ import {
   Trash2,
   Undo2,
 } from 'lucide-react';
-import type { ContentBlock, ExamQuestion, ExamTopic, FontSizeOption, TopicKind } from '../types/exam';
+import type {
+  ContentBlock,
+  ExamQuestion,
+  ExamTopic,
+  FontSizeOption,
+  LibraryConfig,
+  TopicKind,
+} from '../types/exam';
+import { getFlattenedFolderOptions } from '../utils/libraryTree';
 import { useTheme } from '../hooks/useTheme';
 import { ContentRenderer } from '../components/ContentRenderer';
 import { ArchiveModal } from './ArchiveModal';
 import { BlockEditor } from './BlockEditor';
+import { analyzeDisciplineHealth, type ContentHealthIssue } from './contentHealth';
+import { ContentHealthModal } from './ContentHealthModal';
 import { GitSyncModal } from './GitSyncModal';
+import { LibraryTreePanel } from './LibraryTreePanel';
 import { PhoneConnectModal } from './PhoneConnectModal';
 import { QuickImportModal } from './QuickImportModal';
 import { StudioQuickJump } from './StudioQuickJump';
@@ -205,11 +219,16 @@ interface MetaFormState {
   teacher: string;
   semester: string;
   defaultTab: 'topics' | 'questions';
+  folderId: string | null;
   categoriesText: string;
   sectionsText: string;
 }
 
-function buildMetaForm(disc: StudioDisciplineFull['data'], summary?: StudioDisciplineSummary): MetaFormState {
+function buildMetaForm(
+  disc: StudioDisciplineFull['data'],
+  summary?: StudioDisciplineSummary,
+  folderId: string | null = null,
+): MetaFormState {
   const d = disc.discipline;
   return {
     code: d?.code ?? summary?.code ?? '',
@@ -220,6 +239,7 @@ function buildMetaForm(disc: StudioDisciplineFull['data'], summary?: StudioDisci
     teacher: d?.teacher ?? disc.meta?.teacher ?? summary?.teacher ?? '',
     semester: d?.semester ?? summary?.semester ?? '',
     defaultTab: d?.defaultTab ?? summary?.defaultTab ?? 'topics',
+    folderId,
     categoriesText: (disc.categories ?? []).join('\n'),
     sectionsText: (disc.sections ?? []).join('\n'),
   };
@@ -237,6 +257,18 @@ export default function StudioApp() {
     typeof window !== 'undefined' ? readSavedNav() : null,
   );
   const [disciplines, setDisciplines] = useState<StudioDisciplineSummary[]>([]);
+  const [libraryConfig, setLibraryConfig] = useState<LibraryConfig>({
+    schemaVersion: 1,
+    folders: [],
+    itemFolders: {},
+  });
+  const libraryConfigRef = useRef<LibraryConfig>(libraryConfig);
+  libraryConfigRef.current = libraryConfig;
+  const [savingLibrary, setSavingLibrary] = useState(false);
+  const [libraryModalOpen, setLibraryModalOpen] = useState(false);
+  const [healthModalOpen, setHealthModalOpen] = useState(false);
+  const [pendingCreateFolderId, setPendingCreateFolderId] = useState<string | null>(null);
+  const [createFormOpenSignal, setCreateFormOpenSignal] = useState(0);
   const [activeDisciplineId, setActiveDisciplineId] = useState<string | null>(
     () => initialNavRef.current?.activeDisciplineId ?? null,
   );
@@ -307,8 +339,13 @@ export default function StudioApp() {
   }, []);
 
   const loadDisciplinesList = useCallback(async (keepId?: string | null) => {
-    const list = await studioApi.listDisciplines();
+    const [list, lib] = await Promise.all([
+      studioApi.listDisciplines(),
+      studioApi.getLibrary().catch(() => libraryConfigRef.current),
+    ]);
     setDisciplines(list);
+    setLibraryConfig(lib);
+    libraryConfigRef.current = lib;
     setActiveDisciplineId((prev) => {
       const target = keepId ?? prev;
       if (target && list.some((d) => d.id === target)) return target;
@@ -326,7 +363,8 @@ export default function StudioApp() {
         setQuestionsDraft(deepClone(full.data.questions ?? []));
         setQuestionsDirty(false);
         const summary = disciplines.find((d) => d.id === id);
-        setMetaForm(buildMetaForm(full.data, summary));
+        const assignedFolder = libraryConfigRef.current.itemFolders[id] ?? null;
+        setMetaForm(buildMetaForm(full.data, summary, assignedFolder));
         setMetaDirty(false);
 
         const wantedTopic = preserveSelection?.topicId;
@@ -640,6 +678,21 @@ export default function StudioApp() {
             .map((s) => s.trim())
             .filter(Boolean),
         });
+        const prevFolderId = libraryConfigRef.current.itemFolders[activeDisciplineId] ?? null;
+        const nextFolderId = metaForm.folderId ?? null;
+        if (prevFolderId !== nextFolderId) {
+          const nextLib: LibraryConfig = {
+            schemaVersion: 1,
+            folders: libraryConfigRef.current.folders,
+            itemFolders: {
+              ...libraryConfigRef.current.itemFolders,
+              [activeDisciplineId]: nextFolderId,
+            },
+          };
+          const saved = await studioApi.saveLibrary(nextLib);
+          setLibraryConfig(saved.library);
+          libraryConfigRef.current = saved.library;
+        }
         setMetaDirty(false);
         await loadDisciplinesList(activeDisciplineId);
         await openDiscipline(activeDisciplineId, {
@@ -884,16 +937,122 @@ export default function StudioApp() {
     }
   };
 
+  const handleSaveLibrary = useCallback(
+    async (next: LibraryConfig, successMessage?: string) => {
+      setSavingLibrary(true);
+      try {
+        const res = await studioApi.saveLibrary(next);
+        setLibraryConfig(res.library);
+        libraryConfigRef.current = res.library;
+        if (activeDisciplineId) {
+          setMetaForm((prev) =>
+            prev ? { ...prev, folderId: res.library.itemFolders[activeDisciplineId] ?? null } : prev,
+          );
+        }
+        dispatchSpaceImpulse();
+        if (successMessage) showToast('ok', successMessage);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Не удалось сохранить дерево Библиотеки.';
+        showToast('error', message);
+        throw err;
+      } finally {
+        setSavingLibrary(false);
+      }
+    },
+    [activeDisciplineId, showToast],
+  );
+
+  const handleDuplicateTopic = useCallback(
+    (source?: ExamTopic | null) => {
+      if (!disciplineFull || !activeDisciplineId) return;
+      const baseTopic = source ?? topicDraft;
+      if (!baseTopic) return;
+      const existingIds = new Set(disciplineFull.data.topics.map((t) => t.id));
+      let candidateId = `${baseTopic.id}-copy`;
+      let suffix = 2;
+      while (existingIds.has(candidateId)) {
+        candidateId = `${baseTopic.id}-copy-${suffix}`;
+        suffix += 1;
+      }
+      const cloned: ExamTopic = {
+        ...deepClone(baseTopic),
+        id: candidateId,
+        order: disciplineFull.data.topics.length + 1,
+        title: `${baseTopic.title} (копия)`,
+      };
+      setSelectedTopicId(candidateId);
+      setTopicDraft(cloned);
+      setTopicUndo([]);
+      setTopicRedo([]);
+      setTopicDirty(true);
+      setRestoredDraftBanner(false);
+      writeDraft(activeDisciplineId, candidateId, cloned);
+      setMobilePane('editor');
+      showToast('ok', 'Создана копия материала. Нажмите «Добавить материал», чтобы сохранить.');
+    },
+    [disciplineFull, activeDisciplineId, topicDraft, showToast],
+  );
+
+  const liveHealthData = useMemo(() => {
+    if (!disciplineFull?.data) return null;
+    const mergedTopics = topicDraft
+      ? disciplineFull.data.topics.some((t) => t.id === topicDraft.id)
+        ? disciplineFull.data.topics.map((t) => (t.id === topicDraft.id ? topicDraft : t))
+        : [...disciplineFull.data.topics, topicDraft]
+      : disciplineFull.data.topics;
+    return {
+      ...disciplineFull.data,
+      topics: mergedTopics,
+      questions: questionsDraft,
+    };
+  }, [disciplineFull, topicDraft, questionsDraft]);
+
+  const healthReport = useMemo(() => analyzeDisciplineHealth(liveHealthData), [liveHealthData]);
+
+  const handleJumpToHealthIssue = useCallback(
+    (issue: ContentHealthIssue) => {
+      if (issue.targetType === 'ticket') {
+        setActiveTab('tickets');
+        setSelectedQuestionId(issue.targetId);
+        setMobilePane('editor');
+        return;
+      }
+      const found = disciplineFull?.data.topics.find((t) => t.id === issue.targetId);
+      if (found) {
+        const k = found.kind ?? 'theme';
+        if (k === 'lecture') setActiveTab('lectures');
+        else if (k === 'practice' || k === 'lab') setActiveTab('practicum');
+        else setActiveTab('themes');
+      }
+      handleSelectTopic(issue.targetId);
+    },
+    [disciplineFull, handleSelectTopic],
+  );
+
+  const metaFolderOptions = useMemo(() => {
+    const flattened = getFlattenedFolderOptions(libraryConfig.folders);
+    return [
+      { value: '__root__', label: 'Корень Библиотеки', hint: 'без папки' },
+      ...flattened.map((opt) => ({
+        value: opt.folder.id,
+        label: `${'\u00A0'.repeat(opt.depth * 2)}${opt.depth > 0 ? '└ ' : ''}${opt.folder.title}`,
+        badge: opt.folder.badge,
+      })),
+    ];
+  }, [libraryConfig.folders]);
+
   const handleCreateDiscipline = async (payload: {
     id: string;
     code: string;
     title: string;
     direction: string;
     description: string;
+    folderId?: string | null;
   }) => {
     await studioApi.createDiscipline(payload);
     await loadDisciplinesList(payload.id);
     setActiveDisciplineId(payload.id);
+    setPendingCreateFolderId(null);
     showToast('ok', `Дисциплина ${payload.code} создана.`);
   };
 
@@ -1214,6 +1373,46 @@ export default function StudioApp() {
 
           <button
             type="button"
+            onClick={() => setLibraryModalOpen(true)}
+            title="Управление деревом Библиотеки"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/[0.10] bg-white/[0.03] px-3 text-xs font-medium text-[#E4E4E7] transition-all duration-150 hover:bg-white/[0.09] active:scale-[0.97]"
+          >
+            <FolderTree className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden lg:inline">Библиотека</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setHealthModalOpen(true)}
+            title="Проверка здоровья базы"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/[0.10] bg-white/[0.03] px-3 text-xs font-medium text-[#E4E4E7] transition-all duration-150 hover:bg-white/[0.09] active:scale-[0.97]"
+          >
+            <ShieldCheck
+              className={`h-3.5 w-3.5 ${
+                healthReport.errorCount > 0
+                  ? 'text-[#F87171]'
+                  : healthReport.warnCount > 0
+                    ? 'text-[#EAB308]'
+                    : 'text-[#34D399]'
+              }`}
+              aria-hidden="true"
+            />
+            <span className="hidden xl:inline">Проверка</span>
+            {healthReport.issues.length > 0 && (
+              <span
+                className={`rounded px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums ${
+                  healthReport.errorCount > 0
+                    ? 'bg-[#F87171]/20 text-[#FCA5A5]'
+                    : 'bg-[#EAB308]/20 text-[#FEF08A]'
+                }`}
+              >
+                {healthReport.issues.length}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={() => setImportOpen(true)}
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/[0.10] bg-white/[0.03] px-3 text-xs font-medium text-[#E4E4E7] transition-all duration-150 hover:bg-white/[0.09] active:scale-[0.97]"
           >
@@ -1358,6 +1557,10 @@ export default function StudioApp() {
         >
           <StudioSidebar
             disciplines={disciplines}
+            library={libraryConfig}
+            savingLibrary={savingLibrary}
+            onSaveLibrary={handleSaveLibrary}
+            onOpenLibraryModal={() => setLibraryModalOpen(true)}
             activeDisciplineId={activeDisciplineId}
             onSelectDiscipline={(id) => {
               if (id !== activeDisciplineId) {
@@ -1366,6 +1569,8 @@ export default function StudioApp() {
               setActiveDisciplineId(id);
             }}
             onCreateDiscipline={handleCreateDiscipline}
+            pendingCreateFolderId={pendingCreateFolderId}
+            createFormOpenSignal={createFormOpenSignal}
             onRequestDeleteDiscipline={openDeleteDisciplineModal}
             activeTab={activeTab}
             onTabChange={(tab) => {
@@ -1379,6 +1584,7 @@ export default function StudioApp() {
             selectedTopicId={selectedTopicId}
             selectedQuestionId={selectedQuestionId}
             onSelectTopic={handleSelectTopic}
+            onDuplicateTopic={(t) => handleDuplicateTopic(t)}
             onSelectQuestion={(qId) => {
               setSelectedQuestionId(qId);
               setMobilePane('editor');
@@ -1520,6 +1726,20 @@ export default function StudioApp() {
                         setMetaDirty(true);
                       }}
                       className="min-h-[40px] w-full rounded-xl border border-white/[0.12] bg-[#07070B]/55 px-3 text-xs text-[#FAFAFA] outline-none transition-all focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
+                    />
+                  </div>
+                  <div className="space-y-1 sm:col-span-2">
+                    <label className="font-mono text-[10px] tracking-wider text-[#71717A] uppercase">
+                      Папка в Библиотеке
+                    </label>
+                    <StudioSelect
+                      ariaLabel="Папка в Библиотеке"
+                      value={metaForm.folderId ?? '__root__'}
+                      onChange={(val) => {
+                        setMetaForm({ ...metaForm, folderId: val === '__root__' ? null : val });
+                        setMetaDirty(true);
+                      }}
+                      options={metaFolderOptions}
                     />
                   </div>
                   <div className="space-y-1">
@@ -1834,6 +2054,15 @@ export default function StudioApp() {
                           }`}
                           aria-hidden="true"
                         />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDuplicateTopic(topicDraft)}
+                        className="inline-flex min-h-[28px] items-center gap-1 rounded-lg border border-white/[0.10] bg-white/[0.03] px-2.5 text-[11px] font-medium text-[#A1A1AA] transition-all hover:border-white/[0.22] hover:bg-white/[0.08] hover:text-[#FAFAFA] active:scale-[0.97]"
+                      >
+                        <CopyPlus className="h-3 w-3" aria-hidden="true" />
+                        <span>Дублировать</span>
                       </button>
                     </div>
 
@@ -2504,6 +2733,40 @@ export default function StudioApp() {
           </div>
         </div>
       )}
+
+      {libraryModalOpen && (
+        <LibraryTreePanel
+          mode="modal"
+          library={libraryConfig}
+          disciplines={disciplines}
+          activeDisciplineId={activeDisciplineId}
+          saving={savingLibrary}
+          onSaveLibrary={handleSaveLibrary}
+          onSelectDiscipline={(id) => {
+            if (id !== activeDisciplineId) dispatchSpaceImpulse();
+            setActiveDisciplineId(id);
+          }}
+          onCreateCourseInFolder={(folderId) => {
+            setLibraryModalOpen(false);
+            setPendingCreateFolderId(folderId);
+            setCreateFormOpenSignal((n) => n + 1);
+            setMobilePane('list');
+          }}
+          onCloseModal={() => setLibraryModalOpen(false)}
+        />
+      )}
+
+      <ContentHealthModal
+        isOpen={healthModalOpen}
+        disciplineLabel={
+          activeDisciplineSummary
+            ? `${activeDisciplineSummary.code} · ${activeDisciplineSummary.title}`
+            : 'Курс не выбран'
+        }
+        report={healthReport}
+        onClose={() => setHealthModalOpen(false)}
+        onJumpToIssue={handleJumpToHealthIssue}
+      />
     </div>
   );
 }

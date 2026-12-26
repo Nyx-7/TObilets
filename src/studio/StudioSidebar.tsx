@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   Archive,
   BookOpen,
+  CopyPlus,
   FileText,
   FlaskConical,
   FolderPlus,
@@ -12,8 +13,10 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { ExamQuestion, ExamTopic } from '../types/exam';
+import type { ExamQuestion, ExamTopic, LibraryConfig } from '../types/exam';
+import { getFlattenedFolderOptions } from '../utils/libraryTree';
 import { transliterateTitleToId } from '../utils/mathFormulaHelper';
+import { LibraryTreePanel } from './LibraryTreePanel';
 import type { StudioArchivedItem, StudioDisciplineSummary } from './studioApi';
 import { StudioSelect } from './StudioSelect';
 
@@ -21,6 +24,10 @@ export type StudioSectionTab = 'themes' | 'lectures' | 'practicum' | 'tickets' |
 
 interface StudioSidebarProps {
   disciplines: StudioDisciplineSummary[];
+  library: LibraryConfig;
+  savingLibrary?: boolean;
+  onSaveLibrary: (next: LibraryConfig, successMessage?: string) => Promise<void>;
+  onOpenLibraryModal: () => void;
   activeDisciplineId: string | null;
   onSelectDiscipline: (id: string) => void;
   onCreateDiscipline: (payload: {
@@ -29,7 +36,10 @@ interface StudioSidebarProps {
     title: string;
     direction: string;
     description: string;
+    folderId?: string | null;
   }) => Promise<void>;
+  pendingCreateFolderId?: string | null;
+  createFormOpenSignal?: number;
   onRequestDeleteDiscipline: () => void;
   activeTab: StudioSectionTab;
   onTabChange: (tab: StudioSectionTab) => void;
@@ -40,6 +50,7 @@ interface StudioSidebarProps {
   selectedTopicId: string | null;
   selectedQuestionId: string | null;
   onSelectTopic: (topicId: string) => void;
+  onDuplicateTopic?: (topic: ExamTopic) => void;
   onSelectQuestion: (questionId: string) => void;
   onAddTopic: () => void;
   onAddQuestion: () => void;
@@ -69,9 +80,15 @@ function topicMatchesTab(topic: ExamTopic, tab: StudioSectionTab): boolean {
 
 export const StudioSidebar: React.FC<StudioSidebarProps> = ({
   disciplines,
+  library,
+  savingLibrary = false,
+  onSaveLibrary,
+  onOpenLibraryModal,
   activeDisciplineId,
   onSelectDiscipline,
   onCreateDiscipline,
+  pendingCreateFolderId = null,
+  createFormOpenSignal = 0,
   onRequestDeleteDiscipline,
   activeTab,
   onTabChange,
@@ -82,6 +99,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
   selectedTopicId,
   selectedQuestionId,
   onSelectTopic,
+  onDuplicateTopic,
   onSelectQuestion,
   onAddTopic,
   onAddQuestion,
@@ -89,14 +107,35 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
 }) => {
   const [search, setSearch] = useState('');
   const [creatingDisc, setCreatingDisc] = useState(false);
+  const [showTree, setShowTree] = useState(false);
   const [newId, setNewId] = useState('');
   const [idManuallyEdited, setIdManuallyEdited] = useState(false);
   const [newCode, setNewCode] = useState('');
   const [newTitle, setNewTitle] = useState('');
   const [newDirection, setNewDirection] = useState('');
   const [newDesc, setNewDesc] = useState('');
+  const [newFolderId, setNewFolderId] = useState<string | null>(null);
   const [createErr, setCreateErr] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  React.useEffect(() => {
+    if (createFormOpenSignal > 0) {
+      setNewFolderId(pendingCreateFolderId ?? null);
+      setCreatingDisc(true);
+    }
+  }, [createFormOpenSignal, pendingCreateFolderId]);
+
+  const folderOptions = useMemo(() => {
+    const flattened = getFlattenedFolderOptions(library.folders);
+    return [
+      { value: '__root__', label: 'Корень Библиотеки', hint: 'без папки' },
+      ...flattened.map((opt) => ({
+        value: opt.folder.id,
+        label: `${'\u00A0'.repeat(opt.depth * 2)}${opt.depth > 0 ? '└ ' : ''}${opt.folder.title}`,
+        badge: opt.folder.badge,
+      })),
+    ];
+  }, [library.folders]);
 
   const query = search.trim().toLowerCase().replace(/ё/g, 'е');
 
@@ -148,6 +187,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
         title: newTitle.trim(),
         direction: newDirection.trim() || 'Общие',
         description: newDesc.trim(),
+        folderId: newFolderId,
       });
       setNewId('');
       setIdManuallyEdited(false);
@@ -155,6 +195,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
       setNewTitle('');
       setNewDirection('');
       setNewDesc('');
+      setNewFolderId(null);
       setCreatingDisc(false);
     } catch (err) {
       setCreateErr(err instanceof Error ? err.message : 'Ошибка создания дисциплины.');
@@ -207,6 +248,48 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
           }))}
         />
 
+        <div className="flex items-center justify-between gap-1.5 pt-0.5">
+          <button
+            type="button"
+            onClick={() => setShowTree((v) => !v)}
+            className={`inline-flex min-h-[26px] flex-1 items-center justify-center rounded-md border px-2 text-[10px] font-medium transition-colors ${
+              showTree
+                ? 'border-white/[0.22] bg-white/[0.10] text-[#FAFAFA]'
+                : 'border-white/[0.08] bg-white/[0.025] text-[#A1A1AA] hover:border-white/[0.18] hover:text-[#FAFAFA]'
+            }`}
+          >
+            {showTree ? 'Скрыть папки' : `Папки (${library.folders.length})`}
+          </button>
+          <button
+            type="button"
+            onClick={onOpenLibraryModal}
+            className="inline-flex min-h-[26px] items-center justify-center rounded-md border border-white/[0.08] bg-white/[0.025] px-2 text-[10px] font-medium text-[#A1A1AA] transition-colors hover:border-white/[0.18] hover:text-[#FAFAFA]"
+          >
+            Дерево
+          </button>
+        </div>
+
+        <div className="accordion-panel" data-open={showTree ? 'true' : 'false'}>
+          <div className="accordion-panel-inner">
+            <div className="mt-1 rounded-xl border border-white/[0.08] bg-[#07070B]/48 p-2">
+              <LibraryTreePanel
+                mode="sidebar"
+                library={library}
+                disciplines={disciplines}
+                activeDisciplineId={activeDisciplineId}
+                saving={savingLibrary}
+                onSaveLibrary={onSaveLibrary}
+                onSelectDiscipline={onSelectDiscipline}
+                onCreateCourseInFolder={(folderId) => {
+                  setNewFolderId(folderId);
+                  setCreatingDisc(true);
+                }}
+                onOpenFullModal={onOpenLibraryModal}
+              />
+            </div>
+          </div>
+        </div>
+
         <div className="accordion-panel" data-open={creatingDisc ? 'true' : 'false'}>
           <div className="accordion-panel-inner">
             <form onSubmit={handleCreateSubmit} className="accordion-panel-list mt-1 space-y-2 rounded-xl border border-white/[0.10] bg-[#07070B]/55 p-3">
@@ -239,6 +322,12 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
                 }}
                 placeholder="id (авто из названия)"
                 className="min-h-[36px] w-full rounded-lg border border-white/[0.10] bg-white/[0.03] px-2.5 font-mono text-xs text-[#FAFAFA] outline-none transition-all focus:border-white/[0.28] focus:bg-[#09090F]/75 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
+              />
+              <StudioSelect
+                ariaLabel="Папка в Библиотеке"
+                value={newFolderId ?? '__root__'}
+                onChange={(val) => setNewFolderId(val === '__root__' ? null : val)}
+                options={folderOptions}
               />
               <input
                 type="text"
@@ -374,11 +463,9 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
           filteredTopics.map(({ topic, isNew }, idx) => {
             const active = selectedTopicId === topic.id;
             return (
-              <button
+              <div
                 key={topic.id}
-                type="button"
-                onClick={() => onSelectTopic(topic.id)}
-                className={`relative flex min-h-[44px] w-full flex-col items-start rounded-xl border py-2 pr-3 pl-3.5 text-left transition-all duration-150 active:scale-[0.99] ${
+                className={`group relative flex min-h-[44px] w-full items-start rounded-xl border transition-all duration-150 ${
                   active
                     ? 'border-white/[0.18] bg-white/[0.09] text-[#FAFAFA]'
                     : 'border-transparent text-[#D4D4D8] hover:translate-x-0.5 hover:border-white/[0.08] hover:bg-white/[0.04]'
@@ -390,27 +477,47 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
                     className="absolute top-2.5 bottom-2.5 left-1 w-[2px] rounded-full bg-[#FAFAFA] shadow-[0_0_8px_rgba(255,255,255,0.65)]"
                   />
                 )}
-                <div className="flex w-full items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-[#A1A1AA]">
-                    <span>
-                      {isNew ? '••' : String(idx + 1).padStart(2, '0')} · {topic.kind ?? 'theme'}
+                <button
+                  type="button"
+                  onClick={() => onSelectTopic(topic.id)}
+                  className="flex min-w-0 flex-1 flex-col items-start py-2 pr-1.5 pl-3.5 text-left active:scale-[0.99]"
+                >
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-[#A1A1AA]">
+                      <span>
+                        {isNew ? '••' : String(idx + 1).padStart(2, '0')} · {topic.kind ?? 'theme'}
+                      </span>
+                      {isNew && (
+                        <span className="rounded bg-[#34D399]/20 px-1.5 py-0.5 text-[9px] font-semibold text-[#34D399] uppercase">
+                          Новый
+                        </span>
+                      )}
                     </span>
-                    {isNew && (
-                      <span className="rounded bg-[#34D399]/20 px-1.5 py-0.5 text-[9px] font-semibold text-[#34D399] uppercase">
-                        Новый
+                    {topic.section && (
+                      <span className="max-w-[78px] truncate text-[10px] text-[#71717A]">
+                        {topic.section}
                       </span>
                     )}
+                  </div>
+                  <span className="mt-0.5 line-clamp-2 text-xs font-medium leading-snug">
+                    {topic.title}
                   </span>
-                  {topic.section && (
-                    <span className="max-w-[96px] truncate text-[10px] text-[#71717A]">
-                      {topic.section}
-                    </span>
-                  )}
-                </div>
-                <span className="mt-0.5 line-clamp-2 text-xs font-medium leading-snug">
-                  {topic.title}
-                </span>
-              </button>
+                </button>
+                {onDuplicateTopic && !isNew && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDuplicateTopic(topic);
+                    }}
+                    title="Дублировать материал"
+                    aria-label={`Дублировать ${topic.title}`}
+                    className="mt-2 mr-1.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#71717A] opacity-100 transition-colors hover:bg-white/[0.10] hover:text-[#FAFAFA] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                  >
+                    <CopyPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
             );
           })
         )}

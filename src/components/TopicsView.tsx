@@ -683,7 +683,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
               onClick={onOpenCatalog}
               className="shrink-0 cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
             >
-              Дисциплины
+              Библиотека
             </button>
             <span className="shrink-0 text-white/20">/</span>
             <button
@@ -1040,7 +1040,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                     onClick={onOpenCatalog}
                     className="shrink-0 cursor-pointer transition-colors hover:text-[#FAFAFA] hover:underline hover:underline-offset-4"
                   >
-                    Дисциплины
+                    Библиотека
                   </button>
                   <span className="shrink-0 text-white/20">/</span>
                   <button

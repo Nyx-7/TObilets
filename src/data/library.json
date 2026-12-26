@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "folders": [
+    {
+      "id": "ucheba-electro",
+      "title": "Специальность · Электроэнергетика",
+      "parentId": null,
+      "order": 1,
+      "icon": "graduation",
+      "badge": "Учёба",
+      "description": "Основные дисциплины, конспекты лекций, практики и экзаменационные билеты по специальности.",
+      "defaultExpanded": true
+    }
+  ],
+  "itemFolders": {
+    "mdk-01-01": "ucheba-electro",
+    "op-09-ohrana-truda": "ucheba-electro"
+  }
+}

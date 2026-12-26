@@ -1,4 +1,4 @@
-import type { ExamData, ExamQuestion, ExamTopic, Flashcard } from '../types/exam';
+import type { ExamData, ExamQuestion, ExamTopic, Flashcard, LibraryConfig } from '../types/exam';
 
 export interface StudioLanInterface {
   name: string;
@@ -142,6 +142,17 @@ export const studioApi = {
     });
   },
 
+  getLibrary(): Promise<LibraryConfig> {
+    return requestJson<LibraryConfig>('/__studio_api/library');
+  },
+
+  saveLibrary(config: LibraryConfig): Promise<{ ok: boolean; library: LibraryConfig }> {
+    return requestJson<{ ok: boolean; library: LibraryConfig }>('/__studio_api/library', {
+      method: 'PUT',
+      body: JSON.stringify(config),
+    });
+  },
+
   async listDisciplines(): Promise<StudioDisciplineSummary[]> {
     const res = await requestJson<{ disciplines: StudioDisciplineSummary[] }>('/__studio_api/disciplines');
     return res.disciplines;
@@ -158,6 +169,7 @@ export const studioApi = {
     defaultTab?: 'topics' | 'questions';
     categories?: string[];
     sections?: string[];
+    folderId?: string | null;
   }): Promise<{ ok: boolean; id: string }> {
     return requestJson<{ ok: boolean; id: string }>('/__studio_api/disciplines', {
       method: 'POST',

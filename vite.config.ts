@@ -13,7 +13,22 @@ const VIRTUAL_DISCIPLINES_ID = 'virtual:disciplines-manifest';
 const RESOLVED_VIRTUAL_DISCIPLINES_ID = '\0' + VIRTUAL_DISCIPLINES_ID;
 const VIRTUAL_DISCIPLINE_DATA_PREFIX = 'virtual:discipline-data/';
 const RESOLVED_VIRTUAL_DISCIPLINE_DATA_PREFIX = '\0' + VIRTUAL_DISCIPLINE_DATA_PREFIX;
+const VIRTUAL_STUDIO_APP_ID = 'virtual:studio-app';
+const RESOLVED_VIRTUAL_STUDIO_APP_ID = '\0' + VIRTUAL_STUDIO_APP_ID;
 const DISCIPLINE_ID_RE = /^[a-z0-9-]{2,40}$/;
+const LIBRARY_FOLDER_ID_RE = /^[a-z0-9-]{2,48}$/;
+const VALID_LIBRARY_ICONS = new Set([
+  'folder',
+  'graduation',
+  'zap',
+  'atom',
+  'music',
+  'book',
+  'wrench',
+  'shield',
+  'code',
+  'sparkles',
+]);
 const PREFERRED_TOPIC_DIRS = ['themes', 'lectures', 'practicum', 'cheatsheets'] as const;
 const SUBDIR_DEFAULT_KIND: Record<string, string> = {
   themes: 'theme',
@@ -314,9 +329,144 @@ function extractDisciplineManifestRecord(
   return {order, code, title, id, json: metaObj, loaderSpecifier};
 }
 
-function buildDisciplinesManifestCode(disciplinesDir: string): string {
+interface LibraryFolderRaw {
+  id?: unknown;
+  title?: unknown;
+  parentId?: unknown;
+  icon?: unknown;
+  badge?: unknown;
+  description?: unknown;
+  order?: unknown;
+  defaultExpanded?: unknown;
+}
+
+interface LibraryConfigSafe {
+  schemaVersion: 1;
+  folders: Array<{
+    id: string;
+    title: string;
+    parentId: string | null;
+    icon?: string;
+    badge?: string;
+    description?: string;
+    order: number;
+    defaultExpanded?: boolean;
+  }>;
+  itemFolders: Record<string, string | null>;
+}
+
+function loadLibraryConfigSafe(libraryFilePath: string): LibraryConfigSafe {
+  const empty: LibraryConfigSafe = {
+    schemaVersion: 1,
+    folders: [],
+    itemFolders: {},
+  };
+  if (!fs.existsSync(libraryFilePath)) {
+    return empty;
+  }
+
+  let raw: Record<string, unknown>;
+  try {
+    raw = JSON.parse(fs.readFileSync(libraryFilePath, 'utf8')) as Record<string, unknown>;
+  } catch (err) {
+    console.warn('[studium-disciplines-manifest] Failed to parse library.json:', err);
+    return empty;
+  }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return empty;
+  }
+
+  const rawFolders = Array.isArray(raw.folders) ? (raw.folders as LibraryFolderRaw[]) : [];
+  const folders: LibraryConfigSafe['folders'] = [];
+  const seenIds = new Set<string>();
+
+  for (const item of rawFolders) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const id = asCleanString(item.id);
+    const title = asCleanString(item.title);
+    if (!LIBRARY_FOLDER_ID_RE.test(id) || !title || seenIds.has(id)) continue;
+    seenIds.add(id);
+
+    const rawParent = asCleanString(item.parentId);
+    const iconRaw = asCleanString(item.icon);
+    const badge = asCleanString(item.badge);
+    const description = asCleanString(item.description);
+    const order =
+      typeof item.order === 'number' && Number.isFinite(item.order)
+        ? Math.floor(item.order)
+        : folders.length + 1;
+
+    const folderObj: LibraryConfigSafe['folders'][number] = {
+      id,
+      title,
+      parentId: rawParent || null,
+      order,
+    };
+    if (iconRaw && VALID_LIBRARY_ICONS.has(iconRaw)) {
+      folderObj.icon = iconRaw;
+    }
+    if (badge) {
+      folderObj.badge = badge;
+    }
+    if (description) {
+      folderObj.description = description;
+    }
+    if (typeof item.defaultExpanded === 'boolean') {
+      folderObj.defaultExpanded = item.defaultExpanded;
+    }
+    folders.push(folderObj);
+  }
+
+  // Drop dangling parentId references and break any accidental cycles
+  const byId = new Map(folders.map((folder) => [folder.id, folder]));
+  for (const folder of folders) {
+    if (!folder.parentId) continue;
+    if (folder.parentId === folder.id || !byId.has(folder.parentId)) {
+      folder.parentId = null;
+      continue;
+    }
+    const visited = new Set<string>([folder.id]);
+    let cursor: string | null = folder.parentId;
+    while (cursor) {
+      if (visited.has(cursor)) {
+        folder.parentId = null;
+        break;
+      }
+      visited.add(cursor);
+      cursor = byId.get(cursor)?.parentId ?? null;
+    }
+  }
+
+  folders.sort((a, b) => {
+    if (a.order !== b.order) return a.order - b.order;
+    return a.title.localeCompare(b.title, 'ru');
+  });
+
+  const itemFolders: Record<string, string | null> = {};
+  if (raw.itemFolders && typeof raw.itemFolders === 'object' && !Array.isArray(raw.itemFolders)) {
+    for (const [discId, value] of Object.entries(raw.itemFolders as Record<string, unknown>)) {
+      if (!DISCIPLINE_ID_RE.test(discId)) continue;
+      if (typeof value === 'string' && byId.has(value.trim())) {
+        itemFolders[discId] = value.trim();
+      } else {
+        itemFolders[discId] = null;
+      }
+    }
+  }
+
+  return {
+    schemaVersion: 1,
+    folders,
+    itemFolders,
+  };
+}
+
+function buildDisciplinesManifestCode(disciplinesDir: string, libraryFilePath: string): string {
+  const libraryConfig = loadLibraryConfigSafe(libraryFilePath);
+  const validFolderIds = new Set(libraryConfig.folders.map((folder) => folder.id));
+
   if (!fs.existsSync(disciplinesDir)) {
-    return 'export const DISCIPLINES_MANIFEST = [];\n';
+    return `export const DISCIPLINES_MANIFEST = [];\nexport const LIBRARY_CONFIG = ${JSON.stringify(libraryConfig)};\n`;
   }
 
   const dirEntries = fs.readdirSync(disciplinesDir, {withFileTypes: true});
@@ -339,6 +489,8 @@ function buildDisciplinesManifestCode(disciplinesDir: string): string {
       `${VIRTUAL_DISCIPLINE_DATA_PREFIX}${folderName}`,
     );
     if (!rec) continue;
+    const assigned = libraryConfig.itemFolders[rec.id];
+    rec.json.folderId = typeof assigned === 'string' && validFolderIds.has(assigned) ? assigned : null;
     seenIds.add(rec.id);
     records.push(rec);
   }
@@ -375,6 +527,8 @@ function buildDisciplinesManifestCode(disciplinesDir: string): string {
       );
       continue;
     }
+    const assigned = libraryConfig.itemFolders[rec.id];
+    rec.json.folderId = typeof assigned === 'string' && validFolderIds.has(assigned) ? assigned : null;
     seenIds.add(rec.id);
     records.push(rec);
   }
@@ -391,7 +545,7 @@ function buildDisciplinesManifestCode(disciplinesDir: string): string {
       `  { ...${JSON.stringify(json)}, loader: () => import(${JSON.stringify(loaderSpecifier)}) }`,
   );
 
-  return `export const DISCIPLINES_MANIFEST = [\n${entries.join(',\n')}\n];\n`;
+  return `export const DISCIPLINES_MANIFEST = [\n${entries.join(',\n')}\n];\nexport const LIBRARY_CONFIG = ${JSON.stringify(libraryConfig)};\n`;
 }
 
 function collectDistAssets(distDir: string, currentDir = distDir): string[] {
@@ -418,15 +572,35 @@ function collectDistAssets(distDir: string, currentDir = distDir): string[] {
 
 export default defineConfig(({command}) => {
   const disciplinesDir = path.resolve(__dirname, 'src/data/disciplines');
+  const libraryFilePath = path.resolve(__dirname, 'src/data/library.json');
   const imagesDir = path.resolve(__dirname, 'public/images');
   const backupsDir = path.resolve(__dirname, '.studio-backups');
   return {
     plugins: [
+      {
+        name: 'studium-virtual-studio-entry',
+        resolveId(id: string) {
+          if (id === VIRTUAL_STUDIO_APP_ID) {
+            return RESOLVED_VIRTUAL_STUDIO_APP_ID;
+          }
+          return null;
+        },
+        load(id: string) {
+          if (id === RESOLVED_VIRTUAL_STUDIO_APP_ID) {
+            if (command === 'serve') {
+              return `export { default } from '/src/studio/StudioApp.tsx';\n`;
+            }
+            return `export default null;\n`;
+          }
+          return null;
+        },
+      },
       ...(command === 'serve'
         ? [
             createStudioPlugin({
               rootDir: __dirname,
               disciplinesDir,
+              libraryFilePath,
               imagesDir,
               backupsDir,
               virtualManifestId: RESOLVED_VIRTUAL_DISCIPLINES_ID,
@@ -453,7 +627,7 @@ export default defineConfig(({command}) => {
         },
         load(id: string) {
           if (id === RESOLVED_VIRTUAL_DISCIPLINES_ID) {
-            return buildDisciplinesManifestCode(disciplinesDir);
+            return buildDisciplinesManifestCode(disciplinesDir, libraryFilePath);
           }
           if (id.startsWith(RESOLVED_VIRTUAL_DISCIPLINE_DATA_PREFIX)) {
             const disciplineId = id.slice(RESOLVED_VIRTUAL_DISCIPLINE_DATA_PREFIX.length);
@@ -485,6 +659,20 @@ export default defineConfig(({command}) => {
             return rel;
           };
           const reloadManifest = (filePath: string) => {
+            const isLibraryFile = path.resolve(filePath) === path.resolve(libraryFilePath);
+            if (isLibraryFile) {
+              const manifestMod = server.moduleGraph.getModuleById(RESOLVED_VIRTUAL_DISCIPLINES_ID);
+              if (manifestMod) {
+                server.moduleGraph.invalidateModule(manifestMod);
+              }
+              server.ws.send({
+                type: 'custom',
+                event: 'studium:content-updated',
+                data: {disciplineId: null, libraryUpdated: true},
+              });
+              return;
+            }
+
             const rel = getRelativeJsonPath(filePath);
             if (!rel) return;
             let invalidated = false;

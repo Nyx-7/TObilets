@@ -4,7 +4,7 @@
 
 ## Ключевые возможности
 
-- **Drop-in дисциплины:** автоматический подхват как папок `src/data/disciplines/<id>/` (через `virtual:discipline-data/<id>` в 1 ленивый чанк на дисциплину), так и одиночных файлов `*.json`, плюс закрепление дисциплин (`usePinnedDisciplines`) в каталоге и меню шапки.
+- **Библиотека с деревом папок и drop-in дисциплинами:** автоматический подхват как папок `src/data/disciplines/<id>/` (через `virtual:discipline-data/<id>` в 1 ленивый чанк на дисциплину), так и одиночных файлов `*.json`; произвольная вложенность папок в `src/data/library.json`, режимы «Папки» (проводник) и «Дерево» (`/library`, `/library/f/<id>`, алиас `/disciplines`), плюс закрепление (`usePinnedDisciplines`).
 - **Теория:** режимы `Темы`, `Лекции`, `Практикум` (единый раздел с аккордеонами «Практические работы» и «Лабораторные работы»), необязательные верхнеуровневые разделы `sections`/`section` для крупных дисциплин (автоматически скрываются при <= 1 разделе), свёрнутые по умолчанию категории, фильтры, содержание и обратные ссылки на билеты.
 - **Формулы и схемы:** ленивый KaTeX (отдельный чанк, полная офлайн-работа, `trust: false`) для блочных формул и встроенного `$...$`, схемы из `/images/` с тёмной адаптацией чертежей и полноэкранным просмотрщиком `ImageLightbox` (pinch-to-zoom, двойной тап, свайп вниз).
 - **Билеты и самопроверка:** 3-статусный прогресс (`Не учил` / `Повторить` / `Знаю`), подвкладки `Доп. вопросы` (с шпаргалкой) и `Карточки` (`FlashcardsTrainer`), случайный билет (`RandomQuizModal`).
@@ -43,6 +43,7 @@
 │   ├── types/exam.ts            # Типы дисциплин, тем, билетов, блоков и синхронизации
 │   ├── data/
 │   │   ├── flashcards.ts        # Карточки для повторения
+│   │   ├── library.json         # Иерархия папок Библиотеки (произвольная вложенность)
 │   │   └── disciplines/
 │   │       ├── index.ts         # Реестр дисциплин поверх virtual:disciplines-manifest
 │   │       ├── mdk-01-01/       # Модульная база МДК 01.01 (meta, themes, lectures, practicum, cheatsheets, tickets)
@@ -58,6 +59,7 @@
 │   │   └── useTheme.ts              # Переключение тёмной и светлой тем (localStorage + CSP-безопасный init)
 │   ├── utils/
 │   │   ├── examHelpers.ts       # Фильтры, разделы (extractTopicSections), группировка, оглавление
+│   │   ├── libraryTree.ts       # Чистые утилиты дерева папок Библиотеки (без циклов)
 │   │   ├── pinnedDisciplines.ts # Валидация, переключение и сортировка закреплённых дисциплин
 │   │   ├── pow.ts               # Клиентский Proof-of-Work для создания Sync ID
 │   │   ├── progressCodec.ts     # Компактное кодирование/декодирование прогресса
@@ -73,7 +75,7 @@
 │   │   └── *.test.ts            # Unit-тесты (node:test через tsx)
 │   └── components/
 │       ├── Header.tsx, Navigation.tsx, Footer.tsx, DisciplinesMenu.tsx
-│       ├── HomeView.tsx, DisciplinesView.tsx
+│       ├── HomeView.tsx, DisciplinesView.tsx, LibraryFolderIcon.tsx
 │       ├── TopicsView.tsx, QuestionsView.tsx, ContentRenderer.tsx
 │       ├── MathFormula.tsx, ImageLightbox.tsx
 │       ├── FlashcardsTrainer.tsx, RandomQuizModal.tsx
@@ -91,7 +93,7 @@
 ## Архитектура в 5 пунктах
 
 1. **Автоподхват дисциплин:** Vite-плагин `studium-disciplines-manifest` в `vite.config.ts` сканирует как папки `src/data/disciplines/<id>/` (виртуальный модуль `virtual:discipline-data/<id>` -> ровно 1 ленивый чанк на дисциплину), так и одиночные `*.json`, формируя `virtual:disciplines-manifest`.
-2. **Маршрутизация и скролл:** клиентский History API роутер (`/`, `/disciplines`, `/d/:id/topics/:itemId?`, `/d/:id/tickets/:itemId?`), `history.scrollRestoration = 'manual'`, модульная память скролла `src/utils/scrollMemory.ts` и закрытие модалок через `useModalHistoryBack.ts`.
+2. **Маршрутизация и скролл:** клиентский History API роутер (`/`, `/library`, `/library/f/:folderId`, алиас `/disciplines`, `/d/:id/topics/:itemId?`, `/d/:id/tickets/:itemId?`), `history.scrollRestoration = 'manual'`, модульная память скролла `src/utils/scrollMemory.ts` и закрытие модалок через `useModalHistoryBack.ts`.
 3. **Локальное хранение и синхронизация v2:** прогресс сохраняется на устройстве автоматически; при подключённом Sync ID объединяется с облаком через `api/sync.ts` (проверка схемы, rate-limit, PoW + Turnstile при создании ключа).
 4. **Офлайн PWA:** `public/sw.js` кэширует статику и ленивые чанки дисциплин на основе precache-манифеста, автоматически подставляемого при сборке в `vite.config.ts`, а `src/utils/swUpdater.ts` безопасно обновляет версию.
 5. **Связанная документация:** `AGENTS.md`, `DESIGN.md`, `SECURITY.md`, `SPACE_REALISTIC_3D.md`, `DISCIPLINE_GENERATOR_RULES.md`.
@@ -125,10 +127,10 @@ npm run start
 
 В режиме разработки (`npm run dev`) доступен визуальный редактор материалов `http://localhost:3000/studio` (также тихая ссылка в настройках):
 
-- **Изоляция production:** маршрут подключён строго под `import.meta.env.DEV`, а dev-API плагин `vite/studioPlugin.ts` (`/__studio_api/*`) работает только с `apply: 'serve'`. В production-сборку `dist/` попадает 0 байт кода конструктора и API.
+- **Изоляция production:** маршрут подключён через виртуальный модуль `virtual:studio-app` (в production-сборке возвращает `export default null`) и `import.meta.env.DEV`, а dev-API плагин `vite/studioPlugin.ts` (`/__studio_api/*`) работает только с `apply: 'serve'`. В production-сборку `dist/` попадает 0 байт кода конструктора и API.
 - **Подключение телефона по QR/Wi-Fi:** на localhost Студия открывается напрямую; для телефона в той же сети dev-сервер выбирает физический адаптер `Ethernet`/`Wi-Fi` (с переключателем интерфейсов в модалке, виртуальные адаптеры уходят в конец) и генерирует одноразовый 32-байтный токен в памяти, обмениваемый на `HttpOnly; SameSite=Strict` cookie (`timingSafeEqual` + CSRF-заголовок `X-Studio-Request: 1`).
-- **Контент и бэкапы:** блочный редактор с перетаскиванием блоков (drag-and-drop за ручку), визуальный конструктор формул (в т.ч. встроенных `$...$`), нумерация списков в стиле Word, изменение размера и обтекание картинок (drag-resize 30-100%, `left/center/right`, `float`), быстрый импорт из Markdown/JSON, сохранение без full-reload (`studium:content-updated`), Undo/Redo, черновики в `localStorage`, автобэкапы в `.studio-backups/` (40 снимков) и мягкий архив `_archive/`.
-- **Безопасная синхронизация с GitHub:** если есть `.git`, Студия проверяет обновления через `git fetch`, подтягивает их через `git pull --rebase --autostash` (с автоматическим `git rebase --abort` при конфликте) и коммитит только `src/data/disciplines` и `public/images` без `--force`.
+- **Контент, дерево Библиотеки и бэкапы:** менеджер дерева папок (`LibraryTreePanel.tsx`, drag-and-drop, выбор иконки и порядка), проверка качества материалов (`contentHealth.ts` / `ContentHealthModal.tsx`), дублирование тем в 1 клик, блочный редактор с перетаскиванием блоков, визуальный конструктор формул (в т.ч. встроенных `$...$`), нумерация списков в стиле Word, изменение размера и обтекание картинок (drag-resize 30-100%, `left/center/right`, `float`), быстрый импорт из Markdown/JSON, сохранение без full-reload (`studium:content-updated`), Undo/Redo, черновики в `localStorage`, автобэкапы в `.studio-backups/` (40 снимков) и мягкий архив `_archive/`.
+- **Безопасная синхронизация с GitHub:** если есть `.git`, Студия проверяет обновления через `git fetch`, подтягивает их через `git pull --rebase --autostash` (с автоматическим `git rebase --abort` при конфликте) и коммитит только `src/data/disciplines`, `src/data/library.json` и `public/images` без `--force`.
 
 ## Переменные окружения
 
