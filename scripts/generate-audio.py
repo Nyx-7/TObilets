@@ -51,8 +51,12 @@ DISCIPLINES_DIR = ROOT_DIR / "src" / "data" / "disciplines"
 AUDIO_ROOT_DIR = ROOT_DIR / "public" / "audio"
 
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/interactions"
-GEMINI_TTS_MODELS = ("gemini-3.8-flash-tts", "gemini-2.5-flash-preview-tts")
-GEMINI_TRANSCRIBE_MODEL = "gemini-transcribe-1"
+GEMINI_TTS_MODELS = (
+    "gemini-3.8-flash-tts",
+    "gemini-3.8-flash-lite-tts",
+    "gemini-2.5-flash-preview-tts",
+)
+GEMINI_TRANSCRIBE_MODELS = ("gemini-transcribe-1", "gemini-3.5-transcribe")
 GEMINI_STYLE_PROMPT = (
     "Calm, warm, reassuring young Russian female university teacher explaining "
     "electrical engineering material clearly and naturally. Moderate pace, "
@@ -704,49 +708,59 @@ def compress_to_mp3(audio_bytes: bytes, mime_type: str, bitrate: str) -> tuple[b
 
 
 def gemini_transcribe_words(api_key: str, mp3_bytes: bytes) -> list[dict[str, Any]]:
-    payload = {
-        "model": GEMINI_TRANSCRIBE_MODEL,
-        "input": [
-            {
-                "type": "audio",
-                "mime_type": "audio/mp3",
-                "data": base64.b64encode(mp3_bytes).decode("ascii"),
+    last_err: Exception | None = None
+    for model in GEMINI_TRANSCRIBE_MODELS:
+        payload = {
+            "model": model,
+            "input": [
+                {
+                    "type": "audio",
+                    "mime_type": "audio/mp3",
+                    "data": base64.b64encode(mp3_bytes).decode("ascii"),
+                },
+                {
+                    "type": "text",
+                    "text": "Transcribe this Russian lecture audio accurately.",
+                },
+            ],
+            "generation_config": {
+                "transcription_config": {
+                    "timestamp_granularities": ["word"],
+                }
             },
-            {
-                "type": "text",
-                "text": "Transcribe this Russian lecture audio accurately.",
-            },
-        ],
-        "generation_config": {
-            "transcription_config": {
-                "timestamp_granularities": ["word"],
-            }
-        },
-        "store": False,
-    }
-    resp = gemini_post_json(api_key, payload, timeout_s=180)
-    words: list[dict[str, Any]] = []
-
-    for step in resp.get("steps") or []:
-        if not isinstance(step, dict):
+            "store": False,
+        }
+        try:
+            resp = gemini_post_json(api_key, payload, timeout_s=180)
+        except (GeminiQuotaOrAuthError, GeminiModelNotFoundError) as err:
+            last_err = err
             continue
-        for part in step.get("content") or []:
-            if not isinstance(part, dict):
+        words: list[dict[str, Any]] = []
+
+        for step in resp.get("steps") or []:
+            if not isinstance(step, dict):
                 continue
-            for ann in part.get("annotations") or []:
-                if not isinstance(ann, dict) or ann.get("type") != "word_info":
+            for part in step.get("content") or []:
+                if not isinstance(part, dict):
                     continue
-                text = str(ann.get("text") or "").strip()
-                start_ms = parse_offset_ms(ann.get("start_offset"))
-                end_ms = parse_offset_ms(ann.get("end_offset"))
-                if not text or start_ms is None:
-                    continue
-                words.append({
-                    "text": text,
-                    "startMs": start_ms,
-                    "endMs": end_ms if end_ms is not None else start_ms + 120,
-                })
-    return words
+                for ann in part.get("annotations") or []:
+                    if not isinstance(ann, dict) or ann.get("type") != "word_info":
+                        continue
+                    text = str(ann.get("text") or "").strip()
+                    start_ms = parse_offset_ms(ann.get("start_offset"))
+                    end_ms = parse_offset_ms(ann.get("end_offset"))
+                    if not text or start_ms is None:
+                        continue
+                    words.append({
+                        "text": text,
+                        "startMs": start_ms,
+                        "endMs": end_ms if end_ms is not None else start_ms + 120,
+                    })
+        if words:
+            return words
+    if last_err is not None:
+        raise last_err
+    return []
 
 
 def synthesize_with_gemini(
@@ -756,13 +770,20 @@ def synthesize_with_gemini(
     segments: list[dict[str, Any]],
     gemini_voice: str,
     bitrate: str,
+    preferred_model: str = "",
 ) -> tuple[bytes, dict[str, Any], str]:
-    last_not_found: Exception | None = None
-    used_model = GEMINI_TTS_MODELS[0]
+    models_to_try = (
+        (preferred_model,) + tuple(m for m in GEMINI_TTS_MODELS if m != preferred_model)
+        if preferred_model
+        else GEMINI_TTS_MODELS
+    )
+    last_error: Exception | None = None
+    last_quota_error: GeminiQuotaOrAuthError | None = None
+    used_model = models_to_try[0]
     raw_audio: bytes | None = None
     mime_type = "audio/wav"
 
-    for model in GEMINI_TTS_MODELS:
+    for model in models_to_try:
         payload = {
             "model": model,
             "input": [
@@ -793,12 +814,19 @@ def synthesize_with_gemini(
             raw_audio, mime_type = extract_gemini_audio(resp)
             used_model = model
             break
+        except GeminiQuotaOrAuthError as err:
+            last_quota_error = err
+            last_error = err
+            print(f"  [Gemini] Модель {model} упёрлась в лимит - пробую следующую...", flush=True)
+            continue
         except GeminiModelNotFoundError as err:
-            last_not_found = err
+            last_error = err
             continue
 
     if raw_audio is None:
-        raise RuntimeError(f"Ни одна модель Gemini TTS недоступна: {last_not_found}")
+        if last_quota_error is not None:
+            raise last_quota_error
+        raise RuntimeError(f"Ни одна модель Gemini TTS недоступна: {last_error}")
 
     mp3_bytes, duration_ms = compress_to_mp3(raw_audio, mime_type, bitrate)
     voice_label = f"{used_model} ({gemini_voice}, ru-RU)"
@@ -816,7 +844,7 @@ def synthesize_with_gemini(
             timings = build_proportional_timings(item_id, voice_label, segments, duration_ms)
     except Exception as err:
         print(
-            f"  [Warn] Таймкоды {GEMINI_TRANSCRIBE_MODEL} для {item_id} пропущены ({err}); "
+            f"  [Warn] Таймкоды transcribe для {item_id} пропущены ({err}); "
             "использую пропорциональную разметку.",
             flush=True,
         )
@@ -1019,6 +1047,7 @@ async def run_generation(args: argparse.Namespace) -> int:
                     segments=segments,
                     gemini_voice=args.gemini_voice,
                     bitrate=args.bitrate,
+                    preferred_model=args.gemini_model,
                 )
                 atomic_write_bytes(mp3_path, mp3_bytes)
                 atomic_write_bytes(
@@ -1144,6 +1173,11 @@ def parse_args() -> argparse.Namespace:
         "--gemini-voice",
         default="Kore",
         help="Голос Gemini TTS (по умолчанию Kore)",
+    )
+    parser.add_argument(
+        "--gemini-model",
+        default="",
+        help="Предпочитаемая модель Gemini TTS (например gemini-3.8-flash-lite-tts)",
     )
     parser.add_argument(
         "--bitrate",
